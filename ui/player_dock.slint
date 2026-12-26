@@ -1,0 +1,301 @@
+import { Theme } from "theme.slint";
+
+export component PlayerDock inherits Rectangle {
+    in-out property <image> track-cover;
+    in-out property <string> track-title: "Pilih lagu untuk memutar";
+    in-out property <string> track-artist: "Rushtify Native Engine";
+    in-out property <float> progress: 0.0;
+    in-out property <string> time-current: "0:00";
+    in-out property <string> time-total: "0:00";
+    in-out property <bool> is-playing: false;
+    in-out property <bool> is-favorite: false;
+    in-out property <float> volume: 0.8;
+
+    callback play-pause-clicked();
+    callback next-clicked();
+    callback prev-clicked();
+    callback favorite-toggle();
+    callback lyrics-clicked();
+    callback aster-sing-clicked();
+    callback download-clicked();
+    callback seek(float);
+
+    height: Theme.dock-height;
+    background: Theme.dock-bg;
+
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        width: 100%;
+        background: Theme.border;
+    }
+
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        alignment: space-between;
+
+        // 1. LEFT: Track Info & Artwork
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: center;
+            width: 280px;
+
+            Rectangle {
+                width: 52px;
+                height: 52px;
+                border-radius: Theme.radius-sm;
+                clip: true;
+                background: Theme.surface;
+                Image {
+                    source: root.track-cover;
+                    width: 100%;
+                    height: 100%;
+                    image-fit: cover;
+                }
+                if root.track-cover.width == 0 : Text {
+                    text: "🎵";
+                    font-size: 20px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+
+                Text {
+                    text: root.track-title;
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.track-artist;
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+
+            // Favorite Button (Heart)
+            TouchArea {
+                width: 34px;
+                height: 34px;
+                clicked => { root.favorite-toggle(); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: parent.has-hover ? Theme.surface-hover : transparent;
+                    Text {
+                        text: root.is-favorite ? "♥" : "♡";
+                        color: root.is-favorite ? Theme.pink : Theme.text-secondary;
+                        font-size: 18px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // 2. CENTER: Player Controls & Timeline
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            horizontal-stretch: 1;
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 20px;
+
+                // Prev Track
+                TouchArea {
+                    width: 32px;
+                    height: 32px;
+                    clicked => { root.prev-clicked(); }
+                    Rectangle {
+                        border-radius: Theme.radius-pill;
+                        background: parent.has-hover ? Theme.surface-hover : transparent;
+                        Text {
+                            text: "⏮";
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Play / Pause Circle
+                TouchArea {
+                    width: 42px;
+                    height: 42px;
+                    clicked => { root.play-pause-clicked(); }
+                    Rectangle {
+                        border-radius: Theme.radius-pill;
+                        background: Theme.text-primary;
+                        Text {
+                            text: root.is-playing ? "⏸" : "▶";
+                            color: #000000;
+                            font-size: 16px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Next Track
+                TouchArea {
+                    width: 32px;
+                    height: 32px;
+                    clicked => { root.next-clicked(); }
+                    Rectangle {
+                        border-radius: Theme.radius-pill;
+                        background: parent.has-hover ? Theme.surface-hover : transparent;
+                        Text {
+                            text: "⏭";
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Timeline Track
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: center;
+                padding-left: 20px;
+                padding-right: 20px;
+
+                Text {
+                    text: root.time-current;
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                }
+
+                timeline-touch := TouchArea {
+                    height: 16px;
+                    horizontal-stretch: 1;
+                    clicked => {
+                        root.seek(timeline-touch.mouse-x / timeline-touch.width);
+                    }
+
+                    Rectangle {
+                        y: 6px;
+                        height: 4px;
+                        border-radius: Theme.radius-pill;
+                        background: #ffffff26;
+
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * root.progress;
+                            height: 100%;
+                            border-radius: Theme.radius-pill;
+                            background: Theme.primary;
+                        }
+                    }
+                }
+
+                Text {
+                    text: root.time-total;
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                }
+            }
+        }
+
+        // 3. RIGHT: Actions (Aster Sing, Lyrics, DSP)
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: center;
+            width: 280px;
+
+            // Aster Sing Button
+            TouchArea {
+                height: 34px;
+                clicked => { root.aster-sing-clicked(); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: parent.has-hover ? Theme.surface-hover : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 6px;
+                        alignment: center;
+                        Text { text: "🎤"; font-size: 13px; vertical-alignment: center; }
+                        Text {
+                            text: "Aster Sing";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Download Button
+            TouchArea {
+                height: 34px;
+                clicked => { root.download-clicked(); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: parent.has-hover ? Theme.surface-hover : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 6px;
+                        alignment: center;
+                        Text { text: "📥"; font-size: 13px; vertical-alignment: center; }
+                        Text {
+                            text: "Unduh";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Lyrics AMLL Button
+            TouchArea {
+                height: 34px;
+                clicked => { root.lyrics-clicked(); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: parent.has-hover ? Theme.surface-hover : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 6px;
+                        alignment: center;
+                        Text { text: "💬"; font-size: 13px; vertical-alignment: center; }
+                        Text {
+                            text: "Lirik";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

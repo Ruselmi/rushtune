@@ -1,0 +1,118 @@
+import { Theme } from "theme.slint";
+import { TrackData, TrackRow } from "track_item.slint";
+
+export component SearchView inherits Rectangle {
+    in-out property <string> search-query: "";
+    in-out property <[TrackData]> search-results: [];
+    in-out property <[string]> suggestions: [];
+    in-out property <bool> is-searching: false;
+
+    callback search-submitted(string);
+    callback suggestion-clicked(string);
+    callback play-track(TrackData);
+
+    background: Theme.base;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 18px;
+
+        // Search Input Bar
+        Rectangle {
+            height: 48px;
+            border-radius: Theme.radius-pill;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 12px;
+                alignment: center;
+
+                Text {
+                    text: "🔍";
+                    font-size: 16px;
+                    vertical-alignment: center;
+                }
+
+                input := TextInput {
+                    text <=> root.search-query;
+                    font-size: 14px;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                    accepted => { root.search-submitted(self.text); }
+                }
+
+                if root.search-query != "" : TouchArea {
+                    width: 24px;
+                    height: 24px;
+                    clicked => { root.search-query = ""; }
+                    Text {
+                        text: "✕";
+                        color: Theme.text-muted;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Suggestions row
+        if root.suggestions.length > 0 : HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for sug in root.suggestions : TouchArea {
+                height: 28px;
+                clicked => { root.suggestion-clicked(sug); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: Theme.surface-hover;
+                    HorizontalLayout {
+                        padding-left: 12px; padding-right: 12px;
+                        alignment: center;
+                        Text {
+                            text: sug;
+                            font-size: 11.5px;
+                            color: Theme.text-accent;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Results Section Header
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: root.search-query != "" ? "Hasil Pencarian: \"\{root.search-query}\"" : "Pencarian Populer";
+                font-size: 15px;
+                font-weight: 700;
+                color: Theme.text-primary;
+            }
+            if root.is-searching : Text {
+                text: "Memuat dari Innertube...";
+                font-size: 11px;
+                color: Theme.primary;
+            }
+        }
+
+        // Scrollable Results List
+        Flickable {
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                spacing: 4px;
+                for track[idx] in root.search-results : TrackRow {
+                    track: track;
+                    index: idx + 1;
+                    play-clicked => { root.play-track(track); }
+                }
+            }
+        }
+    }
+}

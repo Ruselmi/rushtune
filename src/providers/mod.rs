@@ -1,0 +1,823 @@
+use crate::parsers::krc::{decrypt_krc, parse_krc};
+use crate::parsers::lrc::parse_lrc;
+use crate::parsers::ttml::parse_ttml;
+use crate::parsers::yrc::parse_yrc;
+use crate::types::LyricLine;
+use base64::Engine;
+
+pub struct CandidateResult {
+    pub provider: String,
+    pub is_word_synced: bool,
+    pub quality_score: u32,
+    pub lines: Vec<LyricLine>,
+}
+
+fn is_artist_match(expected: &str, candidate: &str) -> bool {
+    let exp = expected.trim().to_lowercase();
+    let cand = candidate.trim().to_lowercase();
+    if exp.is_empty() || cand.is_empty() {
+        return true;
+    }
+    if exp == cand || cand.contains(&exp) || exp.contains(&cand) {
+        return true;
+    }
+    // Check first word of artist (e.g. "Slank" in "Slank Music" or "Sheila On 7")
+    let first_exp = exp.split_whitespace().next().unwrap_or("");
+    let first_cand = cand.split_whitespace().next().unwrap_or("");
+    if !first_exp.is_empty() && first_exp == first_cand {
+        return true;
+    }
+    false
+}
+
+pub async fn fetch_lrclib(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    duration: u64,
+) -> Option<CandidateResult> {
+    if duration > 0 {
+        let url = format!(
+            "https://lrclib.net/api/get?track_name={}&artist_name={}&duration={}",
+            urlencoding::encode(title),
+            urlencoding::encode(artist),
+            duration
+        );
+
+        if let Ok(resp) = client
+            .get(&url)
+            .header("User-Agent", "Rushtify/1.0")
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(json_val) = resp.json::<serde_json::Value>().await {
+                    if let Some(synced) = json_val.get("syncedLyrics").and_then(|v| v.as_str()) {
+                        let lines = parse_lrc(synced);
+                        if !lines.is_empty() {
+                            let cand_artist = json_val
+                                .get("artistName")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let score = if is_artist_match(artist, cand_artist) {
+                                98
+                            } else {
+                                70
+                            };
+                            return Some(CandidateResult {
+                                provider: "LRCLIB".to_string(),
+                                is_word_synced: false,
+                                quality_score: score,
+                                lines,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Search fallback: find synced lyrics by title and artist search
+    let search_query = format!("{} {}", title.trim(), artist.trim());
+    let search_url = format!(
+        "https://lrclib.net/api/search?q={}",
+        urlencoding::encode(&search_query)
+    );
+
+    if let Ok(resp) = client
+        .get(&search_url)
+        .header("User-Agent", "Rushtify/1.0")
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(json_arr) = resp.json::<Vec<serde_json::Value>>().await {
+                // First pass: try to find an item with matching artist
+                for item in &json_arr {
+                    let cand_artist = item
+                        .get("artistName")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if is_artist_match(artist, cand_artist) {
+                        if let Some(synced) = item.get("syncedLyrics").and_then(|v| v.as_str()) {
+                            let lines = parse_lrc(synced);
+                            if !lines.is_empty() {
+                                return Some(CandidateResult {
+                                    provider: "LRCLIB".to_string(),
+                                    is_word_synced: false,
+                                    quality_score: 95,
+                                    lines,
+                                });
+                            }
+                        }
+                    }
+                }
+
+                // Second pass: any synced item
+                for item in &json_arr {
+                    if let Some(synced) = item.get("syncedLyrics").and_then(|v| v.as_str()) {
+                        let lines = parse_lrc(synced);
+                        if !lines.is_empty() {
+                            return Some(CandidateResult {
+                                provider: "LRCLIB".to_string(),
+                                is_word_synced: false,
+                                quality_score: 65,
+                                lines,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
+// ============================================================
+// METROLIST-STYLE EXTRA PROVIDERS
+// ============================================================
+
+/// Katalog provider lirik yang didukung engine.
+pub const PROVIDER_CATALOG: &[(&str, &str, &str, &str)] = &[
+    (
+        "betterlyrics",
+        "BetterLyrics",
+        "Lirik Apple Music dengan timing per kata, terjemahan, dan romanisasi.",
+        "https://github.com/better-lyrics/better-lyrics",
+    ),
+    (
+        "unison",
+        "Unison",
+        "Lirik komunitas word-synced (TTML Apple).",
+        "https://unison.boidu.dev",
+    ),
+    (
+        "lrcred",
+        "Lrcred",
+        "Lirik dari lrc.red dengan timing kata/baris.",
+        "https://lrc.red",
+    ),
+    (
+        "netease",
+        "NetEase",
+        "Lirik NetEase (YRC/KRC) dengan timing per kata.",
+        "https://music.163.com",
+    ),
+    (
+        "kugou",
+        "KuGou",
+        "Lirik KRC word-synced.",
+        "https://www.kugou.com",
+    ),
+    (
+        "lrclib",
+        "LRCLIB",
+        "Database lirik terbuka, sinkron per baris.",
+        "https://lrclib.net",
+    ),
+    (
+        "lyricsovh",
+        "LyricsOVH",
+        "Fallback lirik tanpa timing.",
+        "https://lyrics.ovh",
+    ),
+];
+
+/// ID provider internal dari nama tampilan (dipakai endpoint HTTP).
+pub fn provider_id_for_name(name: &str) -> &'static str {
+    match name {
+        "BetterLyrics" => "betterlyrics",
+        "Unison" => "unison",
+        "Lrcred" => "lrcred",
+        "NetEase" => "netease",
+        "KuGou" => "kugou",
+        "LRCLIB" => "lrclib",
+        "LyricsOVH" => "lyricsovh",
+        _ => "unknown",
+    }
+}
+
+#[allow(dead_code)]
+pub fn provider_name_for_id(id: &str) -> Option<&'static str> {
+    PROVIDER_CATALOG
+        .iter()
+        .find(|(pid, _, _, _)| pid.eq_ignore_ascii_case(id))
+        .map(|(_, name, _, _)| *name)
+}
+
+pub fn provider_url(name: &str) -> Option<String> {
+    let id = provider_id_for_name(name);
+    PROVIDER_CATALOG
+        .iter()
+        .find(|(pid, _, _, _)| *pid == id)
+        .map(|(_, _, _, url)| (*url).to_string())
+}
+
+/// Katalog siap-kirim dalam bentuk JSON.
+pub fn provider_catalog_json() -> serde_json::Value {
+    let providers: Vec<serde_json::Value> = PROVIDER_CATALOG
+        .iter()
+        .map(|(id, name, description, url)| {
+            let capabilities = match *id {
+                "betterlyrics" | "unison" | "lrcred" | "netease" | "kugou" => {
+                    vec!["word", "line", "translation", "romanization"]
+                }
+                "lrclib" => vec!["line"],
+                _ => vec!["plain"],
+            };
+            serde_json::json!({
+              "id": id,
+              "name": name,
+              "description": description,
+              "url": url,
+              "capabilities": capabilities,
+            })
+        })
+        .collect();
+    serde_json::json!({ "providers": providers })
+}
+
+/// Deteksi jenis timing dari dokumen lirik ("word", "line", atau "unsynced").
+pub fn detect_timing(lines: &[LyricLine]) -> &'static str {
+    if lines
+        .iter()
+        .any(|l| l.words.as_ref().map(|w| !w.is_empty()).unwrap_or(false))
+    {
+        "word"
+    } else if lines.iter().any(|l| l.time > 0) {
+        "line"
+    } else {
+        "unsynced"
+    }
+}
+
+fn plain_lines(text: &str) -> Vec<LyricLine> {
+    text.lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .enumerate()
+        .map(|(_, text)| LyricLine {
+            time: 0,
+            duration: 0,
+            text: text.to_string(),
+            words: None,
+            roman_text: None,
+            translated_text: None,
+            ruby_html: None,
+            agent: None,
+            song_part: None,
+            is_background: false,
+        })
+        .enumerate()
+        .map(|(i, mut line)| {
+            line.time = (i as u64) * 3500;
+            line.duration = 3500;
+            line
+        })
+        .collect()
+}
+
+/// BetterLyrics (Apple Music TTML via lyrics-api.boidu.dev).
+pub async fn fetch_betterlyrics(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    duration: u64,
+) -> Option<CandidateResult> {
+    let title = title.trim();
+    let artist = artist.trim();
+    if title.is_empty() {
+        return None;
+    }
+
+    let mut url = format!(
+        "https://lyrics-api.boidu.dev/getLyrics?s={}&a={}",
+        urlencoding::encode(title),
+        urlencoding::encode(artist)
+    );
+    if duration > 0 {
+        url.push_str(&format!("&d={}", duration));
+    }
+
+    let resp = client
+        .get(&url)
+        .header("User-Agent", "Rushtify/2.0")
+        .header("Accept", "application/json")
+        .timeout(std::time::Duration::from_secs(7))
+        .send()
+        .await
+        .ok()?;
+
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let json: serde_json::Value = resp.json().await.ok()?;
+    let ttml = json.get("ttml").and_then(|v| v.as_str())?;
+    let lines = parse_ttml(ttml);
+    if lines.is_empty() {
+        return None;
+    }
+    let is_word = lines.iter().any(|l| l.words.is_some());
+    Some(CandidateResult {
+        provider: "BetterLyrics".to_string(),
+        is_word_synced: is_word,
+        quality_score: if is_word { 100 } else { 84 },
+        lines,
+    })
+}
+
+/// Unison (Apple TTML community database).
+pub async fn fetch_unison(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    duration: u64,
+    video_id: Option<&str>,
+) -> Option<CandidateResult> {
+    let title = title.trim();
+    let artist = artist.trim();
+    let url = match video_id.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(vid) => format!(
+            "https://unison.boidu.dev/lyrics?v={}",
+            urlencoding::encode(vid)
+        ),
+        None if !title.is_empty() => {
+            let mut u = format!(
+                "https://unison.boidu.dev/lyrics?song={}&artist={}",
+                urlencoding::encode(title),
+                urlencoding::encode(artist)
+            );
+            if duration > 0 {
+                u.push_str(&format!("&duration={}", duration));
+            }
+            u
+        }
+        None => return None,
+    };
+
+    let resp = client
+        .get(&url)
+        .header("User-Agent", "Rushtify/2.0")
+        .header("Accept", "application/json")
+        .timeout(std::time::Duration::from_secs(7))
+        .send()
+        .await
+        .ok()?;
+
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let json: serde_json::Value = resp.json().await.ok()?;
+    if json.get("success").and_then(|v| v.as_bool()) == Some(false) {
+        return None;
+    }
+    let data = json.get("data")?;
+    let matched_artist = data.get("artist").and_then(|v| v.as_str()).unwrap_or("");
+    if !artist.is_empty() && !matched_artist.is_empty() && !is_artist_match(artist, matched_artist)
+    {
+        return None;
+    }
+
+    let raw_lyrics = data.get("lyrics").and_then(|v| v.as_str())?.trim();
+    if raw_lyrics.is_empty() {
+        return None;
+    }
+    let format = data
+        .get("format")
+        .and_then(|v| v.as_str())
+        .unwrap_or("ttml")
+        .to_lowercase();
+
+    let lines = match format.as_str() {
+        "ttml" => parse_ttml(raw_lyrics),
+        "lrc" => parse_lrc(raw_lyrics),
+        _ => plain_lines(raw_lyrics),
+    };
+    if lines.is_empty() {
+        return None;
+    }
+
+    let is_word = lines.iter().any(|l| l.words.is_some());
+    let timing = detect_timing(&lines);
+    let base = match timing {
+        "word" => 96,
+        "line" => 78,
+        _ => 58,
+    };
+    Some(CandidateResult {
+        provider: "Unison".to_string(),
+        is_word_synced: is_word,
+        quality_score: base,
+        lines,
+    })
+}
+
+/// Lrcred (lrc.red): pencarian lalu ambil TTML.
+pub async fn fetch_lrcred(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    duration: u64,
+) -> Option<CandidateResult> {
+    let title = title.trim();
+    let artist = artist.trim();
+    if title.is_empty() {
+        return None;
+    }
+
+    let search_url = format!(
+        "https://lrc.red/api/v1?q={}",
+        urlencoding::encode(&format!("{} {}", title, artist))
+    );
+    let resp = client
+        .get(&search_url)
+        .header("User-Agent", "Rushtify/2.0")
+        .header("Accept", "application/json")
+        .timeout(std::time::Duration::from_secs(7))
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let json: serde_json::Value = resp.json().await.ok()?;
+    let results = json.get("results").and_then(|v| v.as_array())?;
+
+    let mut chosen: Option<&serde_json::Value> = None;
+    for item in results.iter().take(10) {
+        let cand_artist = item
+            .get("artist_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if !artist.is_empty() && !cand_artist.is_empty() && !is_artist_match(artist, cand_artist) {
+            continue;
+        }
+        if duration > 0 {
+            if let Some(cand_dur) = item.get("duration").and_then(|v| v.as_u64()) {
+                if cand_dur.abs_diff(duration) > 12 {
+                    continue;
+                }
+            }
+        }
+        chosen = Some(item);
+        break;
+    }
+    let item = chosen?;
+
+    let lyrics_url = item.get("lyricsUrl").and_then(|v| v.as_str())?;
+    let full_url = if lyrics_url.starts_with("http") {
+        lyrics_url.to_string()
+    } else if lyrics_url.starts_with('/') {
+        format!("https://lrc.red{}", lyrics_url)
+    } else {
+        format!("https://lrc.red/{}", lyrics_url)
+    };
+
+    let ttml_resp = client
+        .get(&full_url)
+        .header("User-Agent", "Rushtify/2.0")
+        .timeout(std::time::Duration::from_secs(7))
+        .send()
+        .await
+        .ok()?;
+    if !ttml_resp.status().is_success() {
+        return None;
+    }
+    let ttml = ttml_resp.text().await.ok()?;
+    let lines = parse_ttml(&ttml);
+    if lines.is_empty() {
+        return None;
+    }
+
+    let timing_type = item
+        .get("timing_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let is_word = timing_type == "word" || lines.iter().any(|l| l.words.is_some());
+    let timing = detect_timing(&lines);
+    let quality = match timing {
+        "word" => 95,
+        "line" => 80,
+        _ => 60,
+    };
+    Some(CandidateResult {
+        provider: "Lrcred".to_string(),
+        is_word_synced: is_word,
+        quality_score: quality,
+        lines,
+    })
+}
+
+/// Jalankan semua provider secara paralel dan kembalikan kandidat terurut.
+pub async fn collect_candidates(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    duration: u64,
+    video_id: Option<&str>,
+    enabled: Option<&[String]>,
+) -> Vec<CandidateResult> {
+    let allow = |id: &str| -> bool {
+        enabled
+            .map(|list| list.iter().any(|x| x.eq_ignore_ascii_case(id)))
+            .unwrap_or(true)
+    };
+    let (want_better, want_unison, want_lrcred, want_netease, want_kugou, want_lrclib, want_ovh) = (
+        allow("betterlyrics"),
+        allow("unison"),
+        allow("lrcred"),
+        allow("netease"),
+        allow("kugou"),
+        allow("lrclib"),
+        allow("lyricsovh"),
+    );
+
+    let (better, unison, lrcred, netease, kugou, lrclib, ovh) = tokio::join!(
+        async {
+            if want_better {
+                fetch_betterlyrics(client, title, artist, duration).await
+            } else {
+                None
+            }
+        },
+        async {
+            if want_unison {
+                fetch_unison(client, title, artist, duration, video_id).await
+            } else {
+                None
+            }
+        },
+        async {
+            if want_lrcred {
+                fetch_lrcred(client, title, artist, duration).await
+            } else {
+                None
+            }
+        },
+        async {
+            if want_netease {
+                fetch_netease(client, title, artist).await
+            } else {
+                None
+            }
+        },
+        async {
+            if want_kugou {
+                fetch_kugou(client, title, artist, duration).await
+            } else {
+                None
+            }
+        },
+        async {
+            if want_lrclib {
+                fetch_lrclib(client, title, artist, duration).await
+            } else {
+                None
+            }
+        },
+        async {
+            if want_ovh {
+                fetch_lyrics_ovh(client, title, artist).await
+            } else {
+                None
+            }
+        }
+    );
+
+    let mut candidates = Vec::new();
+    if let Some(c) = better {
+        candidates.push(c);
+    }
+    if let Some(c) = unison {
+        candidates.push(c);
+    }
+    if let Some(c) = lrcred {
+        candidates.push(c);
+    }
+    if let Some(c) = netease {
+        candidates.push(c);
+    }
+    if let Some(c) = kugou {
+        candidates.push(c);
+    }
+    if let Some(c) = lrclib {
+        candidates.push(c);
+    }
+    if let Some(c) = ovh {
+        candidates.push(c);
+    }
+
+    // Urutkan: word-synced dulu, lalu skor kualitas.
+    candidates.sort_by(|a, b| {
+        b.is_word_synced
+            .cmp(&a.is_word_synced)
+            .then_with(|| b.quality_score.cmp(&a.quality_score))
+    });
+    candidates
+}
+
+pub async fn fetch_netease(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+) -> Option<CandidateResult> {
+    let query = format!("{} {}", title, artist);
+    let search_url = format!(
+        "https://music.163.com/api/cloudsearch/pc?s={}&type=1&limit=3",
+        urlencoding::encode(&query)
+    );
+
+    let search_resp = client
+        .get(&search_url)
+        .header("User-Agent", "Mozilla/5.0")
+        .header("Referer", "https://music.163.com/")
+        .send()
+        .await
+        .ok()?;
+
+    let search_json: serde_json::Value = search_resp.json().await.ok()?;
+    let song_id = search_json
+        .pointer("/result/songs/0/id")
+        .and_then(|v| v.as_i64())?;
+
+    let found_artist = search_json
+        .pointer("/result/songs/0/artists/0/name")
+        .or_else(|| search_json.pointer("/result/songs/0/ar/0/name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+
+    let artist_matched = is_artist_match(artist, found_artist);
+    if !artist.trim().is_empty() && !artist_matched {
+        // Reject completely unrelated songs with different artist
+        return None;
+    }
+
+    let lyric_url = format!(
+        "https://music.163.com/api/song/lyric?id={}&lv=1&kv=1&tv=1&rv=1",
+        song_id
+    );
+
+    let lyric_resp = client
+        .get(&lyric_url)
+        .header("User-Agent", "Mozilla/5.0")
+        .header("Referer", "https://music.163.com/")
+        .send()
+        .await
+        .ok()?;
+
+    let lyric_json: serde_json::Value = lyric_resp.json().await.ok()?;
+
+    if let Some(yrc_raw) = lyric_json.pointer("/yrc/lyric").and_then(|v| v.as_str()) {
+        let lines = parse_yrc(yrc_raw);
+        if !lines.is_empty() {
+            return Some(CandidateResult {
+                provider: "NetEase".to_string(),
+                is_word_synced: true,
+                quality_score: 100,
+                lines,
+            });
+        }
+    }
+
+    if let Some(lrc_raw) = lyric_json.pointer("/lrc/lyric").and_then(|v| v.as_str()) {
+        let lines = parse_lrc(lrc_raw);
+        if !lines.is_empty() {
+            return Some(CandidateResult {
+                provider: "NetEase".to_string(),
+                is_word_synced: false,
+                quality_score: 75,
+                lines,
+            });
+        }
+    }
+
+    None
+}
+
+pub async fn fetch_kugou(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+    duration: u64,
+) -> Option<CandidateResult> {
+    let query = format!("{} - {}", artist, title);
+    let duration_ms = duration * 1000;
+    let search_url = format!(
+        "http://lyrics.kugou.com/v1/search?ver=1&man=yes&client=pc&keyword={}&duration={}&hash=",
+        urlencoding::encode(&query),
+        duration_ms
+    );
+
+    let search_resp = client
+        .get(&search_url)
+        .header("User-Agent", "Mozilla/5.0")
+        .send()
+        .await
+        .ok()?;
+
+    let search_json: serde_json::Value = search_resp.json().await.ok()?;
+    let candidate = search_json.pointer("/candidates/0")?;
+    let singer = candidate
+        .get("singer")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if !artist.trim().is_empty() && !singer.trim().is_empty() && !is_artist_match(artist, singer) {
+        return None;
+    }
+    let id = candidate.get("id")?.as_str()?;
+    let accesskey = candidate.get("accesskey")?.as_str()?;
+
+    let dl_url = format!(
+        "http://lyrics.kugou.com/download?ver=1&client=pc&id={}&accesskey={}&fmt=krc&charset=utf8",
+        id, accesskey
+    );
+
+    let dl_resp = client.get(&dl_url).send().await.ok()?;
+    let dl_json: serde_json::Value = dl_resp.json().await.ok()?;
+    let content_b64 = dl_json.get("content")?.as_str()?;
+
+    let raw_bytes = base64::engine::general_purpose::STANDARD
+        .decode(content_b64)
+        .ok()?;
+
+    let decrypted = decrypt_krc(&raw_bytes).ok()?;
+    let lines = parse_krc(&decrypted);
+
+    if !lines.is_empty() {
+        Some(CandidateResult {
+            provider: "KuGou".to_string(),
+            is_word_synced: true,
+            quality_score: 95,
+            lines,
+        })
+    } else {
+        None
+    }
+}
+
+pub async fn fetch_lyrics_ovh(
+    client: &reqwest::Client,
+    title: &str,
+    artist: &str,
+) -> Option<CandidateResult> {
+    let clean_artist = artist.split('&').next().unwrap_or(artist).trim();
+    let clean_title = title.split('(').next().unwrap_or(title).trim();
+    let url = format!(
+        "https://api.lyrics.ovh/v1/{}/{}",
+        urlencoding::encode(clean_artist),
+        urlencoding::encode(clean_title)
+    );
+
+    let resp = client
+        .get(&url)
+        .header("User-Agent", "AsterMusic/1.0")
+        .timeout(std::time::Duration::from_secs(4))
+        .send()
+        .await
+        .ok()?;
+
+    if !resp.status().is_success() {
+        return None;
+    }
+
+    let json_val: serde_json::Value = resp.json().await.ok()?;
+    let lyrics_text = json_val.get("lyrics")?.as_str()?;
+    if lyrics_text.trim().is_empty() {
+        return None;
+    }
+
+    let lines: Vec<LyricLine> = lyrics_text
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .enumerate()
+        .map(|(i, text)| LyricLine {
+            time: (i as u64) * 3500,
+            duration: 3500,
+            text: text.to_string(),
+            words: None,
+            roman_text: None,
+            translated_text: None,
+            ruby_html: None,
+            agent: None,
+            song_part: None,
+            is_background: false,
+        })
+        .collect();
+
+    if !lines.is_empty() {
+        Some(CandidateResult {
+            provider: "LyricsOVH".to_string(),
+            is_word_synced: false,
+            quality_score: 55,
+            lines,
+        })
+    } else {
+        None
+    }
+}

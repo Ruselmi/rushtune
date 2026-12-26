@@ -1,0 +1,234 @@
+import { Theme } from "theme.slint";
+
+export struct LyricLineData {
+    time-ms: int,
+    text: string,
+    roman: string,
+    translation: string,
+    is-active: bool,
+}
+
+export component LyricsView inherits Rectangle {
+    in-out property <image> track-cover;
+    in-out property <string> track-title: "";
+    in-out property <string> track-artist: "";
+    in-out property <[LyricLineData]> lines: [];
+    in-out property <bool> show-translation: true;
+    in-out property <bool> is-stage-mode: false;
+
+    callback close-clicked();
+    callback aster-sing-clicked();
+    callback toggle-translation();
+    callback toggle-stage-mode();
+
+    background: Theme.canvas;
+
+    VerticalLayout {
+        // 1. Top Lyrics Header Bar
+        Rectangle {
+            height: 60px;
+            background: #0d0e12cc;
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: 100%;
+                background: Theme.border;
+            }
+
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                alignment: space-between;
+
+                // Left: Hide Button
+                TouchArea {
+                    height: 34px;
+                    clicked => { root.close-clicked(); }
+                    Rectangle {
+                        border-radius: Theme.radius-pill;
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        HorizontalLayout {
+                            padding-left: 14px; padding-right: 14px;
+                            spacing: 6px; alignment: center;
+                            Text { text: "✕"; font-size: 11px; vertical-alignment: center; }
+                            Text { text: "Tutup Lirik"; font-size: 12px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
+                        }
+                    }
+                }
+
+                // Right: Toolbar (Aster Sing, Translation, Stage)
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: center;
+
+                    // Aster Sing Button
+                    TouchArea {
+                        height: 34px;
+                        clicked => { root.aster-sing-clicked(); }
+                        Rectangle {
+                            border-radius: Theme.radius-sm;
+                            background: Theme.surface;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px;
+                                spacing: 6px; alignment: center;
+                                Text { text: "🎤"; font-size: 12px; vertical-alignment: center; }
+                                Text { text: "Aster Sing"; font-size: 12px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
+                            }
+                        }
+                    }
+
+                    // Bilingual Toggle
+                    TouchArea {
+                        height: 34px;
+                        clicked => { root.toggle-translation(); }
+                        Rectangle {
+                            border-radius: Theme.radius-sm;
+                            background: root.show-translation ? #a78bfa33 : Theme.surface;
+                            border-width: 1px;
+                            border-color: root.show-translation ? Theme.primary : Theme.border;
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px;
+                                alignment: center;
+                                Text {
+                                    text: "Bilingual";
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: root.show-translation ? Theme.primary : Theme.text-primary;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    // Stage Mode Toggle
+                    TouchArea {
+                        height: 34px;
+                        clicked => { root.toggle-stage-mode(); }
+                        Rectangle {
+                            border-radius: Theme.radius-sm;
+                            background: root.is-stage-mode ? #55f29333 : Theme.surface;
+                            border-width: 1px;
+                            border-color: root.is-stage-mode ? Theme.emerald : Theme.border;
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px;
+                                alignment: center;
+                                Text {
+                                    text: root.is-stage-mode ? "Mode Standar" : "Mode Panggung";
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: root.is-stage-mode ? Theme.emerald : Theme.text-primary;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Main Lyrics Display Body
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
+            padding: 36px;
+            spacing: 48px;
+
+            // Left Artwork Column (Hidden in stage mode)
+            if !root.is-stage-mode : VerticalLayout {
+                width: 320px;
+                alignment: center;
+                spacing: 16px;
+
+                Rectangle {
+                    width: 300px;
+                    height: 300px;
+                    border-radius: Theme.radius-lg;
+                    clip: true;
+                    background: Theme.surface;
+                    drop-shadow-blur: 36px;
+                    drop-shadow-color: #000000cc;
+                    Image {
+                        source: root.track-cover;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: cover;
+                    }
+                    if root.track-cover.width == 0 : Text {
+                        text: "🎵";
+                        font-size: 72px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: root.track-title;
+                    font-size: 20px;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.track-artist;
+                    font-size: 14px;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            // Right Scrolling Lyrics Stream
+            Flickable {
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+
+                VerticalLayout {
+                    spacing: 24px;
+                    padding-top: 40px;
+                    padding-bottom: 80px;
+
+                    if root.lines.length == 0 : Text {
+                        text: "Lirik karaoke sedang dimuat...";
+                        color: Theme.text-muted;
+                        font-size: 16px;
+                        horizontal-alignment: center;
+                    }
+
+                    for line in root.lines : VerticalLayout {
+                        spacing: 4px;
+                        alignment: start;
+
+                        // Primary Line Text
+                        Text {
+                            text: line.text;
+                            font-size: line.is-active ? (root.is-stage-mode ? 38px : 30px) : 22px;
+                            font-weight: line.is-active ? 800 : 600;
+                            color: line.is-active ? Theme.text-primary : Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+
+                        // Romanized Subline
+                        if line.roman != "" : Text {
+                            text: line.roman;
+                            font-size: 13px;
+                            color: line.is-active ? Theme.text-accent : #71717a88;
+                        }
+
+                        // Translated Subline
+                        if root.show-translation && line.translation != "" : Text {
+                            text: line.translation;
+                            font-size: 13.5px;
+                            color: line.is-active ? Theme.emerald : #71717a66;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,275 @@
+import { Theme } from "theme.slint";
+
+export component Sidebar inherits Rectangle {
+    in-out property <string> active-nav: "home";
+    in-out property <int> favorite-count: 0;
+    in-out property <int> download-count: 0;
+    callback nav-changed(string);
+    callback create-playlist();
+
+    width: Theme.sidebar-width;
+    background: Theme.sidebar-bg;
+
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        height: 100%;
+        background: Theme.border;
+    }
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 24px;
+
+        // Brand Logo
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: Theme.radius-sm;
+                background: @linear-gradient(135deg, Theme.primary 0%, Theme.pink 100%);
+                Text {
+                    text: "⚡";
+                    font-size: 18px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: "Rushtify";
+                    font-size: 17px;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                }
+                Text {
+                    text: "100% Native Rust";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.emerald;
+                }
+            }
+        }
+
+        // Navigation Items
+        VerticalLayout {
+            spacing: 6px;
+
+            // Beranda
+            TouchArea {
+                height: 40px;
+                clicked => { root.nav-changed("home"); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: root.active-nav == "home" ? Theme.surface-active : (parent.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        spacing: 12px;
+                        alignment: center;
+                        Text { text: "🏠"; font-size: 14px; vertical-alignment: center; }
+                        Text {
+                            text: "Beranda";
+                            color: root.active-nav == "home" ? Theme.text-primary : Theme.text-secondary;
+                            font-size: 13.5px;
+                            font-weight: root.active-nav == "home" ? 700 : 500;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Cari
+            TouchArea {
+                height: 40px;
+                clicked => { root.nav-changed("search"); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: root.active-nav == "search" ? Theme.surface-active : (parent.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        spacing: 12px;
+                        alignment: center;
+                        Text { text: "🔍"; font-size: 14px; vertical-alignment: center; }
+                        Text {
+                            text: "Cari Musik";
+                            color: root.active-nav == "search" ? Theme.text-primary : Theme.text-secondary;
+                            font-size: 13.5px;
+                            font-weight: root.active-nav == "search" ? 700 : 500;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Charts
+            TouchArea {
+                height: 40px;
+                clicked => { root.nav-changed("charts"); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: root.active-nav == "charts" ? Theme.surface-active : (parent.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        spacing: 12px;
+                        alignment: center;
+                        Text { text: "📈"; font-size: 14px; vertical-alignment: center; }
+                        Text {
+                            text: "Tangga Lagu";
+                            color: root.active-nav == "charts" ? Theme.text-primary : Theme.text-secondary;
+                            font-size: 13.5px;
+                            font-weight: root.active-nav == "charts" ? 700 : 500;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Favorit
+            TouchArea {
+                height: 40px;
+                clicked => { root.nav-changed("favorites"); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: root.active-nav == "favorites" ? Theme.surface-active : (parent.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 12px;
+                        alignment: center;
+                        Text { text: "♥"; color: Theme.pink; font-size: 15px; vertical-alignment: center; }
+                        Text {
+                            text: "Lagu Disukai";
+                            color: root.active-nav == "favorites" ? Theme.text-primary : Theme.text-secondary;
+                            font-size: 13.5px;
+                            font-weight: root.active-nav == "favorites" ? 700 : 500;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.favorite-count > 0 : Text {
+                            text: "\{root.favorite-count}";
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Unduhan / Offline
+            TouchArea {
+                height: 40px;
+                clicked => { root.nav-changed("downloads"); }
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: root.active-nav == "downloads" ? Theme.surface-active : (parent.has-hover ? Theme.surface-hover : transparent);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 12px;
+                        alignment: center;
+                        Text { text: "📥"; font-size: 14px; vertical-alignment: center; }
+                        Text {
+                            text: "Koleksi Unduhan";
+                            color: root.active-nav == "downloads" ? Theme.text-primary : Theme.text-secondary;
+                            font-size: 13.5px;
+                            font-weight: root.active-nav == "downloads" ? 700 : 500;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if root.download-count > 0 : Text {
+                            text: "\{root.download-count}";
+                            color: Theme.emerald;
+                            font-size: 11px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Divider
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        // Library Section
+        VerticalLayout {
+            spacing: 10px;
+            horizontal-stretch: 1;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "KOLEKSI ANDA";
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: Theme.text-muted;
+                }
+                TouchArea {
+                    width: 24px;
+                    height: 24px;
+                    clicked => { root.create-playlist(); }
+                    Text {
+                        text: "+";
+                        font-size: 16px;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+
+            TouchArea {
+                height: 36px;
+                Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: parent.has-hover ? Theme.surface-hover : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 8px;
+                        alignment: center;
+                        Text { text: "🎵"; font-size: 13px; }
+                        Text {
+                            text: "Rushtify Mix #1";
+                            font-size: 12.5px;
+                            color: Theme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+
+        // SQLite & Tokio Status Indicator
+        Rectangle {
+            height: 34px;
+            border-radius: Theme.radius-pill;
+            background: #55f29314;
+            border-width: 1px;
+            border-color: #55f29333;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.emerald;
+                    y: 14px;
+                }
+                Text {
+                    text: "SQLite Synced · Rodio DSP";
+                    color: Theme.emerald;
+                    font-size: 10.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

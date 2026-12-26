@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Dark cosmic luxury base -->
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="160"
+                android:centerY="90"
+                android:gradientRadius="160"
+                android:type="radial">
+                <item android:color="#231447" android:offset="0.0" />
+                <item android:color="#120e24" android:offset="0.6" />
+                <item android:color="#08080f" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Left Logo Aura Glow -->
+    <path android:pathData="M75,90 A45,45 0 1,1 74.99,90"
+        android:fillColor="#158B5CF6" />
+
+    <!-- Aster Star Petals on Left (center at 75, 90) -->
+    <!-- Vertical -->
+    <path android:pathData="M75,54 C80,68 81,79 75,86 C69,79 70,68 75,54 Z" android:fillColor="#A855F7" />
+    <path android:pathData="M75,126 C80,112 81,101 75,94 C69,101 70,112 75,126 Z" android:fillColor="#06B6D4" />
+    <!-- Horizontal -->
+    <path android:pathData="M111,90 C97,95 86,96 79,90 C86,84 97,85 111,90 Z" android:fillColor="#EC4899" />
+    <path android:pathData="M39,90 C53,95 64,96 71,90 C64,84 53,85 39,90 Z" android:fillColor="#3B82F6" />
+    <!-- Diagonals -->
+    <path android:pathData="M100,65 C95,76 87,83 80,80 C80,74 88,67 100,65 Z" android:fillColor="#8B5CF6" />
+    <path android:pathData="M50,115 C55,104 63,97 70,100 C70,106 62,113 50,115 Z" android:fillColor="#8B5CF6" />
+    <path android:pathData="M50,65 C61,70 68,78 65,85 C58,85 52,77 50,65 Z" android:fillColor="#06B6D4" />
+    <path android:pathData="M100,115 C89,110 82,102 85,95 C92,95 98,103 100,115 Z" android:fillColor="#EC4899" />
+
+    <!-- Center Vinyl Disc -->
+    <path android:pathData="M75,75 A15,15 0 1,1 74.99,75"
+        android:fillColor="#0B0B14"
+        android:strokeWidth="1.5"
+        android:strokeColor="#7C3AED" />
+
+    <!-- Center Equalizer Waveform Soundbars -->
+    <path android:pathData="M67,88 L67,92" android:strokeWidth="2" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+    <path android:pathData="M71,84 L71,96" android:strokeWidth="2" android:strokeColor="#818CF8" android:strokeLineCap="round" />
+    <path android:pathData="M75,80 L75,100" android:strokeWidth="2.5" android:strokeColor="#F43F5E" android:strokeLineCap="round" />
+    <path android:pathData="M79,84 L79,96" android:strokeWidth="2" android:strokeColor="#C084FC" android:strokeLineCap="round" />
+    <path android:pathData="M83,88 L83,92" android:strokeWidth="2" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+
+    <!-- App Title Typography / Brand Accent -->
+    <path android:pathData="M140,78 L146,62 L152,78 L149,78 L146,70 L143,78 Z M143,74 L149,74" android:strokeWidth="2.5" android:strokeColor="#FFFFFF" android:strokeLineCap="round" />
+    <!-- Decorative Ambient Dots -->
+    <path android:pathData="M140,86 L285,86" android:strokeWidth="3" android:strokeColor="#8B5CF6" android:strokeLineCap="round" />
+    <path android:pathData="M140,100 L240,100" android:strokeWidth="1.5" android:strokeColor="#06B6D4" android:strokeLineCap="round" />
+    <path android:pathData="M140,110 L190,110" android:strokeWidth="1" android:strokeColor="#38BDF8" strokeAlpha="0.6" android:strokeLineCap="round" />
+</vector>

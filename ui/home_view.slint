@@ -1,0 +1,201 @@
+import { Theme } from "theme.slint";
+import { TrackData, TrackRow } from "track_item.slint";
+
+export component HomeView inherits Rectangle {
+    in-out property <string> active-mood: "all";
+    in-out property <[TrackData]> tracks: [];
+    in-out property <string> section-title: "🔥 Rekomendasi Terhangat Hari Ini";
+    in-out property <string> section-subtitle: "Dipilih otomatis oleh SQLite Engine";
+    callback mood-selected(string);
+    callback play-track(TrackData);
+
+    background: Theme.base;
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 20px;
+
+        // Hero Greeting
+        HorizontalLayout {
+            alignment: space-between;
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Selamat Datang di Rushtify";
+                    font-size: 22px;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                }
+                Text {
+                    text: "Musik studio resolusi tinggi ditenagai Rust Tokio & Rodio";
+                    font-size: 13px;
+                    color: Theme.text-secondary;
+                }
+            }
+        }
+
+        // Mood Filter Chips Row
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+
+            // Semua
+            TouchArea {
+                height: 32px;
+                clicked => { root.mood-selected("all"); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: root.active-mood == "all" ? Theme.primary : Theme.surface;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        alignment: center;
+                        Text {
+                            text: "Semua";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: root.active-mood == "all" ? #000000 : Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Santai
+            TouchArea {
+                height: 32px;
+                clicked => { root.mood-selected("relax"); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: root.active-mood == "relax" ? Theme.primary : Theme.surface;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        alignment: center;
+                        Text {
+                            text: "Santai";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: root.active-mood == "relax" ? #000000 : Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Olahraga
+            TouchArea {
+                height: 32px;
+                clicked => { root.mood-selected("workout"); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: root.active-mood == "workout" ? Theme.primary : Theme.surface;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        alignment: center;
+                        Text {
+                            text: "Olahraga";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: root.active-mood == "workout" ? #000000 : Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Fokus
+            TouchArea {
+                height: 32px;
+                clicked => { root.mood-selected("focus"); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: root.active-mood == "focus" ? Theme.primary : Theme.surface;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        alignment: center;
+                        Text {
+                            text: "Fokus";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: root.active-mood == "focus" ? #000000 : Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Pesta
+            TouchArea {
+                height: 32px;
+                clicked => { root.mood-selected("party"); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: root.active-mood == "party" ? Theme.primary : Theme.surface;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        alignment: center;
+                        Text {
+                            text: "Pesta";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: root.active-mood == "party" ? #000000 : Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Top Indonesia
+            TouchArea {
+                height: 32px;
+                clicked => { root.mood-selected("indonesia"); }
+                Rectangle {
+                    border-radius: Theme.radius-pill;
+                    background: root.active-mood == "indonesia" ? Theme.primary : Theme.surface;
+                    HorizontalLayout {
+                        padding-left: 14px; padding-right: 14px;
+                        alignment: center;
+                        Text {
+                            text: "Top Indonesia";
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: root.active-mood == "indonesia" ? #000000 : Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section Title: Sedang Hangat & Trending
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: root.section-title;
+                font-size: 16px;
+                font-weight: 700;
+                color: Theme.text-primary;
+            }
+            Text {
+                text: root.section-subtitle;
+                font-size: 11px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        // Scrollable Track Table
+        Flickable {
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                spacing: 4px;
+                for track[idx] in root.tracks : TrackRow {
+                    track: track;
+                    index: idx + 1;
+                    play-clicked => { root.play-track(track); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_obsidian"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <ImageView
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:src="@mipmap/ic_launcher_round"
+        android:contentDescription="Rushtify" />
+
+    <TextView
+        android:id="@+id/widget_btn_search"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/widget_btn_dark"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="Cari lagu, artis, atau lirik..."
+        android:textColor="#B3B3B3"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_btn_mic"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_btn_emerald"
+        android:gravity="center"
+        android:text="Cari"
+        android:textColor="#0B0F17"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+</LinearLayout>

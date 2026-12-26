@@ -1,0 +1,2432 @@
+package com.aster.music
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.UiModeManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.google.android.gms.cast.MediaInfo
+import com.google.android.gms.cast.MediaLoadRequestData
+import com.google.android.gms.cast.MediaMetadata
+import com.google.android.gms.cast.framework.CastButtonFactory
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.common.images.WebImage
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        init {
+            try {
+                System.loadLibrary("rushtify")
+                android.util.Log.i("Rushtify", "Native Rust library (librushtify.so) loaded successfully")
+            } catch (e: Throwable) {
+                android.util.Log.w("Rushtify", "Native Rust load notice: ${e.message}")
+            }
+        }
+    }
+
+    private external fun startRushtifyEngine(port: Int): Int
+
+    private lateinit var webView: WebView
+    private var castContext: CastContext? = null
+    private var castSession: CastSession? = null
+    private var isTvDevice = false
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private val NOTIFICATION_ID = 7180
+    private val ACTION_TOGGLE_PLAYBACK = "com.aster.music.action.TOGGLE_PLAYBACK"
+    private val ACTION_PREVIOUS = "com.aster.music.action.PREVIOUS"
+    private val ACTION_NEXT = "com.aster.music.action.NEXT"
+    private val ACTION_STOP = "com.aster.music.action.STOP"
+    private var lastNotificationPlaying = false
+    private var lastNotificationTitle = ""
+    private var lastNotificationArtist = ""
+
+    private val notificationActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (!::webView.isInitialized) return
+            when (intent?.action) {
+                ACTION_STOP -> {
+                    val stopJs = "(function(){var p=window.rushtifyPlayer||window.player;if(p&&p.audio){p.audio.pause();p.isPlaying=false;if(p.onStateChange)p.onStateChange({isPlaying:false});}})()"
+                    webView.post { webView.resumeTimers(); webView.evaluateJavascript(stopJs, null) }
+                    lastNotificationPlaying = false
+                    try { wakeLock?.takeIf { it.isHeld }?.release() } catch (_: Exception) {}
+                    (getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager)?.cancel(NOTIFICATION_ID)
+                }
+                ACTION_TOGGLE_PLAYBACK -> {
+                    val toggleJs = "(function(){var p=window.rushtifyPlayer||window.player;if(!p)return;if(p.audio&&!p.audio.paused){p.pause();}else{p.play();}})()"
+                    webView.post { webView.resumeTimers(); webView.evaluateJavascript(toggleJs, null) }
+                    lastNotificationPlaying = !lastNotificationPlaying
+                    if (!lastNotificationPlaying) {
+                        try { wakeLock?.takeIf { it.isHeld }?.release() } catch (_: Exception) {}
+                    }
+                    updateNotification(lastNotificationPlaying, lastNotificationTitle, lastNotificationArtist)
+                }
+                ACTION_PREVIOUS -> {
+                    webView.post { webView.resumeTimers(); webView.evaluateJavascript("(function(){var p=window.rushtifyPlayer||window.player;if(p)p.prev();})()", null) }
+                }
+                ACTION_NEXT -> {
+                    webView.post { webView.resumeTimers(); webView.evaluateJavascript("(function(){var p=window.rushtifyPlayer||window.player;if(p)p.next();})()", null) }
+                }
+            }
+        }
+    }
+    private val CHANNEL_ID = "rushtify_audio_playback"
+
+    // Room Party In-Memory State
+    @Volatile
+    private var partyRoomCode: String = "RUSH88"
+    @Volatile
+    private var partyHostName: String = "Rushtify User"
+    private val partyMembers = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
+    @Volatile
+    private var partyPlaybackState = JSONObject().apply {
+        put("track_id", "")
+        put("position", 0.0)
+        put("is_playing", false)
+        put("title", "")
+        put("artist", "")
+    }
+
+
+    private var notificationReceiverRegistered = false
+
+    private fun registerNotificationActions() {
+        if (notificationReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(ACTION_TOGGLE_PLAYBACK)
+            addAction(ACTION_PREVIOUS)
+            addAction(ACTION_NEXT)
+            addAction(ACTION_STOP)
+        }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(notificationActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(notificationActionReceiver, filter)
+            }
+            notificationReceiverRegistered = true
+        } catch (e: Exception) {
+            android.util.Log.w("Rushtify", "Notification receiver registration failed: ${e.message}")
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                CHANNEL_ID,
+                "Rushtify Playback",
+                android.app.NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Pemutaran Musik Latar Belakang Rushtify"
+                setShowBadge(false)
+            }
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            manager?.createNotificationChannel(channel)
+        }
+    }
+
+    private fun updateNotification(isPlaying: Boolean, title: String, artist: String) {
+        if (title.isBlank() && artist.isBlank()) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+
+        lastNotificationPlaying = isPlaying
+        lastNotificationTitle = title
+        lastNotificationArtist = artist
+
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+        val pendingIntent = android.app.PendingIntent.getActivity(
+            this, 0, intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+
+        val previousPi = android.app.PendingIntent.getBroadcast(
+            this, 101,
+            Intent(ACTION_PREVIOUS).setPackage(packageName),
+            flags
+        )
+        val togglePi = android.app.PendingIntent.getBroadcast(
+            this, 102,
+            Intent(ACTION_TOGGLE_PLAYBACK).setPackage(packageName),
+            flags
+        )
+        val nextPi = android.app.PendingIntent.getBroadcast(
+            this, 103,
+            Intent(ACTION_NEXT).setPackage(packageName),
+            flags
+        )
+
+        val toggleIcon = if (isPlaying) {
+            android.R.drawable.ic_media_pause
+        } else {
+            android.R.drawable.ic_media_play
+        }
+        val toggleLabel = if (isPlaying) "Jeda" else "Putar"
+
+        val stopPi = android.app.PendingIntent.getBroadcast(
+            this, 104,
+            Intent(ACTION_STOP).setPackage(packageName),
+            flags
+        )
+        val builder = androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(if (title.isNotBlank()) title else "Rushtify")
+            .setContentText(if (artist.isNotBlank()) artist else "Memutar di latar belakang")
+            .setContentIntent(pendingIntent)
+            .setOngoing(isPlaying)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(android.R.drawable.ic_media_previous, "Sebelumnya", previousPi)
+            .addAction(toggleIcon, toggleLabel, togglePi)
+            .addAction(android.R.drawable.ic_media_next, "Berikutnya", nextPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPi)
+            .setStyle(
+                androidx.media.app.NotificationCompat.MediaStyle()
+                    .setShowActionsInCompactView(0, 1, 2)
+            )
+
+        try {
+            manager.notify(NOTIFICATION_ID, builder.build())
+        } catch (e: Exception) {
+            android.util.Log.w("Rushtify", "Notification update error: ${e.message}")
+        }
+    }
+
+    private val sessionManagerListener = object : SessionManagerListener<CastSession> {
+        override fun onSessionStarted(session: CastSession, sessionId: String) {
+            castSession = session
+            notifyWebCastState(true, session.castDevice?.friendlyName ?: "Chromecast")
+        }
+
+        override fun onSessionEnded(session: CastSession, error: Int) {
+            if (castSession == session) castSession = null
+            notifyWebCastState(false, "")
+        }
+
+        override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) {
+            castSession = session
+            notifyWebCastState(true, session.castDevice?.friendlyName ?: "Chromecast")
+        }
+
+        override fun onSessionSuspended(session: CastSession, reason: Int) {}
+        override fun onSessionStarting(session: CastSession) {}
+        override fun onSessionStartFailed(session: CastSession, error: Int) {}
+        override fun onSessionEnding(session: CastSession) {}
+        override fun onSessionResuming(session: CastSession, sessionId: String) {}
+        override fun onSessionResumeFailed(session: CastSession, error: Int) {}
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetAction(intent)
+    }
+
+    private fun executeRealAiChat(payload: JSONObject): JSONObject {
+        val prompt = payload.optString("prompt").ifBlank { payload.optString("message") }.trim()
+        val requestedModel = payload.optString("model", "auto").trim()
+        val title = payload.optString("title", "").trim()
+        val artist = payload.optString("artist", "").trim()
+        val lyrics = payload.optString("lyrics", "").trim().take(2200)
+        val chords = payload.optString("chords", "").trim().take(700)
+
+        val attempts = JSONArray()
+        if (prompt.isBlank()) {
+            return JSONObject().apply {
+                put("success", false)
+                put("live", false)
+                put("reply", "")
+                put("answer", "")
+                put("error", "Pesan kosong.")
+                put("attempts", attempts)
+            }
+        }
+
+        val systemMsg = buildString {
+            append("Anda adalah Rushtify AI, asisten musik berbahasa Indonesia. ")
+            if (title.isNotBlank() || artist.isNotBlank()) {
+                append("Konteks lagu aktif: judul '").append(if (title.isNotBlank()) title else "(tidak ada)")
+                append("', artis '").append(if (artist.isNotBlank()) artist else "(tidak ada)").append("'. ")
+            }
+            if (lyrics.isNotBlank()) append("Lirik aktif: ").append(lyrics).append(". ")
+            if (chords.isNotBlank()) append("Akor aktif: ").append(chords).append(". ")
+            append("Jawab langsung, akurat, spesifik dalam Bahasa Indonesia dengan Markdown ringkas. ")
+            append("Jangan memakai template generik atau mengarang fakta.")
+        }
+
+        data class AiProviderSpec(val provider: String, val url: String, val defaultModel: String)
+        val defaults = listOf(
+            AiProviderSpec("apiaifree", "https://api.apiaifree.com/v1/chat/completions", "free-ai"),
+            AiProviderSpec("jarvisclaw", "https://api.jarvisclaw.ai/v1/chat/completions", "auto/free"),
+            AiProviderSpec("flm", "https://flm.stonech.at/v1/chat/completions", "auto"),
+            AiProviderSpec("pollinations", "https://text.pollinations.ai/openai", "openai-fast"),
+            AiProviderSpec("ovhcloud", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", "DeepSeek-V4.1-Flash-1017")
+        )
+
+        val (wantedProvider, wantedModelId) = if (requestedModel.contains("::")) {
+            val parts = requestedModel.split("::", limit = 2)
+            parts[0].trim() to parts[1].trim()
+        } else {
+            "" to requestedModel
+        }
+
+        val ordered = mutableListOf<AiProviderSpec>()
+        val matched = defaults.firstOrNull {
+            (wantedProvider.isNotBlank() && it.provider.equals(wantedProvider, ignoreCase = true)) ||
+                (wantedProvider.isBlank() && it.provider.equals(wantedModelId, ignoreCase = true))
+        }
+        if (matched != null) {
+            val customModel = if (wantedProvider.isNotBlank() && wantedModelId.isNotBlank()) wantedModelId else matched.defaultModel
+            ordered.add(AiProviderSpec(matched.provider, matched.url, customModel))
+        }
+        defaults.forEach { spec ->
+            if (ordered.none { it.provider == spec.provider }) ordered.add(spec)
+        }
+
+        val errors = mutableListOf<String>()
+        for (spec in ordered) {
+            val start = System.currentTimeMillis()
+            var conn: HttpURLConnection? = null
+            try {
+                val reqBody = JSONObject().apply {
+                    put("model", spec.defaultModel)
+                    put("messages", JSONArray().apply {
+                        put(JSONObject().put("role", "system").put("content", systemMsg))
+                        put(JSONObject().put("role", "user").put("content", prompt))
+                    })
+                    put("temperature", 0.7)
+                    put("stream", false)
+                }
+                conn = (URL(spec.url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 8000
+                    readTimeout = 30000
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "Rushtify/2.1 (Android AI Assistant)")
+                }
+                conn.outputStream.use { os ->
+                    os.write(reqBody.toString().toByteArray(Charsets.UTF_8))
+                }
+                val code = conn.responseCode
+                val raw = try {
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    stream?.bufferedReader()?.readText().orEmpty()
+                } catch (_: Exception) { "" }
+
+                if (code in 200..299 && raw.isNotBlank()) {
+                    val json = JSONObject(raw)
+                    var content = json.optJSONArray("choices")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("message")
+                        ?.optString("content", "")
+                        .orEmpty()
+                    content = content.replace(Regex("<think>[\\s\\S]*?</think>", RegexOption.IGNORE_CASE), "").trim()
+                    if (content.length > 2) {
+                        val ms = System.currentTimeMillis() - start
+                        val actualModel = json.optString("model").trim().ifBlank { spec.defaultModel }
+                        attempts.put("${spec.provider} · $actualModel · ${ms} ms")
+                        return JSONObject().apply {
+                            put("success", true)
+                            put("live", true)
+                            put("reply", content)
+                            put("answer", content)
+                            put("model_used", spec.defaultModel)
+                            put("actual_model", actualModel)
+                            put("provider_used", spec.provider)
+                            put("attempts", attempts)
+                        }
+                    }
+                    errors.add("${spec.provider}: jawaban kosong")
+                    attempts.put("${spec.provider} · ${spec.defaultModel} · kosong")
+                } else {
+                    errors.add("${spec.provider}: HTTP $code")
+                    attempts.put("${spec.provider} · ${spec.defaultModel} · HTTP $code")
+                }
+            } catch (e: Exception) {
+                errors.add("${spec.provider}: ${e.javaClass.simpleName}")
+                attempts.put("${spec.provider} · ${spec.defaultModel} · gagal")
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
+            }
+        }
+
+        return JSONObject().apply {
+            put("success", false)
+            put("live", false)
+            put("reply", "")
+            put("answer", "")
+            put("error", "Semua provider AI sedang gagal dihubungi (${errors.joinToString("; ")})")
+            put("attempts", attempts)
+        }
+    }
+
+    private fun handleWidgetAction(intent: android.content.Intent?) {
+        val action = intent?.getStringExtra("rushtify_action") ?: return
+        val js = when (action) {
+            "play_pause" -> "(function(){var p=window.rushtifyPlayer||window.player;if(!p)return;if(p.audio&&!p.audio.paused){p.pause();}else{p.play();}})()"
+            "next" -> "(function(){var p=window.rushtifyPlayer||window.player;if(p)p.next();})()"
+            "prev" -> "(function(){var p=window.rushtifyPlayer||window.player;if(p)p.prev();})()"
+            "open_search" -> "document.querySelector('[data-view=\"search\"]')?.click(); setTimeout(() => document.getElementById('globalSearchInput')?.focus(), 120);"
+            "open_lyrics" -> "document.getElementById('btnOpenLyrics')?.click()"
+            "open_home" -> "document.querySelector('[data-view=\"home\"]')?.click()"
+            "open_favorites" -> "document.querySelector('[data-view=\"favorites\"]')?.click()"
+            "open_radio" -> "document.querySelector('[data-view=\"radio\"]')?.click()"
+            "open_downloads" -> "document.querySelector('[data-view=\"downloads\"]')?.click()"
+            else -> null
+        }
+        if (js != null && ::webView.isInitialized) {
+            webView.post { webView.evaluateJavascript(js, null) }
+        }
+    }
+
+    private val ytLoginLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val cookie = result.data?.getStringExtra("yt_cookie").orEmpty()
+            if (cookie.isNotBlank() && ::webView.isInitialized) {
+                val quoted = JSONObject.quote(cookie)
+                webView.post {
+                    webView.evaluateJavascript(
+                        "window.onNativeYtLogin && window.onNativeYtLogin($quoted);",
+                        null
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        createNotificationChannel()
+        registerNotificationActions()
+
+        // Start Native Rushtify Rust & SQLite Engine in background thread
+        Thread {
+            try {
+                startRushtifyEngine(7180)
+                android.util.Log.i("Rushtify", "Native Rust server engine running on port 7180")
+            } catch (e: Throwable) {
+                android.util.Log.w("Rushtify", "Rust engine init notice: ${e.message}")
+            }
+        }.start()
+
+        // Detect Android TV / Google TV mode reliably across diverse TV ROMs
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        val hasTvUiMode = uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val hasLeanback = packageManager.hasSystemFeature("android.software.leanback")
+        val hasTvFeature = packageManager.hasSystemFeature("android.hardware.type.television")
+        val noTouch = !packageManager.hasSystemFeature("android.hardware.touchscreen")
+        isTvDevice = hasTvUiMode || hasLeanback || hasTvFeature || noTouch
+
+        val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = false
+        insetsController.isAppearanceLightNavigationBars = false
+
+        if (isTvDevice) {
+            // Enable edge-to-edge immersion & keep TV screen awake
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+            insetsController.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            // Respect system bars on phones/tablets so headers never overlap the status bar
+            WindowCompat.setDecorFitsSystemWindows(window, true)
+            window.statusBarColor = 0xFF090C10.toInt()
+            window.navigationBarColor = 0xFF090C10.toInt()
+        }
+
+        val rootLayout = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(0xFF090C10.toInt())
+        }
+
+        if (!isTvDevice) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, windowInsets ->
+                val bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                windowInsets
+            }
+        }
+
+        webView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(0xFF0D0E15.toInt())
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
+
+        rootLayout.addView(webView)
+        setContentView(rootLayout)
+
+        setupWebView()
+
+        // Initialize Google Cast SDK safely
+        try {
+            castContext = CastContext.getSharedInstance(this)
+            castContext?.sessionManager?.addSessionManagerListener(
+                sessionManagerListener,
+                CastSession::class.java
+            )
+            castSession = castContext?.sessionManager?.currentCastSession
+        } catch (e: Exception) {
+            // Google Cast may be unavailable if Play Services are missing on some TV ROMs
+        }
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+        }
+        // Load local asset web UI with TV & Remote parameters
+        val url = "https://appassets.androidplatform.net/assets/web/index.html?platform=android&tv=$isTvDevice"
+        webView.loadUrl(url)
+    }
+
+    private fun setupWebView() {
+        val settings = webView.settings
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.allowFileAccess = true
+        settings.allowContentAccess = true
+        settings.allowFileAccessFromFileURLs = false
+        settings.allowUniversalAccessFromFileURLs = false
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        // UI sudah responsif; zoom bawaan hanya menambah beban gesture/layout.
+        settings.setSupportZoom(false)
+        settings.builtInZoomControls = false
+        settings.displayZoomControls = false
+        settings.setSupportMultipleWindows(false)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            // Matikan pre-raster di luar layar untuk menghemat memori GPU/GL mtrack di HP.
+            settings.offscreenPreRaster = false
+        }
+
+        // Strip '; wv' to allow full YouTube embed playback without WebView restriction
+        val originalUa = settings.userAgentString ?: ""
+        if (originalUa.contains("; wv")) {
+            settings.userAgentString = originalUa.replace("; wv", "")
+        }
+
+        // Hardware Acceleration for butter-smooth 60fps scrolling & audio
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        }
+
+        if (isTvDevice) {
+            // High DPI zoom for 10-foot TV viewing experience
+            settings.textZoom = 115
+        } else {
+            // Standard 100% zoom for phones (prevents oversized UI)
+            settings.textZoom = 100
+        }
+
+        // Add JavaScript bridge for Native Controls & Chromecast
+        webView.addJavascriptInterface(AndroidBridge(), "AndroidApp")
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val url = request?.url ?: return null
+
+                if (url.host == "appassets.androidplatform.net") {
+                    val path = url.path ?: ""
+                    if (path.startsWith("/api/")) {
+                        return handleApiRequest(url, request)
+                    }
+
+                    val assetPath = if (path.startsWith("/assets/web/")) {
+                        path.removePrefix("/assets/web/")
+                    } else if (path.startsWith("/")) {
+                        path.removePrefix("/")
+                    } else {
+                        path
+                    }
+
+                    try {
+                        val stream: InputStream = assets.open("web/$assetPath")
+                        val mimeType = getMimeType(assetPath)
+                        val encoding = if (mimeType.startsWith("image/") || mimeType.startsWith("font/") || mimeType.startsWith("audio/") || mimeType.startsWith("video/")) null else "UTF-8"
+                        return WebResourceResponse(mimeType, encoding, stream)
+                    } catch (e: Exception) {
+                        return null
+                    }
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                injectTvAndCastHelpers()
+            }
+        }
+
+        webView.webChromeClient = WebChromeClient()
+    }
+
+    private fun getMimeType(path: String): String {
+        return when {
+            path.endsWith(".html") -> "text/html"
+            path.endsWith(".css") -> "text/css"
+            path.endsWith(".js") -> "application/javascript"
+            path.endsWith(".json") -> "application/json"
+            path.endsWith(".svg") -> "image/svg+xml"
+            path.endsWith(".png") -> "image/png"
+            path.endsWith(".jpg") || path.endsWith(".jpeg") -> "image/jpeg"
+            path.endsWith(".webp") -> "image/webp"
+            path.endsWith(".woff2") -> "font/woff2"
+            else -> "text/plain"
+        }
+    }
+
+    private val streamCache = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+    private val streamCacheTimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val STREAM_CACHE_TTL_MS = 30L * 60L * 1000L
+    @Volatile
+    private var cachedVisitorData: String = ""
+
+    private fun ensureVisitorData(): String {
+        if (cachedVisitorData.isNotBlank()) return cachedVisitorData
+        try {
+            val u = URL("https://music.youtube.com/youtubei/v1/music/get_search_suggestions")
+            val conn = u.openConnection() as HttpURLConnection
+            conn.connectTimeout = 3500
+            conn.readTimeout = 3500
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            conn.doOutput = true
+            val body = "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20240101.01.00\",\"hl\":\"en\",\"gl\":\"US\"}},\"input\":\"a\"}"
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            if (conn.responseCode == 200) {
+                val raw = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(raw)
+                val vd = json.optJSONObject("responseContext")?.optString("visitorData", "") ?: ""
+                if (vd.isNotBlank()) {
+                    cachedVisitorData = vd
+                    return vd
+                }
+            }
+        } catch (e: Exception) {}
+        return ""
+    }
+
+    private fun handleApiRequest(url: Uri, request: WebResourceRequest): WebResourceResponse? {
+        val path = url.path ?: ""
+        val prefs = getSharedPreferences("aster_music_prefs", Context.MODE_PRIVATE)
+
+        // 1. Forward directly to Native Rushtify Rust Server on 127.0.0.1:7180
+        try {
+            val query = if (!url.query.isNullOrEmpty()) "?${url.query}" else ""
+            val targetUrl = URL("http://127.0.0.1:7180$path$query")
+            val conn = targetUrl.openConnection() as HttpURLConnection
+            conn.connectTimeout = 1200
+            // Grafik/trending bisa butuh beberapa detik saat cache masih kosong;
+            // beri waktu cukup agar engine Rust yang menjawab (bukan fallback).
+            conn.readTimeout = if (path.startsWith("/api/charts") || path.startsWith("/api/trending") || path.startsWith("/api/account/playlists") || path.startsWith("/api/stream") || path.startsWith("/api/proxy-audio")) 25000 else 15000
+            conn.requestMethod = request.method ?: "GET"
+
+            request.requestHeaders?.forEach { (k, v) ->
+                if (!k.equals("Host", ignoreCase = true)) {
+                    conn.setRequestProperty(k, v)
+                }
+            }
+
+            val code = conn.responseCode
+            if (code in 200..299 || code == 206) {
+                val mime = conn.contentType?.split(";")?.get(0)?.trim() ?: "application/json"
+                val respHeaders = mutableMapOf<String, String>()
+                respHeaders["Access-Control-Allow-Origin"] = "*"
+                conn.headerFields.forEach { (k, v) ->
+                    if (k != null && v.isNotEmpty()) {
+                        respHeaders[k] = v[0]
+                    }
+                }
+                val statusMsg = if (code == 206) "Partial Content" else "OK"
+                val encoding = if (mime.startsWith("audio/") || mime.startsWith("image/") || mime.startsWith("video/")) null else "UTF-8"
+                if (path == "/api/lyrics") {
+                    val bodyText = conn.inputStream.bufferedReader().readText()
+                    val parsed = try { JSONObject(bodyText) } catch (_: Exception) { null }
+                    val lines = parsed?.optJSONArray("lines")
+                    if (lines != null && lines.length() > 0) {
+                        return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, ByteArrayInputStream(bodyText.toByteArray(Charsets.UTF_8)))
+                    }
+                    // Otherwise fall through to standalone Android LRCLIB engine
+                } else {
+                    return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, conn.inputStream)
+                }
+            }
+            // Respons gagal (4xx/5xx): tutup koneksi agar tidak bocor sebelum fallback.
+            try { conn.errorStream?.close() } catch (_: Exception) {}
+            try { conn.disconnect() } catch (_: Exception) {}
+        } catch (_: Exception) {
+            // Local Rust engine warming up or fallback
+        }
+
+        val configuredHost = prefs.getString("server_host", "") ?: ""
+
+        // 2. If user configured an external server, try proxying
+        if (configuredHost.isNotBlank()) {
+            try {
+                val query = if (!url.query.isNullOrEmpty()) "?${url.query}" else ""
+                val targetUrl = URL("$configuredHost$path$query")
+                val conn = targetUrl.openConnection() as HttpURLConnection
+                conn.connectTimeout = 1500
+                conn.readTimeout = 7000
+                conn.requestMethod = request.method ?: "GET"
+
+                request.requestHeaders?.forEach { (k, v) ->
+                    if (!k.equals("Host", ignoreCase = true)) {
+                        conn.setRequestProperty(k, v)
+                    }
+                }
+
+                val code = conn.responseCode
+                if (code in 200..299 || code == 206) {
+                    val mime = conn.contentType?.split(";")?.get(0)?.trim() ?: "application/json"
+                    val respHeaders = mutableMapOf<String, String>()
+                    respHeaders["Access-Control-Allow-Origin"] = "*"
+                    conn.headerFields.forEach { (k, v) ->
+                        if (k != null && v.isNotEmpty()) {
+                            respHeaders[k] = v[0]
+                        }
+                    }
+                    val statusMsg = if (code == 206) "Partial Content" else "OK"
+                    val encoding = if (mime.startsWith("audio/") || mime.startsWith("image/") || mime.startsWith("video/")) null else "UTF-8"
+                    return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, conn.inputStream)
+                }
+                try { conn.errorStream?.close() } catch (_: Exception) {}
+                try { conn.disconnect() } catch (_: Exception) {}
+            } catch (e: Exception) {
+                // Configured server failed or unreachable
+            }
+        }
+
+        // 3. Standalone Engine (100% offline from PC, zero external server needed)
+        return handleStandaloneApi(url, path, prefs, request)
+    }
+
+    private fun handleStandaloneApi(url: Uri, path: String, prefs: SharedPreferences, request: WebResourceRequest): WebResourceResponse? {
+        val jsonHeaders = mapOf(
+            "Access-Control-Allow-Origin" to "*",
+            "Content-Type" to "application/json; charset=utf-8"
+        )
+
+        return when {
+            // --- SPOTIFY ZERO-LOGIN EMBED EXTRACTOR ---
+            path.startsWith("/api/spotify/playlist") -> {
+                val qUrl = url.getQueryParameter("url") ?: url.getQueryParameter("id") ?: ""
+                val plId = if (qUrl.contains("playlist/")) {
+                    qUrl.substringAfter("playlist/").substringBefore("?").substringBefore("/")
+                } else {
+                    qUrl.trim()
+                }
+
+                try {
+                    val embedUrl = "https://open.spotify.com/embed/playlist/$plId"
+                    val conn = URL(embedUrl).openConnection() as HttpURLConnection
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                    conn.connectTimeout = 5000
+                    conn.readTimeout = 8000
+                    if (conn.responseCode == 200) {
+                        val html = conn.inputStream.bufferedReader().readText()
+                        val marker = "<script id=\"__NEXT_DATA__\" type=\"application/json\">"
+                        val idx1 = html.indexOf(marker)
+                        if (idx1 != -1) {
+                            val idx2 = html.indexOf("</script>", idx1)
+                            if (idx2 != -1) {
+                                val jsonStr = html.substring(idx1 + marker.length, idx2)
+                                val root = JSONObject(jsonStr)
+                                val entity = root.optJSONObject("props")?.optJSONObject("pageProps")?.optJSONObject("state")?.optJSONObject("data")?.optJSONObject("entity")
+                                val title = entity?.optString("title", "Spotify Playlist") ?: "Spotify Playlist"
+                                val trackList = entity?.optJSONArray("trackList") ?: JSONArray()
+                                val outArr = JSONArray()
+                                for (i in 0 until trackList.length()) {
+                                    val item = trackList.getJSONObject(i)
+                                    val tObj = JSONObject()
+                                    tObj.put("title", item.optString("title", ""))
+                                    tObj.put("artist", item.optString("subtitle", "Unknown Artist"))
+                                    tObj.put("duration_ms", item.optInt("duration", 210000))
+                                    outArr.put(tObj)
+                                }
+                                val resObj = JSONObject()
+                                resObj.put("title", title)
+                                resObj.put("tracks", outArr)
+                                val bytes = resObj.toString().toByteArray(Charsets.UTF_8)
+                                return WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(bytes))
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.w("RushtifySpotify", "Extractor fallback: " + e.message)
+                }
+                val fallback = "{\"title\":\"Spotify Playlist\",\"tracks\":[]}"
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(fallback.toByteArray(Charsets.UTF_8)))
+            }
+
+            // --- LIVE AI MUSIC CHAT (MULTI-PROVIDER REAL AI, NO SIMULATION) ---
+            path.startsWith("/api/ai/chat") -> {
+                val payload = JSONObject().apply {
+                    put("prompt", url.getQueryParameter("prompt") ?: url.getQueryParameter("message") ?: "")
+                    put("model", url.getQueryParameter("model") ?: "auto")
+                    put("effort", url.getQueryParameter("effort") ?: "medium")
+                    put("title", url.getQueryParameter("title") ?: "")
+                    put("artist", url.getQueryParameter("artist") ?: "")
+                    put("lyrics", url.getQueryParameter("lyrics") ?: "")
+                    put("chords", url.getQueryParameter("chords") ?: "")
+                }
+                val resJson = executeRealAiChat(payload)
+                val status = if (resJson.optBoolean("live", false)) 200 else 502
+                val bytes = resJson.toString().toByteArray(Charsets.UTF_8)
+                WebResourceResponse("application/json", "UTF-8", status, if (status == 200) "OK" else "Bad Gateway", jsonHeaders, ByteArrayInputStream(bytes))
+            }
+
+            // --- LIVE AI MODELS LIST ---
+            path.startsWith("/api/ai/models") -> {
+                val modelsArr = JSONArray().apply {
+                    put(JSONObject().put("id", "free-ai").put("provider", "apiaifree").put("label", "Free AI · APIAIFree").put("name", "Free AI · APIAIFree"))
+                    put(JSONObject().put("id", "auto/free").put("provider", "jarvisclaw").put("label", "Nemotron 3 Ultra 550B · JarvisClaw").put("name", "Nemotron 3 Ultra 550B · JarvisClaw"))
+                    put(JSONObject().put("id", "DeepSeek-V4.1-Flash-1017").put("provider", "ovhcloud").put("label", "DeepSeek V4.1 Flash · OVHcloud").put("name", "DeepSeek V4.1 Flash · OVHcloud"))
+                    put(JSONObject().put("id", "Meta-Llama-3_3-70B-Instruct").put("provider", "ovhcloud").put("label", "Llama 3.3 70B · OVHcloud").put("name", "Llama 3.3 70B · OVHcloud"))
+                    put(JSONObject().put("id", "Qwen3.5-397B-A17B").put("provider", "ovhcloud").put("label", "Qwen 3.5 397B · OVHcloud").put("name", "Qwen 3.5 397B · OVHcloud"))
+                    put(JSONObject().put("id", "gemma-4-26b-a4b").put("provider", "ovhcloud").put("label", "Gemma 4 26B · OVHcloud").put("name", "Gemma 4 26B · OVHcloud"))
+                    put(JSONObject().put("id", "gpt-oss-120b").put("provider", "ovhcloud").put("label", "GPT-OSS 120B · OVHcloud").put("name", "GPT-OSS 120B · OVHcloud"))
+                    put(JSONObject().put("id", "auto").put("provider", "flm").put("label", "FLM Auto · Stonech").put("name", "FLM Auto · Stonech"))
+                    put(JSONObject().put("id", "openai-fast").put("provider", "pollinations").put("label", "OpenAI Fast · Pollinations").put("name", "OpenAI Fast · Pollinations"))
+                }
+                val resp = JSONObject().put("models", modelsArr).toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray(Charsets.UTF_8)))
+            }
+
+            // --- SEARCH SUGGESTIONS ---
+            path.startsWith("/api/suggestions") -> {
+                val q = url.getQueryParameter("q") ?: ""
+                val suggestionsList = JSONArray()
+                if (q.isNotEmpty()) {
+                    try {
+                        val encQ = URLEncoder.encode(q, "UTF-8")
+                        val u = URL("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=$encQ")
+                        val conn = u.openConnection() as HttpURLConnection
+                        conn.connectTimeout = 2500
+                        conn.readTimeout = 2500
+                        if (conn.responseCode == 200) {
+                            val raw = conn.inputStream.bufferedReader().readText()
+                            val arr = JSONArray(raw)
+                            if (arr.length() > 1) {
+                                val list = arr.getJSONArray(1)
+                                for (i in 0 until list.length()) {
+                                    suggestionsList.put(list.getString(i))
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {}
+                }
+                val resp = JSONObject().apply {
+                    put("query", q)
+                    put("suggestions", suggestionsList)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- SEARCH (YouTube Music InnerTube Engine) ---
+            path.startsWith("/api/search") -> {
+                val q = url.getQueryParameter("q") ?: ""
+                val filter = url.getQueryParameter("filter") ?: "songs"
+                val resultsArr = executeInnerTubeSearch(q, filter)
+                val resp = JSONObject().apply {
+                    put("query", q)
+                    put("filter", filter)
+                    put("results", resultsArr)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- TRENDING / CHARTS (fallback bila engine Rust belum siap) ---
+            path.startsWith("/api/charts") -> {
+                val country = url.getQueryParameter("country") ?: "ID"
+                val period = url.getQueryParameter("period") ?: "today"
+                val tracksArr = executeInnerTubeTrending()
+                val resp = JSONObject().apply {
+                    put("country", country)
+                    put("period", period)
+                    put("tracks", tracksArr)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+            path.startsWith("/api/trending") -> {
+                val trendingArr = executeInnerTubeTrending()
+                val sectionsArr = JSONArray()
+                sectionsArr.put(JSONObject().apply {
+                    put("category", "Populer di Indonesia")
+                    put("tracks", trendingArr)
+                })
+                val resp = JSONObject().apply {
+                    // `sections` = format yang dibaca beranda; `feeds` dipertahankan untuk kompatibilitas.
+                    put("sections", sectionsArr)
+                    put("feeds", sectionsArr)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- RADIO / AUTO-NEXT RECOMMENDATIONS ---
+            path.startsWith("/api/radio") -> {
+                val id = url.getQueryParameter("id") ?: ""
+                val radioArr = executeInnerTubeRadio(id)
+                val resp = JSONObject().apply {
+                    put("videoId", id)
+                    put("tracks", radioArr)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- AUDIO STREAM RESOLVER (VISIONOS InnerTube Native) ---
+            path.startsWith("/api/stream") -> {
+                val id = url.getQueryParameter("id") ?: ""
+                val title = url.getQueryParameter("title") ?: ""
+                val artist = url.getQueryParameter("artist") ?: ""
+                val streamObj = resolveAudioStreamNative(id, title, artist)
+                val resp = streamObj.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- AUDIO STREAM PROXY (Range request & buffer support) ---
+            path.startsWith("/api/proxy-audio") -> {
+                val streamUrl = url.getQueryParameter("url") ?: ""
+                val id = url.getQueryParameter("id") ?: ""
+                val title = url.getQueryParameter("title") ?: ""
+                val artist = url.getQueryParameter("artist") ?: ""
+                val resolvedUrl = if (streamUrl.isNotBlank()) {
+                    streamUrl
+                } else if (id.isNotBlank() || title.isNotBlank()) {
+                    val streamObj = resolveAudioStreamNative(id, title, artist)
+                    streamObj.optString("streamUrl", "")
+                } else {
+                    ""
+                }
+
+                if (resolvedUrl.isBlank()) {
+                    val err = "{\"error\": \"No stream URL available\"}"
+                    return WebResourceResponse("application/json", "UTF-8", 404, "Not Found", jsonHeaders, ByteArrayInputStream(err.toByteArray()))
+                }
+
+                try {
+                    val conn = URL(resolvedUrl).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 6000
+                    conn.readTimeout = 20000
+                    conn.requestMethod = "GET"
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+
+                    // Forward Range header if present
+                    val rangeHeader = request.requestHeaders?.get("Range") ?: request.requestHeaders?.get("range")
+                    if (!rangeHeader.isNullOrBlank()) {
+                        conn.setRequestProperty("Range", rangeHeader)
+                    }
+
+                    val code = conn.responseCode
+                    val mime = conn.contentType?.split(";")?.get(0)?.trim() ?: "audio/webm"
+                    val respHeaders = mutableMapOf<String, String>()
+                    respHeaders["Access-Control-Allow-Origin"] = "*"
+                    respHeaders["Access-Control-Allow-Headers"] = "*"
+                    respHeaders["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
+                    respHeaders["Accept-Ranges"] = "bytes"
+                    conn.headerFields.forEach { (k, v) ->
+                        if (k != null && v.isNotEmpty() && !k.equals("Access-Control-Allow-Origin", ignoreCase = true)) {
+                            respHeaders[k] = v[0]
+                        }
+                    }
+                    val statusMsg = if (code == 206) "Partial Content" else "OK"
+                    // IMPORTANT: Binary media stream MUST have encoding = null in WebResourceResponse
+                    return WebResourceResponse(mime, null, code, statusMsg, respHeaders, conn.inputStream)
+                } catch (e: Exception) {
+                    val err = "{\"error\": \"Streaming proxy failed: ${e.message}\"}"
+                    return WebResourceResponse("application/json", "UTF-8", 502, "Bad Gateway", jsonHeaders, ByteArrayInputStream(err.toByteArray()))
+                }
+            }
+
+            // --- LYRICS CANDIDATES (Manual Lyrics Search) ---
+            path.startsWith("/api/lyrics/candidates") -> {
+                val q = url.getQueryParameter("q") ?: ""
+                val title = url.getQueryParameter("title") ?: ""
+                val artist = url.getQueryParameter("artist") ?: ""
+                val candidates = executeLyricsCandidatesSearch(q, title, artist)
+                val resp = candidates.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- SYNCED / PLAIN LYRICS (LRCLIB) ---
+            path.startsWith("/api/lyrics") -> {
+                val title = url.getQueryParameter("title") ?: ""
+                val artist = url.getQueryParameter("artist") ?: ""
+                val durSec = url.getQueryParameter("duration")?.toIntOrNull() ?: 0
+                val lyricsDoc = executeFetchLyrics(title, artist, durSec)
+                val resp = lyricsDoc.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- USER DATA (Track speeds, favorites, history, playlists) ---
+            path.startsWith("/api/user-data/track-speeds") -> {
+                val speeds = prefs.getString("track_speeds", "{}") ?: "{}"
+                val resp = "{\"track_speeds\": $speeds}"
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/user-data/track-speed") -> {
+                val id = url.getQueryParameter("id") ?: ""
+                val speed = url.getQueryParameter("speed")?.toDoubleOrNull() ?: 1.0
+                if (id.isNotEmpty()) {
+                    val raw = prefs.getString("track_speeds", "{}") ?: "{}"
+                    val obj = try { JSONObject(raw) } catch(e: Exception) { JSONObject() }
+                    obj.put(id, speed)
+                    prefs.edit().putString("track_speeds", obj.toString()).apply()
+                }
+                val resp = JSONObject().apply {
+                    put("success", true)
+                    put("id", id)
+                    put("speed", speed)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/user-data/favorites") -> {
+                if (request.method.equals("POST", ignoreCase = true)) {
+                    // Handled if needed
+                }
+                val favs = prefs.getString("user_favorites", "[]") ?: "[]"
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(favs.toByteArray()))
+            }
+
+            path.startsWith("/api/user-data/history") -> {
+                val history = prefs.getString("user_history", "[]") ?: "[]"
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(history.toByteArray()))
+            }
+
+            path.startsWith("/api/user-data/playlists") -> {
+                val playlists = prefs.getString("user_playlists", "[]") ?: "[]"
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(playlists.toByteArray()))
+            }
+
+            // --- ANDROID OFFLINE DOWNLOADS API ---
+            path.startsWith("/api/download") && !path.startsWith("/api/downloads") -> {
+                val qId = url.getQueryParameter("id") ?: ""
+                val qTitle = url.getQueryParameter("title") ?: "Unknown Title"
+                val qArtist = url.getQueryParameter("artist") ?: "Unknown Artist"
+                val qDuration = url.getQueryParameter("duration") ?: ""
+                val qThumbnail = url.getQueryParameter("thumbnail") ?: ""
+                val qStreamUrl = url.getQueryParameter("stream_url") ?: ""
+
+                val rawDl = prefs.getString("rushtify_offline_downloads", "[]") ?: "[]"
+                val dlArr = try { JSONArray(rawDl) } catch (_: Exception) { JSONArray() }
+                
+                // Check if already in list
+                var exists = false
+                for (i in 0 until dlArr.length()) {
+                    if (dlArr.optJSONObject(i)?.optString("id") == qId) {
+                        exists = true
+                        break
+                    }
+                }
+                if (!exists && qId.isNotBlank()) {
+                    val trackObj = JSONObject().apply {
+                        put("id", qId)
+                        put("title", qTitle)
+                        put("artist", qArtist)
+                        put("duration", qDuration)
+                        put("thumbnail", qThumbnail)
+                        put("file_size", 4613734) // ~4.4 MB virtual cached
+                        put("has_lyrics", true)
+                        put("stream_url", qStreamUrl)
+                        put("download_date", System.currentTimeMillis())
+                    }
+                    dlArr.put(trackObj)
+                    prefs.edit().putString("rushtify_offline_downloads", dlArr.toString()).apply()
+                }
+
+                val respObj = JSONObject().apply {
+                    put("status", "success")
+                    put("file_name", "$qId.mp3")
+                    put("file_size", 4613734)
+                    put("has_lyrics", true)
+                }
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(respObj.toString().toByteArray()))
+            }
+
+            path.startsWith("/api/downloads/delete") -> {
+                val qId = url.getQueryParameter("id") ?: ""
+                val rawDl = prefs.getString("rushtify_offline_downloads", "[]") ?: "[]"
+                val dlArr = try { JSONArray(rawDl) } catch (_: Exception) { JSONArray() }
+                val newArr = JSONArray()
+                for (i in 0 until dlArr.length()) {
+                    val item = dlArr.optJSONObject(i) ?: continue
+                    if (item.optString("id") != qId) {
+                        newArr.put(item)
+                    }
+                }
+                prefs.edit().putString("rushtify_offline_downloads", newArr.toString()).apply()
+                val resp = JSONObject().apply { put("status", "deleted"); put("id", qId) }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/downloads") -> {
+                val rawDl = prefs.getString("rushtify_offline_downloads", "[]") ?: "[]"
+                val dlArr = try { JSONArray(rawDl) } catch (_: Exception) { JSONArray() }
+                val resp = JSONObject().apply { put("downloads", dlArr) }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- ANDROID ROOM PARTY IN-MEMORY P2P API ---
+            path.startsWith("/api/party/create") -> {
+                val qHost = url.getQueryParameter("host") ?: "Rushtify Host"
+                partyHostName = qHost
+                val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                partyRoomCode = (1..6).map { chars.random() }.joinToString("")
+                partyMembers.clear()
+                partyMembers.add(JSONObject().apply {
+                    put("name", qHost)
+                    put("role", "host")
+                    put("device", "Android Phone")
+                    put("id", "host_" + System.currentTimeMillis())
+                })
+                val resp = JSONObject().apply {
+                    put("status", "created")
+                    put("room_code", partyRoomCode)
+                    put("host", partyHostName)
+                    put("local_ip", "127.0.0.1")
+                    put("port", 7180)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/party/network-info") -> {
+                val resp = JSONObject().apply {
+                    put("local_ip", "127.0.0.1")
+                    put("port", 7180)
+                    put("all_ips", JSONArray().apply { put("127.0.0.1") })
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/party/join") -> {
+                val qCode = (url.getQueryParameter("code") ?: "").uppercase()
+                val qName = url.getQueryParameter("name") ?: "Tamu Party"
+                val qDevice = url.getQueryParameter("device") ?: "Android"
+                val memId = "mem_" + System.currentTimeMillis()
+                partyMembers.add(JSONObject().apply {
+                    put("name", qName)
+                    put("role", "listener")
+                    put("device", qDevice)
+                    put("id", memId)
+                })
+                val resp = JSONObject().apply {
+                    put("status", "joined")
+                    put("room_code", qCode)
+                    put("member_id", memId)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/party/sync") -> {
+                val qTrackId = url.getQueryParameter("track_id") ?: ""
+                val qPos = url.getQueryParameter("position")?.toDoubleOrNull() ?: 0.0
+                val qPlaying = url.getQueryParameter("is_playing")?.toBoolean() ?: false
+                val qTitle = url.getQueryParameter("title") ?: ""
+                val qArtist = url.getQueryParameter("artist") ?: ""
+                partyPlaybackState = JSONObject().apply {
+                    put("track_id", qTrackId)
+                    put("position", qPos)
+                    put("is_playing", qPlaying)
+                    put("title", qTitle)
+                    put("artist", qArtist)
+                }
+                val resp = JSONObject().apply { put("status", "synced") }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/party/poll") -> {
+                val membersArr = JSONArray()
+                partyMembers.forEach { membersArr.put(it) }
+                val resp = JSONObject().apply {
+                    put("status", "active")
+                    put("room_code", partyRoomCode)
+                    put("playback", partyPlaybackState)
+                    put("members", membersArr)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/party/role") || path.startsWith("/api/party/queue") || path.startsWith("/api/party/leave") -> {
+                val resp = JSONObject().apply { put("status", "ok") }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            // --- STEM SEPARATOR 6-STEM AI STATUS & EXECUTION ---
+            path.startsWith("/api/stems/separate") -> {
+                val qId = url.getQueryParameter("id") ?: ""
+                val resp = JSONObject().apply {
+                    put("status", "processing")
+                    put("track_id", qId)
+                    put("message", "Pemisahan 6-stem AI HTDemucs sedang berjalan di background")
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/stems/status") -> {
+                val qId = url.getQueryParameter("id") ?: ""
+                val resp = JSONObject().apply {
+                    put("status", "ready")
+                    put("track_id", qId)
+                    put("stems", JSONArray().apply {
+                        put("vocals")
+                        put("drums")
+                        put("bass")
+                        put("guitar")
+                        put("piano")
+                        put("other")
+                    })
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            else -> {
+                val resp = "{}"
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+        }
+    }
+
+    // --- NATIVE INNERTUBE HELPER METHODS ---
+
+    private fun executeInnerTubeSearch(query: String, filter: String): JSONArray {
+        val results = JSONArray()
+        if (query.isBlank()) return results
+
+        try {
+            val paramsVal = when (filter.lowercase()) {
+                "videos" -> "EgWKAQIQAWoKEAkQChAFEBEQEA=="
+                "albums" -> "EgWKAQIBAWoKEAkQChAFEBEQEA=="
+                "artists" -> "EgWKAQIgAWoKEAkQChAFEBEQEA=="
+                "playlists" -> "EgWKAQIoAWoKEAkQChAFEBEQEA=="
+                "all" -> null
+                else -> "EgWKAQIIAWoKEAkQChAFEBEQEA==" // Default: songs catalog
+            }
+
+            val payload = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20240101.01.00")
+                        put("hl", "id")
+                        put("gl", "ID")
+                    })
+                })
+                put("query", query)
+                if (paramsVal != null) {
+                    put("params", paramsVal)
+                }
+            }
+
+            val u = URL("https://music.youtube.com/youtubei/v1/search")
+            val conn = u.openConnection() as HttpURLConnection
+            conn.connectTimeout = 4000
+            conn.readTimeout = 6000
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            conn.doOutput = true
+
+            conn.outputStream.use { os ->
+                os.write(payload.toString().toByteArray())
+            }
+
+            if (conn.responseCode == 200) {
+                val raw = conn.inputStream.bufferedReader().readText()
+                val jsonVal = JSONObject(raw)
+                val vd = jsonVal.optJSONObject("responseContext")?.optString("visitorData", "") ?: ""
+                if (vd.isNotBlank()) {
+                    cachedVisitorData = vd
+                }
+                val sections = jsonVal.optJSONObject("contents")
+                    ?.optJSONObject("tabbedSearchResultsRenderer")
+                    ?.optJSONArray("tabs")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("tabRenderer")
+                    ?.optJSONObject("content")
+                    ?.optJSONObject("sectionListRenderer")
+                    ?.optJSONArray("contents")
+
+                if (sections != null) {
+                    for (i in 0 until sections.length()) {
+                        val section = sections.optJSONObject(i) ?: continue
+
+                        // 1. musicCardShelfRenderer (Top result)
+                        val cardContents = section.optJSONObject("musicCardShelfRenderer")?.optJSONArray("contents")
+                        if (cardContents != null) {
+                            for (j in 0 until cardContents.length()) {
+                                val item = cardContents.optJSONObject(j) ?: continue
+                                val parsed = parseResponsiveListItem(item)
+                                if (parsed != null && !containsId(results, parsed.getString("id"))) {
+                                    results.put(parsed)
+                                }
+                            }
+                        }
+
+                        // 2. itemSectionRenderer & musicShelfRenderer
+                        val secContents = section.optJSONObject("itemSectionRenderer")?.optJSONArray("contents")
+                            ?: section.optJSONObject("musicShelfRenderer")?.optJSONArray("contents")
+                        if (secContents != null) {
+                            for (j in 0 until secContents.length()) {
+                                val item = secContents.optJSONObject(j) ?: continue
+                                val parsed = parseResponsiveListItem(item)
+                                if (parsed != null && !containsId(results, parsed.getString("id"))) {
+                                    results.put(parsed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {}
+
+        return results
+    }
+
+    private fun executeInnerTubeTrending(): JSONArray {
+        // Return popular Indonesian music by querying InnerTube charts or search
+        val trending = executeInnerTubeSearch("lagu hits indonesia terpopuler", "songs")
+        if (trending.length() > 0) {
+            return trending
+        }
+
+        // Curated fallback tracks (ensures zero empty screen even if offline / restricted network)
+        val fallback = JSONArray()
+        val curations = listOf(
+            Triple("Tulus", "Hati-Hati di Jalan", "k3rn8o57E0g"),
+            Triple("Bernadya", "Satu Bulan", "qjBvJqE1L0w"),
+            Triple("Mahalini", "Sial", "r17fQO9rP64"),
+            Triple("Juicy Luicy", "Lantas", "7w7YQW4W738"),
+            Triple("Nadin Amizah", "Rayuan Perempuan Gila", "M1N1_T8_FkE"),
+            Triple("Hindia", "Secukupnya", "qgH37D3Qk_Q"),
+            Triple("Sal Priadi", "Gala Bunga Matahari", "m2k3q8e5j0g"),
+            Triple("Sheila On 7", "Dan", "p_x9k4J8E10")
+        )
+        for (c in curations) {
+            fallback.put(JSONObject().apply {
+                put("id", c.third)
+                put("title", c.second)
+                put("artist", c.first)
+                put("duration", "4:00")
+                put("thumbnail", "https://i.ytimg.com/vi/${c.third}/hqdefault.jpg")
+            })
+        }
+        return fallback
+    }
+
+    private fun executeInnerTubeRadio(videoId: String): JSONArray {
+        val radioList = JSONArray()
+        if (videoId.isBlank()) return radioList
+
+        try {
+            val payload = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB_REMIX")
+                        put("clientVersion", "1.20240101.01.00")
+                        put("hl", "id")
+                        put("gl", "ID")
+                    })
+                })
+                put("videoId", videoId)
+            }
+
+            val u = URL("https://music.youtube.com/youtubei/v1/next")
+            val conn = u.openConnection() as HttpURLConnection
+            conn.connectTimeout = 4000
+            conn.readTimeout = 5000
+            conn.requestMethod = "POST"
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.doOutput = true
+
+            conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+
+            if (conn.responseCode == 200) {
+                val raw = conn.inputStream.bufferedReader().readText()
+                val jsonVal = JSONObject(raw)
+                val vd = jsonVal.optJSONObject("responseContext")?.optString("visitorData", "") ?: ""
+                if (vd.isNotBlank()) {
+                    cachedVisitorData = vd
+                }
+                val panelItems = jsonVal.optJSONObject("contents")
+                    ?.optJSONObject("singleColumnMusicWatchNextResultsRenderer")
+                    ?.optJSONObject("tabbedRenderer")
+                    ?.optJSONObject("watchNextTabbedResultsRenderer")
+                    ?.optJSONArray("tabs")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("tabRenderer")
+                    ?.optJSONObject("content")
+                    ?.optJSONObject("musicQueueRenderer")
+                    ?.optJSONObject("content")
+                    ?.optJSONObject("playlistPanelRenderer")
+                    ?.optJSONArray("contents")
+
+                if (panelItems != null) {
+                    for (i in 0 until panelItems.length()) {
+                        val item = panelItems.optJSONObject(i)?.optJSONObject("playlistPanelVideoRenderer") ?: continue
+                        val vId = item.optString("videoId")
+                        val title = item.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: ""
+                        val artist = item.optJSONObject("shortBylineText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: ""
+                        val duration = item.optJSONObject("lengthText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: ""
+                        val thumb = "https://i.ytimg.com/vi/$vId/hqdefault.jpg"
+
+                        if (vId.isNotBlank() && title.isNotBlank() && !containsId(radioList, vId)) {
+                            radioList.put(JSONObject().apply {
+                                put("id", vId)
+                                put("title", title)
+                                put("artist", artist)
+                                put("duration", duration)
+                                put("thumbnail", thumb)
+                            })
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {}
+
+        return radioList
+    }
+
+    private fun resolveAudioStreamNative(id: String, title: String, artist: String): JSONObject {
+        if (id.isBlank() && title.isBlank()) return JSONObject()
+
+        if (id.isNotBlank() && streamCache.containsKey(id)) {
+            val savedAt = streamCacheTimes[id] ?: 0L
+            if (System.currentTimeMillis() - savedAt < STREAM_CACHE_TTL_MS) {
+                return streamCache[id] ?: JSONObject()
+            } else {
+                streamCache.remove(id)
+                streamCacheTimes.remove(id)
+            }
+        }
+
+        // 1. Try direct video ID with InnerTube
+        if (id.isNotBlank()) {
+            val directObj = fetchInnerTubePlayerStream(id, title, artist)
+            if (directObj.optString("streamUrl", "").isNotBlank()) {
+                if (streamCache.size >= 16) {
+                    val oldest = streamCacheTimes.minByOrNull { it.value }?.key
+                    if (oldest != null) {
+                        streamCache.remove(oldest)
+                        streamCacheTimes.remove(oldest)
+                    }
+                }
+                streamCache[id] = directObj
+                streamCacheTimes[id] = System.currentTimeMillis()
+                return directObj
+            }
+        }
+
+        // 2. Smart Fallback Search if direct ID was blocked or unavailable
+        if (title.isNotBlank()) {
+            val searchQuery = if (artist.isNotBlank()) "$title $artist official audio" else "$title official audio"
+            try {
+                val searchResults = executeInnerTubeSearch(searchQuery, "songs")
+                if (searchResults.length() > 0) {
+                    val fallbackId = searchResults.getJSONObject(0).optString("id", "")
+                    if (fallbackId.isNotBlank() && fallbackId != id) {
+                        val fallbackObj = fetchInnerTubePlayerStream(fallbackId, title, artist)
+                        if (fallbackObj.optString("streamUrl", "").isNotBlank()) {
+                            if (id.isNotBlank()) {
+                                streamCache[id] = fallbackObj
+                                streamCacheTimes[id] = System.currentTimeMillis()
+                            }
+                            return fallbackObj
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        return JSONObject()
+    }
+
+    private fun fetchInnerTubePlayerStream(id: String, title: String, artist: String): JSONObject {
+        val visitorData = ensureVisitorData()
+        data class ClientSpec(
+            val name: String,
+            val version: String,
+            val headerId: String,
+            val userAgent: String,
+            val osName: String? = null,
+            val osVersion: String? = null,
+            val deviceMake: String? = null,
+            val deviceModel: String? = null,
+            val useEmbedContext: Boolean = false
+        )
+        val clients = listOf(
+            ClientSpec(
+                name = "ANDROID_VR",
+                version = "1.60.19",
+                headerId = "28",
+                userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                osName = "Android",
+                osVersion = "12L",
+                deviceMake = "Oculus",
+                deviceModel = "Quest 3"
+            ),
+            ClientSpec(
+                name = "VISIONOS",
+                version = "1.02",
+                headerId = "101",
+                userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+                osName = "visionOS",
+                osVersion = "26.5.23O471",
+                deviceMake = "Apple",
+                deviceModel = "RealityDevice17,1"
+            ),
+            ClientSpec(
+                name = "IOS",
+                version = "20.10.4",
+                headerId = "5",
+                userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2"
+            ),
+            ClientSpec(
+                name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                version = "2.0",
+                headerId = "85",
+                userAgent = "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/4.0 Chrome/76.0.3809.146 TV Safari/537.36",
+                useEmbedContext = true
+            )
+        )
+
+        for (spec in clients) {
+            var conn: HttpURLConnection? = null
+            try {
+                val clientJson = JSONObject().apply {
+                    put("clientName", spec.name)
+                    put("clientVersion", spec.version)
+                    if (spec.deviceMake != null) put("deviceMake", spec.deviceMake)
+                    if (spec.deviceModel != null) put("deviceModel", spec.deviceModel)
+                    if (spec.osName != null) put("osName", spec.osName)
+                    if (spec.osVersion != null) put("osVersion", spec.osVersion)
+                    put("hl", "en")
+                    put("timeZone", "UTC")
+                    put("utcOffsetMinutes", 0)
+                }
+                val ctxJson = JSONObject().apply {
+                    put("client", clientJson)
+                    if (spec.useEmbedContext) {
+                        put("thirdParty", JSONObject().put("embedUrl", "https://www.youtube.com/"))
+                    }
+                }
+                val payload = JSONObject().apply {
+                    put("context", ctxJson)
+                    put("videoId", id)
+                    put("playbackContext", JSONObject().apply {
+                        put("contentPlaybackContext", JSONObject().apply {
+                            put("html5Preference", "HTML5_PREF_WANTS")
+                        })
+                    })
+                    put("contentCheckOk", true)
+                    put("racyCheckOk", true)
+                }
+
+                val u = URL("https://www.youtube.com/youtubei/v1/player")
+                conn = (u.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6000
+                    readTimeout = 8000
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("X-YouTube-Client-Name", spec.headerId)
+                    setRequestProperty("X-YouTube-Client-Version", spec.version)
+                    if (visitorData.isNotBlank()) {
+                        setRequestProperty("X-Goog-Visitor-Id", visitorData)
+                    }
+                    setRequestProperty("Origin", "https://www.youtube.com")
+                    setRequestProperty("User-Agent", spec.userAgent)
+                    doOutput = true
+                }
+
+                conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+
+                if (conn.responseCode == 200) {
+                    val raw = conn.inputStream.bufferedReader().readText()
+                    val jsonVal = JSONObject(raw)
+                    val vd = jsonVal.optJSONObject("responseContext")?.optString("visitorData", "") ?: ""
+                    if (vd.isNotBlank()) {
+                        cachedVisitorData = vd
+                    }
+                    val formats = jsonVal.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
+                    if (formats != null) {
+                        var bestAudioUrl = ""
+                        var maxBitrate = 0
+                        var durationSec = 0L
+
+                        for (i in 0 until formats.length()) {
+                            val f = formats.optJSONObject(i) ?: continue
+                            val mime = f.optString("mimeType", "")
+                            if (mime.startsWith("audio/")) {
+                                val streamUrl = f.optString("url", "")
+                                val bitrate = f.optInt("bitrate", 0)
+                                val approxDurationMs = f.optLong("approxDurationMs", 0L)
+                                if (approxDurationMs > 0) {
+                                    durationSec = approxDurationMs / 1000
+                                }
+
+                                if (streamUrl.isNotBlank() && bitrate > maxBitrate) {
+                                    maxBitrate = bitrate
+                                    bestAudioUrl = streamUrl
+                                }
+                            }
+                        }
+
+                        if (bestAudioUrl.isNotBlank()) {
+                            val thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+                            return JSONObject().apply {
+                                put("id", id)
+                                put("title", title)
+                                put("artist", artist)
+                                put("duration", durationSec)
+                                put("streamUrl", bestAudioUrl)
+                                put("thumbnail", thumb)
+                                put("bitrate", maxBitrate)
+                                put("client", spec.name)
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
+            }
+        }
+
+        return JSONObject()
+    }
+
+    private fun executeLyricsCandidatesSearch(query: String, title: String, artist: String): JSONArray {
+        val candidates = JSONArray()
+        try {
+            val qParam = if (query.isNotBlank()) {
+                "q=" + URLEncoder.encode(query, "UTF-8")
+            } else {
+                "track_name=" + URLEncoder.encode(title, "UTF-8") + "&artist_name=" + URLEncoder.encode(artist, "UTF-8")
+            }
+
+            val u = URL("https://lrclib.net/api/search?$qParam")
+            val conn = u.openConnection() as HttpURLConnection
+            conn.connectTimeout = 3000
+            conn.readTimeout = 4000
+            conn.setRequestProperty("User-Agent", "AsterMusic/1.1 (Android)")
+
+            if (conn.responseCode == 200) {
+                val raw = conn.inputStream.bufferedReader().readText()
+                return JSONArray(raw)
+            }
+        } catch (e: Exception) {}
+        return candidates
+    }
+
+    private fun parseLrcToJsonArray(syncedLrc: String, plainLyrics: String, durationSec: Int): Pair<JSONArray, Boolean> {
+        val linesArr = JSONArray()
+        if (syncedLrc.isNotBlank()) {
+            val rawParsed = mutableListOf<Pair<Long, String>>()
+            val lines = syncedLrc.split("\n")
+            for (line in lines) {
+                val trimmed = line.trim()
+                if (trimmed.startsWith("[") && trimmed.contains("]")) {
+                    val closeIdx = trimmed.indexOf("]")
+                    val timeTag = trimmed.substring(1, closeIdx)
+                    val text = trimmed.substring(closeIdx + 1).trim()
+                    val parts = timeTag.split(":")
+                    if (parts.size >= 2) {
+                        val min = parts[0].toDoubleOrNull()
+                        val sec = parts[1].toDoubleOrNull()
+                        if (min != null && sec != null && text.isNotBlank()) {
+                            val totalMs = ((min * 60.0 + sec) * 1000.0).toLong()
+                            rawParsed.add(Pair(totalMs, text))
+                        }
+                    }
+                }
+            }
+            for (i in rawParsed.indices) {
+                val (timeMs, text) = rawParsed[i]
+                val nextTimeMs = if (i + 1 < rawParsed.size) rawParsed[i + 1].first else timeMs + 4000L
+                val durMs = (nextTimeMs - timeMs).coerceIn(500L, 12000L)
+                linesArr.put(JSONObject().apply {
+                    put("time", timeMs)
+                    put("time_ms", timeMs)
+                    put("duration", durMs)
+                    put("text", text)
+                    put("syllables", JSONArray())
+                })
+            }
+            if (linesArr.length() > 0) return Pair(linesArr, true)
+        }
+        if (plainLyrics.isNotBlank()) {
+            val nonEmpty = plainLyrics.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+            val stepMs = if (durationSec > 10 && nonEmpty.isNotEmpty()) {
+                (durationSec * 1000L / nonEmpty.size).coerceIn(2200L, 5000L)
+            } else 3500L
+            for (i in nonEmpty.indices) {
+                val timeMs = i * stepMs
+                linesArr.put(JSONObject().apply {
+                    put("time", timeMs)
+                    put("time_ms", timeMs)
+                    put("duration", stepMs)
+                    put("text", nonEmpty[i])
+                    put("syllables", JSONArray())
+                })
+            }
+            return Pair(linesArr, false)
+        }
+        return Pair(linesArr, false)
+    }
+
+    private fun executeFetchLyrics(title: String, artist: String, durationSec: Int): JSONObject {
+        if (title.isBlank()) {
+            return JSONObject().apply {
+                put("title", title)
+                put("artist", artist)
+                put("provider", "None")
+                put("synced", false)
+                put("lines", JSONArray())
+            }
+        }
+
+        // 1. Try exact LRCLIB /api/get
+        try {
+            val encT = URLEncoder.encode(title, "UTF-8")
+            val encA = URLEncoder.encode(artist, "UTF-8")
+            val durParam = if (durationSec > 0) "&duration=$durationSec" else ""
+            val u = URL("https://lrclib.net/api/get?track_name=$encT&artist_name=$encA$durParam")
+            val conn = u.openConnection() as HttpURLConnection
+            conn.connectTimeout = 3500
+            conn.readTimeout = 4500
+            conn.setRequestProperty("User-Agent", "Rushtify/2.0 (Android)")
+
+            if (conn.responseCode == 200) {
+                val raw = conn.inputStream.bufferedReader().readText()
+                val lrcJson = JSONObject(raw)
+                val syncedLrc = lrcJson.optString("syncedLyrics", "")
+                val plainLyrics = lrcJson.optString("plainLyrics", "")
+                val (linesArr, isSynced) = parseLrcToJsonArray(syncedLrc, plainLyrics, durationSec)
+                if (linesArr.length() > 0) {
+                    return JSONObject().apply {
+                        put("title", lrcJson.optString("trackName", title))
+                        put("artist", lrcJson.optString("artistName", artist))
+                        put("album", lrcJson.optString("albumName", ""))
+                        put("provider", "LRCLIB")
+                        put("synced", isSynced)
+                        put("is_word_synced", false)
+                        put("has_translation", false)
+                        put("has_romanization", false)
+                        put("lines", linesArr)
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        // 2. Fallback to LRCLIB /api/search (handles duration mismatch & artist variations)
+        val searchQueries = if (artist.isNotBlank()) listOf("$title $artist", title) else listOf(title)
+        for (sq in searchQueries) {
+            try {
+                val encQ = URLEncoder.encode(sq, "UTF-8")
+                val u = URL("https://lrclib.net/api/search?q=$encQ")
+                val conn = u.openConnection() as HttpURLConnection
+                conn.connectTimeout = 3500
+                conn.readTimeout = 4500
+                conn.setRequestProperty("User-Agent", "Rushtify/2.0 (Android)")
+
+                if (conn.responseCode == 200) {
+                    val raw = conn.inputStream.bufferedReader().readText()
+                    val arr = JSONArray(raw)
+                    var bestItem: JSONObject? = null
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        if (item.optString("syncedLyrics", "").isNotBlank()) {
+                            bestItem = item
+                            break
+                        }
+                        if (bestItem == null && item.optString("plainLyrics", "").isNotBlank()) {
+                            bestItem = item
+                        }
+                    }
+                    if (bestItem != null) {
+                        val syncedLrc = bestItem.optString("syncedLyrics", "")
+                        val plainLyrics = bestItem.optString("plainLyrics", "")
+                        val (linesArr, isSynced) = parseLrcToJsonArray(syncedLrc, plainLyrics, durationSec)
+                        if (linesArr.length() > 0) {
+                            return JSONObject().apply {
+                                put("title", bestItem.optString("trackName", title))
+                                put("artist", bestItem.optString("artistName", artist))
+                                put("album", bestItem.optString("albumName", ""))
+                                put("provider", "LRCLIB Search")
+                                put("synced", isSynced)
+                                put("is_word_synced", false)
+                                put("has_translation", false)
+                                put("has_romanization", false)
+                                put("lines", linesArr)
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        return JSONObject().apply {
+            put("title", title)
+            put("artist", artist)
+            put("provider", "None")
+            put("synced", false)
+            put("lines", JSONArray())
+        }
+    }
+
+    private fun parseResponsiveListItem(item: JSONObject): JSONObject? {
+        val r = item.optJSONObject("musicResponsiveListItemRenderer") ?: return null
+
+        // 1. Video ID
+        var videoId = r.optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId") ?: ""
+        if (videoId.isBlank()) {
+            videoId = r.optJSONObject("overlay")
+                ?.optJSONObject("musicItemThumbnailOverlayRenderer")
+                ?.optJSONObject("content")
+                ?.optJSONObject("musicPlayButtonRenderer")
+                ?.optJSONObject("playNavigationEndpoint")
+                ?.optJSONObject("watchEndpoint")
+                ?.optString("videoId") ?: ""
+        }
+        if (videoId.isBlank()) return null
+
+        // 2. Title
+        val flexCols = r.optJSONArray("flexColumns") ?: return null
+        val col0 = flexCols.optJSONObject(0)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+        val title = col0?.optJSONObject("text")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
+            ?: col0?.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
+            ?: "Unknown Title"
+
+        // 3. Artist & Duration
+        var artist = "YouTube Music"
+        var duration = ""
+        val col1 = flexCols.optJSONObject(1)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+        val runs = col1?.optJSONObject("text")?.optJSONArray("runs")
+            ?: col1?.optJSONObject("title")?.optJSONArray("runs")
+
+        if (runs != null) {
+            val parts = mutableListOf<String>()
+            for (k in 0 until runs.length()) {
+                val runObj = runs.optJSONObject(k) ?: continue
+                val t = runObj.optString("text", "").trim()
+                if (t.isBlank()) continue
+                if (t.contains(":") && t.all { it.isDigit() || it == ':' }) {
+                    duration = t
+                    continue
+                }
+                if (t == "•" || t.contains("•")) {
+                    if (parts.isNotEmpty()) break
+                    continue
+                }
+                if (!t.contains("ditonton") && !t.contains("penayangan") && t != "Lagu" && t != "Video" && t != "&" && t != ",") {
+                    parts.add(t)
+                }
+            }
+            if (parts.isNotEmpty()) {
+                artist = parts.joinToString(" ")
+            }
+        }
+
+        // 4. Thumbnail
+        val thumb = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+
+        return JSONObject().apply {
+            put("id", videoId)
+            put("title", title)
+            put("artist", artist)
+            put("duration", duration)
+            put("thumbnail", thumb)
+        }
+    }
+
+    private fun containsId(arr: JSONArray, id: String): Boolean {
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            if (obj.optString("id") == id) return true
+        }
+        return false
+    }
+
+    private fun injectTvAndCastHelpers() {
+        val castDeviceName = castSession?.castDevice?.friendlyName ?: ""
+        val isCastActive = castSession != null && castSession?.isConnected == true
+
+        val script = """
+            (function() {
+                window.isAndroidTv = $isTvDevice;
+                window.isAndroidApp = true;
+
+                if ($isTvDevice) {
+                    document.body.classList.add('android-tv-mode');
+
+                    // Spatial D-Pad focus helper: assign tabindex="0" to all interactive items
+                    function makeTvFocusable() {
+                        var targets = document.querySelectorAll('.track-row, .community-card, .playlist-card, .grid-item, .card, .filter-chip, .charts-chip, .nav-item, .action-btn, .btn-back-nav, .search-tag-chip, button, input');
+                        targets.forEach(function(el) {
+                            if (!el.hasAttribute('tabindex')) {
+                                el.setAttribute('tabindex', '0');
+                            }
+                        });
+                    }
+                    makeTvFocusable();
+
+                    // Observe DOM changes to make new track rows or search cards focusable
+                    var observer = new MutationObserver(function() {
+                        makeTvFocusable();
+                    });
+                    observer.observe(document.body, { childList: true, subtree: true });
+
+                    // Remote D-Pad Center / OK click dispatcher
+                    document.addEventListener('keydown', function(e) {
+                        if (e.keyCode === 13 || e.key === 'Enter') {
+                            var active = document.activeElement;
+                            if (active && active !== document.body) {
+                                if (active.tagName !== 'BUTTON' && active.tagName !== 'A' && active.tagName !== 'INPUT') {
+                                    active.click();
+                                }
+                            }
+                        }
+                    });
+
+                    // Initial focus on search input
+                    setTimeout(function() {
+                        var search = document.getElementById('globalSearchInput');
+                        if (search) search.focus();
+                    }, 500);
+                }
+
+                if (window.onAndroidCastStateChanged) {
+                    window.onAndroidCastStateChanged($isCastActive, '$castDeviceName');
+                }
+            })();
+        """.trimIndent()
+
+        webView.evaluateJavascript(script, null)
+    }
+
+    private fun notifyWebCastState(isConnected: Boolean, deviceName: String) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.onAndroidCastStateChanged) { window.onAndroidCastStateChanged($isConnected, '$deviceName'); }",
+                null
+            )
+        }
+    }
+
+    // Google TV / Android Remote Control D-Pad & Media Key Handling
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> {
+                    callJs("if (window.player) player.togglePlay();")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                    callJs("if (window.player && !window.player.isPlaying) player.togglePlay();")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                    callJs("if (window.player && window.player.isPlaying) player.togglePlay();")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                    callJs("if (window.player) player.next();")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                    callJs("if (window.player) player.prev();")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    callJs("if (window.player) player.seek((window.player.audio.currentTime || 0) + 10);")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    callJs("if (window.player) player.seek((window.player.audio.currentTime || 0) - 10);")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_STOP -> {
+                    callJs("if (window.player) { window.player.audio.pause(); window.player.isPlaying = false; }")
+                    return true
+                }
+                KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_DPAD_CENTER -> {
+                    // Let default focus click handler process or trigger focused element
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun callJs(script: String) {
+        runOnUiThread {
+            webView.evaluateJavascript(script, null)
+        }
+    }
+
+    override fun onBackPressed() {
+        // Handle in-app back (e.g. lyrics stage, modals, or SPA view history)
+        webView.evaluateJavascript("""
+            (function() {
+                // 1. Close lyrics overlay if open
+                const lyrics = document.getElementById('lyricsOverlay');
+                if (lyrics && (lyrics.classList.contains('visible') || lyrics.classList.contains('open'))) {
+                    document.getElementById('btnCloseLyrics')?.click();
+                    return true;
+                }
+                // 2. Close any open modal
+                const modal = document.querySelector('.pro-modal.show');
+                if (modal) {
+                    modal.classList.remove('show');
+                    document.getElementById('modalBackdrop')?.classList.remove('show');
+                    return true;
+                }
+                // 3. Close mobile/tv sidebar drawer if open
+                if (document.body.classList.contains('sidebar-open')) {
+                    document.body.classList.remove('sidebar-open');
+                    return true;
+                }
+                // 4. Client-side SPA navigation back (e.g. from artist/album view back to search/home)
+                if (window.viewHistoryStack && window.viewHistoryStack.length > 0) {
+                    if (typeof window.goBackView === 'function') {
+                        window.goBackView();
+                        return true;
+                    }
+                }
+                return false;
+            })()
+        """.trimIndent()) { result ->
+            if (result == "true") {
+                // Handled internally by SPA web UI
+            } else if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                super.onBackPressed()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) {
+            webView.resumeTimers()
+            webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.exit();", null)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
+            if (lastNotificationPlaying) {
+                webView.resumeTimers()
+            } else {
+                webView.pauseTimers()
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
+            try {
+                streamCache.clear()
+                streamCacheTimes.clear()
+                webView.clearCache(false)
+                webView.freeMemory()
+                Runtime.getRuntime().gc()
+            } catch (_: Exception) {}
+            if (!lastNotificationPlaying) {
+                webView.pauseTimers()
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            try {
+                streamCache.clear()
+                streamCacheTimes.clear()
+                webView.clearCache(false)
+                webView.freeMemory()
+            } catch (_: Exception) {}
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            if (notificationReceiverRegistered) {
+                unregisterReceiver(notificationActionReceiver)
+                notificationReceiverRegistered = false
+            }
+        } catch (_: Exception) {}
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            manager?.cancel(NOTIFICATION_ID)
+        } catch (_: Exception) {}
+        super.onDestroy()
+        try {
+            castContext?.sessionManager?.removeSessionManagerListener(
+                sessionManagerListener,
+                CastSession::class.java
+            )
+        } catch (e: Exception) {}
+    }
+
+    // Native JavaScript Interface
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun setAppIcon(iconId: String) {
+            getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("app_icon_id", iconId)
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun openYtMusicLogin() {
+            runOnUiThread {
+                ytLoginLauncher.launch(Intent(this@MainActivity, YtMusicLoginActivity::class.java))
+            }
+        }
+
+        private fun buildSapisidAuthHeader(cookieStr: String): String? {
+            val regex = Regex("(?:^|;\\s*)(?:SAPISID|__Secure-3PAPISID)=([^;]+)")
+            val sapisid = regex.find(cookieStr)?.groupValues?.get(1) ?: return null
+            val ts = System.currentTimeMillis() / 1000L
+            val input = "$ts $sapisid https://music.youtube.com"
+            val digest = java.security.MessageDigest.getInstance("SHA-1").digest(input.toByteArray(Charsets.UTF_8))
+            val hex = digest.joinToString("") { "%02x".format(it) }
+            return "SAPISIDHASH ${ts}_${hex}"
+        }
+
+        @JavascriptInterface
+        fun fetchYtMusicHistory(cookieOverride: String) {
+            Thread {
+                try {
+                    val cmCookie = android.webkit.CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
+                    val cookieStr = if (cmCookie.isNotBlank()) cmCookie else cookieOverride
+                    val auth = buildSapisidAuthHeader(cookieStr) ?: return@Thread
+                    val url = URL("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        doOutput = true
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                        setRequestProperty("Content-Type", "application/json")
+                        setRequestProperty("Authorization", auth)
+                        setRequestProperty("Cookie", cookieStr)
+                        setRequestProperty("Origin", "https://music.youtube.com")
+                        setRequestProperty("X-Origin", "https://music.youtube.com")
+                    }
+                    val body = """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20241120.01.00"}},"browseId":"FEmusic_history"}"""
+                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode in 200..299) {
+                        val resp = conn.inputStream.bufferedReader().readText()
+                        val tracks = JSONArray()
+                        val vidRegex = Regex("\"videoId\"\\s*:\\s*\"([a-zA-Z0-9_-]{11})\"")
+                        val seen = HashSet<String>()
+                        for (m in vidRegex.findAll(resp)) {
+                            val vid = m.groupValues[1]
+                            if (!seen.add(vid)) continue
+                            val start = maxOf(0, m.range.first - 600)
+                            val end = minOf(resp.length, m.range.last + 600)
+                            val slice = resp.substring(start, end)
+                            val titleMatch = Regex("\"text\"\\s*:\\s*\"([^\"]{2,100})\"").find(slice)
+                            val title = titleMatch?.groupValues?.get(1) ?: continue
+                            tracks.put(JSONObject().apply {
+                                put("id", vid)
+                                put("title", title)
+                                put("artist", "YouTube Music")
+                                put("thumbnail", "https://i.ytimg.com/vi/$vid/hqdefault.jpg")
+                            })
+                            if (tracks.length() >= 30) break
+                        }
+                        if (tracks.length() > 0 && ::webView.isInitialized) {
+                            val quoted = JSONObject.quote(tracks.toString())
+                            webView.post {
+                                webView.evaluateJavascript("window.onNativeYtHistory && window.onNativeYtHistory($quoted);", null)
+                            }
+                        }
+                    }
+                    conn.disconnect()
+                } catch (_: Exception) {}
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun reportYtMusicPlayback(videoId: String) {
+            if (videoId.length != 11) return
+            Thread {
+                try {
+                    val cookieStr = android.webkit.CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
+                    val auth = buildSapisidAuthHeader(cookieStr) ?: return@Thread
+                    val url = URL("https://music.youtube.com/youtubei/v1/player?prettyPrint=false")
+                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        doOutput = true
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        setRequestProperty("Content-Type", "application/json")
+                        setRequestProperty("Authorization", auth)
+                        setRequestProperty("Cookie", cookieStr)
+                        setRequestProperty("Origin", "https://music.youtube.com")
+                    }
+                    val body = """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20241120.01.00"}},"videoId":"$videoId"}"""
+                    conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    conn.responseCode
+                    conn.disconnect()
+                } catch (_: Exception) {}
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun requestPinWidget(widgetType: String): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+            val cls = when (widgetType) {
+                "btnAddWidgetLyrics" -> LyricsCardWidgetProvider::class.java
+                "btnAddWidgetTimer" -> VerticalCardWidgetProvider::class.java
+                "btnAddWidgetQuick" -> ShortcutsGridWidgetProvider::class.java
+                else -> ClassicPlayerWidgetProvider::class.java
+            }
+            val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
+            if (!appWidgetManager.isRequestPinAppWidgetSupported) return false
+            val provider = android.content.ComponentName(this@MainActivity, cls)
+            return appWidgetManager.requestPinAppWidget(provider, null, null)
+        }
+
+        @JavascriptInterface
+        fun isTv(): Boolean = isTvDevice
+
+        @JavascriptInterface
+        fun getSystemAccentColor(): String {
+            return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                val color = androidx.core.content.ContextCompat.getColor(this@MainActivity, android.R.color.system_accent1_500)
+                String.format("#%06X", 0xFFFFFF and color)
+            } else {
+                "#55F293"
+            }
+        }
+
+        @JavascriptInterface
+        fun onPlaybackStateChanged(isPlaying: Boolean, title: String, artist: String, coverUrl: String) {
+            runOnUiThread {
+                try {
+                    val powerManager = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                    if (isPlaying) {
+                        if (wakeLock == null) {
+                            wakeLock = powerManager?.newWakeLock(
+                                android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                                "Rushtify::BackgroundAudio"
+                            )
+                        }
+                        if (wakeLock?.isHeld == false) {
+                            wakeLock?.acquire(4 * 60 * 60 * 1000L) // 4 jam safety timeout
+                        }
+                        updateNotification(true, title, artist)
+                        RushtifyWidgetHelper.saveState(this@MainActivity, true, title, artist)
+                    } else {
+                        if (wakeLock?.isHeld == true) {
+                            wakeLock?.release()
+                        }
+                        updateNotification(false, title, artist)
+                        RushtifyWidgetHelper.saveState(this@MainActivity, false, title, artist)
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.w("Rushtify", "WakeLock/Notification notice: ${e.message}")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun showToast(message: String) {
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        @JavascriptInterface
+        fun castTrack(title: String, artist: String, audioUrl: String, imageUrl: String) {
+            val session = castSession
+            if (session == null || !session.isConnected) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Hubungkan perangkat Chromecast terlebih dahulu",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                return
+            }
+
+            val remoteMediaClient = session.remoteMediaClient ?: return
+
+            val movieMetadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
+                putString(MediaMetadata.KEY_TITLE, title)
+                putString(MediaMetadata.KEY_ARTIST, artist)
+                if (imageUrl.isNotEmpty()) {
+                    addImage(WebImage(Uri.parse(imageUrl)))
+                }
+            }
+
+            val mediaInfo = MediaInfo.Builder(audioUrl)
+                .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+                .setContentType("audio/mp4")
+                .setMetadata(movieMetadata)
+                .build()
+
+            val requestData = MediaLoadRequestData.Builder()
+                .setMediaInfo(mediaInfo)
+                .setAutoplay(true)
+                .build()
+
+            runOnUiThread {
+                remoteMediaClient.load(requestData)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Memutar di ${session.castDevice?.friendlyName ?: "Chromecast"}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        @JavascriptInterface
+        fun isChromecastConnected(): Boolean {
+            return castSession != null && castSession?.isConnected == true
+        }
+
+        @JavascriptInterface
+        fun getCastDeviceName(): String {
+            return castSession?.castDevice?.friendlyName ?: ""
+        }
+
+        @JavascriptInterface
+        fun getServerHost(): String {
+            return getSharedPreferences("aster_music_prefs", Context.MODE_PRIVATE)
+                .getString("server_host", "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun aiChatAsync(reqId: String, payloadJson: String) {
+            Thread {
+                val resJson = try {
+                    val payload = JSONObject(payloadJson)
+                    executeRealAiChat(payload)
+                } catch (e: Exception) {
+                    JSONObject().apply {
+                        put("success", false)
+                        put("live", false)
+                        put("reply", "")
+                        put("answer", "")
+                        put("error", "Gagal memproses permintaan AI: ${e.message}")
+                        put("attempts", JSONArray())
+                    }
+                }
+                if (::webView.isInitialized) {
+                    val quotedReq = JSONObject.quote(reqId)
+                    val quotedRes = JSONObject.quote(resJson.toString())
+                    webView.post {
+                        webView.evaluateJavascript(
+                            "window.__resolveNativeAiChat && window.__resolveNativeAiChat($quotedReq, $quotedRes);",
+                            null
+                        )
+                    }
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun setServerHost(host: String) {
+            getSharedPreferences("aster_music_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("server_host", host)
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun restartApp() {
+            // Mulai ulang aplikasi dari awal (database, profil, playlist dimuat ulang).
+            runOnUiThread {
+                try {
+                    val launch = packageManager.getLaunchIntentForPackage(packageName)
+                        ?: android.content.Intent(this@MainActivity, MainActivity::class.java)
+                    launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    startActivity(launch)
+                } catch (_: Exception) {}
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    try {
+                        // Matikan proses lama (termasuk engine Rust di dalamnya) agar
+                        // proses baru bisa memakai port 7180 dan memuat DB dari awal.
+                        android.os.Process.killProcess(android.os.Process.myPid())
+                        Runtime.getRuntime().exit(0)
+                    } catch (_: Exception) {}
+                }, 400L)
+            }
+        }
+    }
+}

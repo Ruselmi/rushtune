@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Official Rushtify Neon Green Ring + Bold R + Speed Dots (centered in 72dp safe zone) -->
+    <group
+        android:scaleX="0.68"
+        android:scaleY="0.68"
+        android:translateX="20"
+        android:translateY="20">
+        <!-- Dark Circle with Neon Green Ring -->
+        <path
+            android:pathData="M50,4 A46,46 0 1,1 49.99,4 Z"
+            android:fillColor="#0d1117"
+            android:strokeColor="#1ed760"
+            android:strokeWidth="3.2" />
+
+        <!-- Bold Rushtify R with Emerald Gradient -->
+        <path
+            android:pathData="M28,50 C28,36 40,28 56,28 C68,28 76,34 76,44 C76,53 69,58 59,60 L74,76 L60,76 L47,62 L40,62 L40,76 L28,76 Z M40,40 L40,52 L54,52 C60,52 64,50 64,46 C64,42 60,40 54,40 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="28"
+                    android:startY="28"
+                    android:endX="76"
+                    android:endY="76"
+                    android:type="linear">
+                    <item android:color="#1ed760" android:offset="0.0" />
+                    <item android:color="#059669" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- High Speed Dots -->
+        <path
+            android:pathData="M78,27 A3,3 0 1,1 77.99,27 Z"
+            android:fillColor="#1ed760" />
+        <path
+            android:pathData="M84,37.5 A2.5,2.5 0 1,1 83.99,37.5 Z"
+            android:fillColor="#10b981" />
+    </group>
+</vector>
