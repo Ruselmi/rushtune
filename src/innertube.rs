@@ -269,40 +269,50 @@ pub async fn search_youtube_music_with_filter(
         payload["params"] = serde_json::json!(p);
     }
 
-    let resp = match client
-        .post("https://music.youtube.com/youtubei/v1/search")
-        .header(
-            "User-Agent",
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        )
-        .timeout(Duration::from_secs(6))
-        .json(&payload)
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => r,
-        Ok(_r) => {
-            // Fallback retry without params filter
-            payload.as_object_mut().map(|o| o.remove("params"));
-            match client
-                .post("https://music.youtube.com/youtubei/v1/search")
-                .header(
-                    "User-Agent",
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                )
-                .timeout(Duration::from_secs(6))
-                .json(&payload)
-                .send()
-                .await
-            {
-                Ok(r2) if r2.status().is_success() => r2,
-                _ => return Ok(Vec::new()),
+    // Cold start di Android (TLS + DNS pertama) bisa melewati 6 detik; beri
+    // waktu longgar dan ulangi sekali saat error jaringan alih-alih langsung
+    // mengembalikan daftar kosong.
+    let mut resp_opt = None;
+    for attempt in 0..2u32 {
+        let attempt_timeout = if attempt == 0 { 12 } else { 15 };
+        match client
+            .post("https://music.youtube.com/youtubei/v1/search")
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            )
+            .timeout(Duration::from_secs(attempt_timeout))
+            .json(&payload)
+            .send()
+            .await
+        {
+            Ok(r) if r.status().is_success() => {
+                resp_opt = Some(r);
+                break;
+            }
+            Ok(_r) => {
+                // Fallback retry without params filter
+                if payload.get("params").is_some() {
+                    payload.as_object_mut().map(|o| o.remove("params"));
+                } else if attempt == 1 {
+                    break;
+                }
+            }
+            Err(e) => {
+                eprintln!(
+                    "[Innertube] Search network error (percobaan {}): {}",
+                    attempt + 1,
+                    e
+                );
+                if attempt == 1 {
+                    break;
+                }
             }
         }
-        Err(e) => {
-            eprintln!("[Innertube] Search network error: {}, returning empty", e);
-            return Ok(Vec::new());
-        }
+    }
+    let resp = match resp_opt {
+        Some(r) => r,
+        None => return Ok(Vec::new()),
     };
 
     let json_val: serde_json::Value = match resp.json().await {
@@ -1511,6 +1521,34 @@ pub async fn get_dynamic_trending(
     sections
 }
 
+/// Token nama artis untuk pencocokan longgar: huruf kecil, tanpa akhiran
+/// "- Topic", dipisah spasi/tanda baca.
+fn artist_name_tokens(raw: &str) -> Vec<String> {
+    let mut s = raw.trim().to_lowercase();
+    if let Some(stripped) = s.strip_suffix("- topic") {
+        s = stripped.trim().to_string();
+    }
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.to_string())
+        .collect()
+}
+
+/// Apakah nama artis pada hasil pencarian benar-benar artis yang dicari.
+/// Semua kata nama artis yang dicari harus muncul di nama artis kandidat
+/// (kolaborasi/duet tetap lolos, cover oleh artis lain tidak).
+pub fn artist_name_matches(expected: &str, candidate: &str) -> bool {
+    let exp = artist_name_tokens(expected);
+    if exp.is_empty() {
+        return true;
+    }
+    let cand = artist_name_tokens(candidate);
+    if cand.is_empty() {
+        return false;
+    }
+    exp.iter().all(|t| cand.contains(t))
+}
+
 pub async fn get_artist_profile(
     client: &reqwest::Client,
     artist_name: &str,
@@ -1613,17 +1651,37 @@ pub async fn get_artist_profile(
     let mut search_results = search_youtube_music(client, &resolved_name)
         .await
         .unwrap_or_default();
-    if search_results.len() < 5 {
-        let more = search_youtube_music(client, &format!("{} lagu", resolved_name))
-            .await
-            .unwrap_or_default();
-        for t in more {
-            if !search_results.iter().any(|x| x.id == t.id) {
-                search_results.push(t);
+    let count_matching = |items: &[TrackItem]| -> usize {
+        items
+            .iter()
+            .filter(|t| artist_name_matches(&resolved_name, &t.artist))
+            .count()
+    };
+    if count_matching(&search_results) < 5 {
+        for extra_query in [
+            format!("{} lagu", resolved_name),
+            format!("{} songs", resolved_name),
+        ] {
+            let more = search_youtube_music(client, &extra_query)
+                .await
+                .unwrap_or_default();
+            for t in more {
+                if !search_results.iter().any(|x| x.id == t.id) {
+                    search_results.push(t);
+                }
+            }
+            if count_matching(&search_results) >= 8 {
+                break;
             }
         }
     }
-    let top_tracks: Vec<TrackItem> = search_results.into_iter().take(15).collect();
+    // Hanya lagu yang artisnya cocok; lagu artis lain / cover dari pencarian
+    // tidak boleh masuk ke halaman artis ini.
+    let top_tracks: Vec<TrackItem> = search_results
+        .into_iter()
+        .filter(|t| artist_name_matches(&resolved_name, &t.artist))
+        .take(15)
+        .collect();
 
     let hero_thumb = top_tracks
         .first()
@@ -3744,5 +3802,27 @@ mod account_tests {
         assert_eq!(tracks[0].id, "vidA");
         assert_eq!(tracks[0].title, "Lagu Satu");
         assert_eq!(tracks[0].duration, "4:01");
+    }
+}
+
+#[cfg(test)]
+mod artist_match_tests {
+    use super::*;
+
+    #[test]
+    fn artist_name_matches_accepts_same_artist_and_collaborations() {
+        assert!(artist_name_matches("Budi Doremi", "Budi Doremi"));
+        assert!(artist_name_matches("Budi Doremi", "Budi Doremi - Topic"));
+        assert!(artist_name_matches("Budi Doremi", "Budi Doremi & Tami Aulia"));
+        assert!(artist_name_matches("Sheila On 7", "Sheila On 7"));
+    }
+
+    #[test]
+    fn artist_name_matches_rejects_other_artists() {
+        assert!(!artist_name_matches("Budi Doremi", "Tami Aulia"));
+        assert!(!artist_name_matches("Tulus", "Tuluskan"));
+        assert!(!artist_name_matches("Sheila On 7", "Fourtwnty"));
+        assert!(!artist_name_matches("Tulus", "YouTube Artist"));
+        assert!(!artist_name_matches("Tulus", ""));
     }
 }

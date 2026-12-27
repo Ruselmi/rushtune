@@ -1443,3 +1443,454 @@ html.minimal-skin.reduce-motion .sidebar .nav-item {
     line-height: 1;
   }
 }
+
+/* ==========================================================================
+   GERAK HALUS (2026-12-26): slide buka/tutup lirik, panel antrean, menu, modal.
+   Semua transisi tetap mati saat pengguna memilih gerak minimal / reduced-motion.
+   ========================================================================== */
+
+/* 1. Overlay lirik: slide naik + fade saat dibuka, turun halus saat ditutup.
+   (Sebelumnya display:none <-> flex !important membuat buka/tutup langsung patah.) */
+html.minimal-skin .lyrics-overlay {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(28px) scale(0.985);
+  transition: opacity 0.2s cubic-bezier(0.2, 0, 0, 1),
+              transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0s linear 0.3s !important;
+  will-change: opacity, transform;
+}
+html.minimal-skin .lyrics-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 0.24s cubic-bezier(0.2, 0, 0, 1),
+              transform 0.36s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0s !important;
+}
+
+/* 2. Panel Antrean (desktop >= 1100px): animasikan lebar kolom grid sehingga
+   panel benar-benar meluncur keluar/masuk, bukan hanya fade lalu patah. */
+@media (min-width: 1100px) {
+  html.minimal-skin .desktop-shell {
+    transition: grid-template-columns 0.32s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  html.minimal-skin .desktop-shell > #queueDrawer.queue-drawer {
+    width: 340px !important;
+    justify-self: end;
+    transform: none !important;
+    transition: opacity 0.22s ease,
+                transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0s !important;
+  }
+  html.minimal-skin body.queue-dock-collapsed .desktop-shell > #queueDrawer.queue-drawer {
+    transform: translateX(28px) !important;
+    opacity: 0 !important;
+    transition: opacity 0.22s ease,
+                transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                visibility 0s linear 0.32s !important;
+  }
+}
+
+/* 3. Menu titik-tiga & menu "Opsi" lirik: muncul dengan pop halus. */
+@keyframes rushPopIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+#topMoreMenu:not([hidden]) {
+  transform-origin: top right;
+  animation: rushPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html.minimal-skin .stage-more-menu:not(.hidden) {
+  transform-origin: top right;
+  animation: rushPopIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 4. Modal & backdrop: backdrop memudar, kartu modal naik sedikit. */
+@keyframes rushFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rushModalIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-backdrop.show {
+  animation: rushFadeIn 0.2s ease;
+}
+.modal-backdrop.show > .pro-modal,
+.modal-backdrop.show > .modal,
+.modal-backdrop.show > .command-palette {
+  animation: rushModalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 5. Hormati gerak minimal: matikan seluruh transisi/animasi di atas. */
+html.minimal-skin.reduce-motion .lyrics-overlay,
+html.minimal-skin.reduce-motion .lyrics-overlay.visible,
+html.minimal-skin.reduce-motion .desktop-shell,
+html.minimal-skin.reduce-motion .desktop-shell > #queueDrawer.queue-drawer,
+html.minimal-skin.reduce-motion #topMoreMenu:not([hidden]),
+html.minimal-skin.reduce-motion .stage-more-menu:not(.hidden),
+html.minimal-skin.reduce-motion .modal-backdrop.show,
+html.minimal-skin.reduce-motion .modal-backdrop.show > .pro-modal {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.minimal-skin .lyrics-overlay,
+  html.minimal-skin .lyrics-overlay.visible,
+  html.minimal-skin .desktop-shell,
+  html.minimal-skin .desktop-shell > #queueDrawer.queue-drawer,
+  #topMoreMenu:not([hidden]),
+  html.minimal-skin .stage-more-menu:not(.hidden),
+  .modal-backdrop.show,
+  .modal-backdrop.show > .pro-modal {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   ONBOARDING WIZARD — SELERA MUSIK AWAL (onboarding.js)
+   Overlay mandiri di bawah modal login (.pro-modal 7000), toast (7500),
+   dan app lock (100000). Dipakai untuk semua tema; token minimalis dipakai
+   bila tersedia.
+   ========================================================================== */
+#rushtifyOnboarding.onb-overlay[hidden] { display: none !important; }
+#rushtifyOnboarding.onb-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 6985;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(900px 520px at 12% -5%, rgba(30, 215, 96, 0.18), transparent 62%),
+    radial-gradient(700px 480px at 100% 110%, rgba(30, 215, 96, 0.10), transparent 60%),
+    rgba(5, 7, 9, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #f4f6f5;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+  animation: onb-fade 0.22s ease-out;
+}
+html.onb-open, body.onb-open { overflow: hidden !important; }
+html.onb-open body { overscroll-behavior: none; }
+
+#rushtifyOnboarding .onb-panel {
+  width: min(740px, 100%);
+  max-height: min(92vh, 92dvh);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #16191c 0%, #0c0e10 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 26px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  animation: onb-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.08);
+}
+#rushtifyOnboarding *,
+#rushtifyOnboarding *::before,
+#rushtifyOnboarding *::after { box-sizing: border-box; }
+
+#rushtifyOnboarding .onb-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+#rushtifyOnboarding .onb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#rushtifyOnboarding .onb-logo {
+  width: 34px; height: 34px; border-radius: 11px;
+  display: grid; place-items: center; flex-shrink: 0;
+  background: var(--accent, #1ed760);
+  color: var(--accent-contrast, #06170c);
+}
+#rushtifyOnboarding .onb-brand-name { font-size: 14px; font-weight: 800; letter-spacing: 0.2px; line-height: 1.15; }
+#rushtifyOnboarding .onb-brand-sub { font-size: 11px; color: #9aa3a0; margin-top: 2px; }
+#rushtifyOnboarding .onb-dots { display: flex; gap: 5px; margin-left: auto; }
+#rushtifyOnboarding .onb-dots span {
+  width: 20px; height: 4px; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.13);
+  transition: background 0.25s ease, width 0.25s ease;
+}
+#rushtifyOnboarding .onb-dots span.done { background: rgba(30, 215, 96, 0.45); }
+#rushtifyOnboarding .onb-dots span.active { background: var(--accent, #1ed760); width: 28px; }
+#rushtifyOnboarding .onb-close {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06); color: #c9d1ce;
+  font-size: 21px; line-height: 1; cursor: pointer;
+  display: grid; place-items: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+#rushtifyOnboarding .onb-close:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+
+#rushtifyOnboarding .onb-body {
+  padding: 20px 24px 8px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+#rushtifyOnboarding .onb-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+  padding: 13px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(8, 10, 12, 0.65);
+  flex-shrink: 0;
+}
+#rushtifyOnboarding .onb-foot-right { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+#rushtifyOnboarding .onb-foot-note { font-size: 11.5px; color: #8b9491; }
+
+/* Tombol */
+#rushtifyOnboarding .onb-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 42px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid transparent; font: inherit; font-size: 13.5px; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+#rushtifyOnboarding .onb-btn:active { transform: scale(0.97); }
+#rushtifyOnboarding .onb-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+#rushtifyOnboarding .onb-btn-primary { background: var(--accent, #1ed760); color: var(--accent-contrast, #06170c); font-weight: 800; }
+#rushtifyOnboarding .onb-btn-primary:hover { filter: brightness(1.07); }
+#rushtifyOnboarding .onb-btn-ghost { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.13); color: #ecf1ee; }
+#rushtifyOnboarding .onb-btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+#rushtifyOnboarding .onb-btn-quiet { background: transparent; color: #c5cdc9; padding: 0 12px; }
+#rushtifyOnboarding .onb-btn-quiet:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+#rushtifyOnboarding .onb-close:focus-visible,
+#rushtifyOnboarding .onb-btn:focus-visible,
+#rushtifyOnboarding .onb-chip:focus-visible,
+#rushtifyOnboarding .onb-track:focus-visible,
+#rushtifyOnboarding .onb-input:focus-visible { outline: 2px solid var(--accent, #1ed760); outline-offset: 2px; }
+
+/* Teks */
+#rushtifyOnboarding .onb-title {
+  margin: 0 0 8px; font-size: clamp(20px, 3.1vw, 27px); line-height: 1.2;
+  font-weight: 800; letter-spacing: -0.3px; color: #fff;
+}
+#rushtifyOnboarding .onb-desc { margin: 0 0 16px; font-size: 13.5px; line-height: 1.55; color: #a7b0ac; max-width: 62ch; }
+#rushtifyOnboarding .onb-label {
+  display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+  text-transform: uppercase; color: #9aa3a0; margin-bottom: 7px;
+}
+#rushtifyOnboarding .onb-input {
+  width: 100%; height: 48px; padding: 0 16px; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.05);
+  color: #fff; font: inherit; font-size: 15px; outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  -webkit-appearance: none; appearance: none;
+}
+#rushtifyOnboarding .onb-input::placeholder { color: #6f7875; }
+#rushtifyOnboarding .onb-input:focus {
+  border-color: rgba(30, 215, 96, 0.7); background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.16);
+}
+#rushtifyOnboarding .onb-input-sm { height: 42px; font-size: 14px; border-radius: 12px; }
+#rushtifyOnboarding .onb-hint { margin: 10px 0 0; font-size: 11.5px; color: #7c8582; }
+
+/* Step 1: hero + nama */
+#rushtifyOnboarding .onb-step-1 { text-align: center; padding: 4px 0 8px; }
+#rushtifyOnboarding .onb-step-1 .onb-desc { margin-left: auto; margin-right: auto; }
+#rushtifyOnboarding .onb-step-1 .onb-label { text-align: left; }
+#rushtifyOnboarding .onb-step-1 .onb-connect,
+#rushtifyOnboarding .onb-step-1 .onb-hint { text-align: left; }
+#rushtifyOnboarding .onb-hero { position: relative; width: 104px; height: 104px; margin: 2px auto 16px; }
+#rushtifyOnboarding .onb-hero-ring { position: absolute; border-radius: 50%; }
+#rushtifyOnboarding .onb-hero-ring.r1 {
+  inset: 0;
+  background: radial-gradient(circle at 30% 25%, #34ea7c, #10913e 72%);
+  box-shadow: 0 14px 40px rgba(30, 215, 96, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+#rushtifyOnboarding .onb-hero-ring.r2 { inset: 15px; border: 1px dashed rgba(255, 255, 255, 0.3); animation: onb-spin 22s linear infinite; }
+#rushtifyOnboarding .onb-hero-note { position: absolute; line-height: 1; font-weight: 700; }
+#rushtifyOnboarding .onb-hero-note.n1 { top: 50%; left: 50%; transform: translate(-50%, -52%); font-size: 34px; color: #f2fff6; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+#rushtifyOnboarding .onb-hero-note.n2 { top: -4px; right: -12px; font-size: 21px; color: var(--accent, #1ed760); animation: onb-bob 3.2s ease-in-out infinite; }
+#rushtifyOnboarding .onb-hero-note.n3 { bottom: -2px; left: -10px; font-size: 19px; color: #9cf2bd; animation: onb-bob 3.8s ease-in-out infinite reverse; }
+#rushtifyOnboarding .onb-connect { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+#rushtifyOnboarding .onb-connect .onb-btn { flex: 1 1 170px; }
+#rushtifyOnboarding .onb-gdot, #rushtifyOnboarding .onb-sdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+#rushtifyOnboarding .onb-gdot { background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); }
+#rushtifyOnboarding .onb-sdot { background: #1db954; }
+
+/* Chip pilihan (genre & musisi) */
+#rushtifyOnboarding .onb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+#rushtifyOnboarding .onb-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.045);
+  color: #dfe5e2; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+#rushtifyOnboarding .onb-chip:hover { background: rgba(255, 255, 255, 0.09); }
+#rushtifyOnboarding .onb-chip:active { transform: scale(0.97); }
+#rushtifyOnboarding .onb-chip.is-on { background: rgba(30, 215, 96, 0.16); border-color: rgba(30, 215, 96, 0.65); color: #d9ffe6; }
+#rushtifyOnboarding .onb-chip[hidden] { display: none !important; }
+#rushtifyOnboarding .onb-check {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.25); color: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+#rushtifyOnboarding .onb-chip.is-on .onb-check { background: var(--accent, #1ed760); border-color: var(--accent, #1ed760); color: var(--accent-contrast, #06170c); }
+#rushtifyOnboarding .onb-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot, #1ed760); box-shadow: 0 0 8px var(--dot, #1ed760); flex-shrink: 0; }
+#rushtifyOnboarding .onb-genre-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; margin-bottom: 4px;
+}
+#rushtifyOnboarding .onb-genre-chip { width: 100%; justify-content: flex-start; border-radius: 14px; padding: 0 12px; min-height: 46px; text-align: left; }
+#rushtifyOnboarding .onb-genre-chip > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rushtifyOnboarding .onb-search-wrap { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+#rushtifyOnboarding .onb-search-status { font-size: 11.5px; color: #8f9895; min-height: 15px; }
+#rushtifyOnboarding .onb-empty { margin: 10px 2px 0; font-size: 12.5px; color: #a7b0ac; }
+#rushtifyOnboarding .onb-empty[hidden] { display: none !important; }
+#rushtifyOnboarding .onb-count { margin-top: 12px; font-size: 12px; color: #8f9895; }
+#rushtifyOnboarding .onb-count.has { color: #9cf2bd; }
+#rushtifyOnboarding .onb-subhead {
+  margin: 16px 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px;
+  text-transform: uppercase; color: #8f9895;
+}
+#rushtifyOnboarding .onb-subhead[hidden] { display: none !important; }
+#rushtifyOnboarding .onb-subhead-count { color: var(--accent, #1ed760); }
+#rushtifyOnboarding .onb-picked {
+  min-height: 46px; padding: 8px; border-radius: 14px; margin-bottom: 2px;
+  background: rgba(255, 255, 255, 0.028); border: 1px dashed rgba(255, 255, 255, 0.11);
+}
+#rushtifyOnboarding .onb-picked-empty { font-size: 12.5px; color: #79827f; padding: 7px 6px; }
+#rushtifyOnboarding .onb-picked-chip { background: rgba(30, 215, 96, 0.16); border-color: rgba(30, 215, 96, 0.55); color: #d9ffe6; padding-right: 10px; }
+#rushtifyOnboarding .onb-picked-chip:hover { background: rgba(30, 215, 96, 0.24); }
+#rushtifyOnboarding .onb-x { font-size: 17px; line-height: 1; opacity: 0.8; font-weight: 500; }
+
+/* Step 4: daftar lagu */
+#rushtifyOnboarding .onb-fetchbar {
+  height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.08);
+  overflow: hidden; margin: 0 0 14px;
+}
+#rushtifyOnboarding .onb-fetchbar[hidden] { display: none !important; }
+#rushtifyOnboarding .onb-fetchbar span {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, #139a43, var(--accent, #1ed760));
+  transition: width 0.35s ease;
+}
+#rushtifyOnboarding .onb-tracks { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+#rushtifyOnboarding .onb-track {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 7px 10px 7px 7px; border-radius: 14px;
+  border: 1px solid transparent; background: rgba(255, 255, 255, 0.032);
+  color: #fff; font: inherit; text-align: left; cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+#rushtifyOnboarding .onb-track:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.08); }
+#rushtifyOnboarding .onb-track:active { transform: scale(0.99); }
+#rushtifyOnboarding .onb-track-thumb {
+  width: 46px; height: 46px; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+  background: #1b1f23; display: grid; place-items: center; color: #6f7875;
+}
+#rushtifyOnboarding .onb-track-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#rushtifyOnboarding .onb-track-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+#rushtifyOnboarding .onb-track-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rushtifyOnboarding .onb-track-artist { font-size: 12px; color: #96a09c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rushtifyOnboarding .onb-track-play {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.06); color: #c9d1ce;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+#rushtifyOnboarding .onb-track:hover .onb-track-play { background: var(--accent, #1ed760); color: var(--accent-contrast, #06170c); }
+#rushtifyOnboarding .onb-track-skel { cursor: default; pointer-events: none; }
+#rushtifyOnboarding .onb-track-more { padding: 8px 4px 4px; font-size: 12px; color: #8f9895; text-align: center; }
+#rushtifyOnboarding .onb-skel {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.1) 37%, rgba(255, 255, 255, 0.05) 63%);
+  background-size: 400% 100%; animation: onb-shimmer 1.4s ease infinite; border-radius: 8px;
+}
+#rushtifyOnboarding .onb-skel-thumb { width: 46px; height: 46px; border-radius: 10px; flex-shrink: 0; }
+#rushtifyOnboarding .onb-skel-lines { flex: 1 1 auto; display: flex; flex-direction: column; gap: 7px; }
+#rushtifyOnboarding .onb-skel-line { height: 11px; }
+#rushtifyOnboarding .onb-skel-line.w70 { width: 70%; }
+#rushtifyOnboarding .onb-skel-line.w40 { width: 40%; height: 9px; }
+#rushtifyOnboarding .onb-state {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 28px 16px; text-align: center;
+  border-radius: 16px; border: 1px dashed rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.025);
+}
+#rushtifyOnboarding .onb-state strong { font-size: 14.5px; color: #fff; }
+#rushtifyOnboarding .onb-state > span { font-size: 12.5px; color: #96a09c; max-width: 46ch; line-height: 1.5; }
+#rushtifyOnboarding .onb-state-icon {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(30, 215, 96, 0.14); color: var(--accent, #1ed760);
+}
+#rushtifyOnboarding .onb-state .onb-btn { margin-top: 6px; }
+
+@keyframes onb-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes onb-pop { from { opacity: 0; transform: translateY(14px) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes onb-spin { to { transform: rotate(360deg); } }
+@keyframes onb-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes onb-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+/* Layar kecil (HP) */
+@media (max-width: 640px) {
+  #rushtifyOnboarding.onb-overlay { padding: 0; align-items: flex-end; }
+  #rushtifyOnboarding .onb-panel {
+    width: 100%; max-height: 94dvh; border-radius: 22px 22px 0 0;
+    border-left: 0; border-right: 0; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: onb-sheet 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+  }
+  #rushtifyOnboarding .onb-head { padding: 12px 14px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #rushtifyOnboarding .onb-body { padding: 16px 16px 6px; }
+  #rushtifyOnboarding .onb-foot { padding: 11px 14px 12px; gap: 8px; }
+  #rushtifyOnboarding .onb-foot-note { display: none; }
+  #rushtifyOnboarding .onb-genre-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  #rushtifyOnboarding .onb-genre-chip { min-height: 44px; font-size: 12.5px; padding: 0 10px; gap: 6px; }
+  #rushtifyOnboarding .onb-connect .onb-btn { flex: 1 1 100%; }
+  #rushtifyOnboarding .onb-btn { padding: 0 15px; font-size: 13px; }
+  #rushtifyOnboarding .onb-foot > .onb-btn-ghost,
+  #rushtifyOnboarding .onb-foot > .onb-btn-primary,
+  #rushtifyOnboarding .onb-foot .onb-foot-right { flex: 1 1 auto; }
+  #rushtifyOnboarding .onb-foot .onb-foot-right .onb-btn-primary { flex: 1 1 auto; }
+  #rushtifyOnboarding .onb-dots span { width: 15px; }
+  #rushtifyOnboarding .onb-dots span.active { width: 22px; }
+  #rushtifyOnboarding .onb-hero { width: 88px; height: 88px; margin-bottom: 12px; }
+  #rushtifyOnboarding .onb-hero-note.n1 { font-size: 29px; }
+}
+@keyframes onb-sheet { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+
+@media (max-height: 520px) {
+  #rushtifyOnboarding .onb-hero { display: none; }
+  #rushtifyOnboarding .onb-body { padding-top: 12px; }
+}
+
+/* Hormati preferensi kurangi animasi */
+@media (prefers-reduced-motion: reduce) {
+  #rushtifyOnboarding.onb-overlay,
+  #rushtifyOnboarding .onb-panel,
+  #rushtifyOnboarding .onb-hero-ring.r2,
+  #rushtifyOnboarding .onb-hero-note,
+  #rushtifyOnboarding .onb-skel { animation: none !important; }
+  #rushtifyOnboarding .onb-btn,
+  #rushtifyOnboarding .onb-chip,
+  #rushtifyOnboarding .onb-track,
+  #rushtifyOnboarding .onb-fetchbar span,
+  #rushtifyOnboarding .onb-dots span { transition: none !important; }
+}
+html.reduce-motion #rushtifyOnboarding.onb-overlay,
+html.reduce-motion #rushtifyOnboarding .onb-panel,
+html.reduce-motion #rushtifyOnboarding .onb-hero-ring.r2,
+html.reduce-motion #rushtifyOnboarding .onb-hero-note,
+html.reduce-motion #rushtifyOnboarding .onb-skel { animation: none !important; }

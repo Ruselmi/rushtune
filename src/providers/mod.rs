@@ -30,6 +30,115 @@ fn is_artist_match(expected: &str, candidate: &str) -> bool {
     false
 }
 
+/// Normalisasi judul lagu untuk pencocokan: huruf kecil, buang isi tanda kurung
+/// (mis. "(Official Video)", "[Remastered]"), buang penanda versi, sisakan huruf/angka.
+fn normalize_title(raw: &str) -> String {
+    let mut s = raw.trim().to_lowercase();
+    for _ in 0..4 {
+        let mut out = String::with_capacity(s.len());
+        let mut depth = 0i32;
+        for ch in s.chars() {
+            match ch {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth = (depth - 1).max(0),
+                _ if depth == 0 => out.push(ch),
+                _ => {}
+            }
+        }
+        if out == s {
+            break;
+        }
+        s = out;
+    }
+    let mut cleaned = String::with_capacity(s.len());
+    for part in s.split(" - ") {
+        let p = part.trim();
+        if p.is_empty() {
+            continue;
+        }
+        let is_marker = [
+            "topic", "official", "lyric", "audio", "video", "mv", "remaster", "version",
+            "versi", "single", "album", "hd", "hq",
+        ]
+        .iter()
+        .any(|m| p == *m || p.starts_with(&format!("{} ", m)));
+        if is_marker && !cleaned.is_empty() {
+            continue;
+        }
+        if !cleaned.is_empty() {
+            cleaned.push(' ');
+        }
+        cleaned.push_str(p);
+    }
+    let mut stop = cleaned.len();
+    for marker in [" feat.", " feat ", " ft.", " ft ", " featuring "] {
+        if let Some(pos) = cleaned.find(marker) {
+            stop = stop.min(pos);
+        }
+    }
+    cleaned.truncate(stop);
+    // Sisakan huruf/angka dan satu spasi pemisah kata (jangan digabung).
+    let mut out = String::with_capacity(cleaned.len());
+    let mut last_space = true;
+    for ch in cleaned.chars() {
+        if ch.is_alphanumeric() {
+            out.push(ch);
+            last_space = false;
+        } else if !last_space {
+            out.push(' ');
+            last_space = true;
+        }
+    }
+    out.trim().to_string()
+}
+
+fn title_tokens(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.to_string())
+        .collect()
+}
+
+/// Cocokkan judul hasil provider dengan judul lagu yang diputar.
+/// Longgar untuk edisi/versi ("Official Video", "Remastered") tetapi menolak lagu lain.
+pub fn title_matches_expected(expected: &str, candidate: &str) -> bool {
+    let e = normalize_title(expected);
+    let c = normalize_title(candidate);
+    if e.is_empty() || c.is_empty() {
+        return true;
+    }
+    if e == c {
+        return true;
+    }
+    let et = title_tokens(&e);
+    let ct = title_tokens(&c);
+    if et.is_empty() || ct.is_empty() {
+        return false;
+    }
+    // Judul satu kata: hanya boleh sama dengan kata pertama judul kandidat
+    // ("Harvey" vs "Harvey - Her's"), bukan muncul di tengah judul lagu lain
+    // ("Doremi" vs "Budi Doremi - Melukis Senja").
+    if et.len() == 1 || ct.len() == 1 {
+        return et[0] == ct[0];
+    }
+    let (short, long) = if et.len() <= ct.len() {
+        (&et, &ct)
+    } else {
+        (&ct, &et)
+    };
+    // Judul yang dicari muncul utuh sebagai potongan kata berurutan di judul
+    // kandidat (mis. "melukis senja" di "budi doremi melukis senja").
+    if long
+        .windows(short.len())
+        .any(|w| w == short.as_slice())
+    {
+        return true;
+    }
+    // Versi dengan sedikit tambahan kata (mis. "Acoustic", "Remix").
+    let common = short.iter().filter(|t| long.contains(t)).count();
+    common >= 2 && (common as f32 / short.len() as f32) >= 0.75
+}
+
 pub async fn fetch_lrclib(
     client: &reqwest::Client,
     title: &str,
@@ -54,20 +163,22 @@ pub async fn fetch_lrclib(
                 if let Ok(json_val) = resp.json::<serde_json::Value>().await {
                     if let Some(synced) = json_val.get("syncedLyrics").and_then(|v| v.as_str()) {
                         let lines = parse_lrc(synced);
-                        if !lines.is_empty() {
-                            let cand_artist = json_val
-                                .get("artistName")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("");
-                            let score = if is_artist_match(artist, cand_artist) {
-                                98
-                            } else {
-                                70
-                            };
+                        let cand_artist = json_val
+                            .get("artistName")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("");
+                        let cand_title = json_val
+                            .get("trackName")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("");
+                        // Jangan terima lagu lain dari artis yang sama (mis. "Doremi" untuk "Melukis Senja").
+                        let artist_ok = is_artist_match(artist, cand_artist);
+                        let title_ok = title_matches_expected(title, cand_title);
+                        if !lines.is_empty() && artist_ok && title_ok {
                             return Some(CandidateResult {
                                 provider: "LRCLIB".to_string(),
                                 is_word_synced: false,
-                                quality_score: score,
+                                quality_score: 98,
                                 lines,
                             });
                         }
@@ -98,7 +209,13 @@ pub async fn fetch_lrclib(
                         .get("artistName")
                         .and_then(|v| v.as_str())
                         .unwrap_or("");
-                    if is_artist_match(artist, cand_artist) {
+                    let cand_title = item
+                        .get("trackName")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if is_artist_match(artist, cand_artist)
+                        && title_matches_expected(title, cand_title)
+                    {
                         if let Some(synced) = item.get("syncedLyrics").and_then(|v| v.as_str()) {
                             let lines = parse_lrc(synced);
                             if !lines.is_empty() {
@@ -113,8 +230,16 @@ pub async fn fetch_lrclib(
                     }
                 }
 
-                // Second pass: any synced item
+                // Second pass: judul harus tetap cocok (versi cover/remaster boleh,
+                // lagu lain dari artis yang sama tidak).
                 for item in &json_arr {
+                    let cand_title = item
+                        .get("trackName")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if !title_matches_expected(title, cand_title) {
+                        continue;
+                    }
                     if let Some(synced) = item.get("syncedLyrics").and_then(|v| v.as_str()) {
                         let lines = parse_lrc(synced);
                         if !lines.is_empty() {
@@ -380,6 +505,20 @@ pub async fn fetch_unison(
     {
         return None;
     }
+    // Bila respons menyertakan judul, pastikan bukan lagu lain dari artis yang sama.
+    let matched_title = data
+        .get("title")
+        .or_else(|| data.get("song"))
+        .or_else(|| data.get("trackName"))
+        .or_else(|| data.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if !title.is_empty()
+        && !matched_title.is_empty()
+        && !title_matches_expected(title, matched_title)
+    {
+        return None;
+    }
 
     let raw_lyrics = data.get("lyrics").and_then(|v| v.as_str())?.trim();
     if raw_lyrics.is_empty() {
@@ -454,6 +593,16 @@ pub async fn fetch_lrcred(
             .and_then(|v| v.as_str())
             .unwrap_or("");
         if !artist.is_empty() && !cand_artist.is_empty() && !is_artist_match(artist, cand_artist) {
+            continue;
+        }
+        let cand_title = item
+            .get("track_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if !title.is_empty()
+            && !cand_title.is_empty()
+            && !title_matches_expected(title, cand_title)
+        {
             continue;
         }
         if duration > 0 {
@@ -628,7 +777,7 @@ pub async fn fetch_netease(
 ) -> Option<CandidateResult> {
     let query = format!("{} {}", title, artist);
     let search_url = format!(
-        "https://music.163.com/api/cloudsearch/pc?s={}&type=1&limit=3",
+        "https://music.163.com/api/cloudsearch/pc?s={}&type=1&limit=10",
         urlencoding::encode(&query)
     );
 
@@ -641,21 +790,34 @@ pub async fn fetch_netease(
         .ok()?;
 
     let search_json: serde_json::Value = search_resp.json().await.ok()?;
-    let song_id = search_json
-        .pointer("/result/songs/0/id")
-        .and_then(|v| v.as_i64())?;
-
-    let found_artist = search_json
-        .pointer("/result/songs/0/artists/0/name")
-        .or_else(|| search_json.pointer("/result/songs/0/ar/0/name"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
-
-    let artist_matched = is_artist_match(artist, found_artist);
-    if !artist.trim().is_empty() && !artist_matched {
-        // Reject completely unrelated songs with different artist
-        return None;
+    let songs = search_json
+        .pointer("/result/songs")
+        .and_then(|v| v.as_array())?;
+    // Pilih hasil yang judul DAN artisnya cocok; jangan asal ambil hasil #0
+    // (mis. query "Melukis Senja Budi Doremi" mengembalikan "Doremi" di posisi pertama).
+    let mut chosen_song: Option<i64> = None;
+    for song in songs.iter().take(10) {
+        let cand_title = song.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let cand_artist = song
+            .pointer("/ar/0/name")
+            .or_else(|| song.pointer("/artists/0/name"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if !title_matches_expected(title, cand_title) {
+            continue;
+        }
+        if !artist.trim().is_empty()
+            && !cand_artist.trim().is_empty()
+            && !is_artist_match(artist, cand_artist)
+        {
+            continue;
+        }
+        if let Some(id) = song.get("id").and_then(|v| v.as_i64()) {
+            chosen_song = Some(id);
+            break;
+        }
     }
+    let song_id = chosen_song?;
 
     let lyric_url = format!(
         "https://music.163.com/api/song/lyric?id={}&lv=1&kv=1&tv=1&rv=1",
@@ -721,14 +883,37 @@ pub async fn fetch_kugou(
         .ok()?;
 
     let search_json: serde_json::Value = search_resp.json().await.ok()?;
-    let candidate = search_json.pointer("/candidates/0")?;
-    let singer = candidate
-        .get("singer")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
-    if !artist.trim().is_empty() && !singer.trim().is_empty() && !is_artist_match(artist, singer) {
-        return None;
+    let candidates = search_json.get("candidates").and_then(|v| v.as_array())?;
+    // Iterasi kandidat: cocokkan judul, artis, dan (bila ada) durasi.
+    let mut chosen: Option<&serde_json::Value> = None;
+    for cand in candidates.iter().take(10) {
+        let cand_song = cand.get("song").and_then(|v| v.as_str()).unwrap_or("");
+        let cand_singer = cand.get("singer").and_then(|v| v.as_str()).unwrap_or("");
+        if !cand_song.trim().is_empty() && !title_matches_expected(title, cand_song) {
+            continue;
+        }
+        if !artist.trim().is_empty()
+            && !cand_singer.trim().is_empty()
+            && !is_artist_match(artist, cand_singer)
+        {
+            continue;
+        }
+        if duration > 0 {
+            let cand_dur = cand.get("duration").and_then(|v| {
+                v.as_u64()
+                    .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+            });
+            if let Some(cd) = cand_dur {
+                // KuGou memakai milidetik; abaikan bila nilainya tampak dalam detik.
+                if cd > 1000 && cd.abs_diff(duration_ms) > 12_000 {
+                    continue;
+                }
+            }
+        }
+        chosen = Some(cand);
+        break;
     }
+    let candidate = chosen?;
     let id = candidate.get("id")?.as_str()?;
     let accesskey = candidate.get("accesskey")?.as_str()?;
 
@@ -819,5 +1004,30 @@ pub async fn fetch_lyrics_ovh(
         })
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod title_match_tests {
+    use super::*;
+
+    #[test]
+    fn title_match_accepts_same_song_variants() {
+        assert!(title_matches_expected("Melukis Senja", "Melukis Senja"));
+        assert!(title_matches_expected("Melukis Senja", "Melukis Senja (Acoustic)"));
+        assert!(title_matches_expected("Melukis Senja", "Budi Doremi - Melukis Senja (Official Video)"));
+        assert!(title_matches_expected("Harvey", "Harvey - Her's"));
+        assert!(title_matches_expected("Sial", "Sial (Remastered 2024)"));
+    }
+
+    #[test]
+    fn title_match_rejects_other_songs_by_same_artist() {
+        assert!(!title_matches_expected("Melukis Senja", "Doremi"));
+        assert!(!title_matches_expected("Melukis Senja", "Melukis Luka"));
+        assert!(!title_matches_expected("Sial", "Satu Bulan"));
+        assert!(!title_matches_expected("Harvey", "Her's Song"));
+        // Judul satu kata tidak boleh cocok dengan judul lain yang kebetulan memuat kata itu.
+        assert!(!title_matches_expected("Doremi", "Budi Doremi - Melukis Senja (Official Video)"));
+        assert!(!title_matches_expected("Sial", "Sialnya, Hidup Harus Tetap Berjalan"));
     }
 }

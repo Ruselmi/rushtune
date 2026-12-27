@@ -4,8 +4,8 @@ import { TrackData, TrackRow } from "track_item.slint";
 export component HomeView inherits Rectangle {
     in-out property <string> active-mood: "all";
     in-out property <[TrackData]> tracks: [];
-    in-out property <string> section-title: "🔥 Rekomendasi Terhangat Hari Ini";
-    in-out property <string> section-subtitle: "Dipilih otomatis oleh SQLite Engine";
+    in-out property <string> section-title: "Rekomendasi Hari Ini";
+    in-out property <string> section-subtitle: "Data langsung dari engine Rushtify";
     callback mood-selected(string);
     callback play-track(TrackData);
 
@@ -13,24 +13,21 @@ export component HomeView inherits Rectangle {
 
     VerticalLayout {
         padding: 24px;
-        spacing: 20px;
+        spacing: 18px;
 
         // Hero Greeting
-        HorizontalLayout {
-            alignment: space-between;
-            VerticalLayout {
-                spacing: 4px;
-                Text {
-                    text: "Selamat Datang di Rushtify";
-                    font-size: 22px;
-                    font-weight: 800;
-                    color: Theme.text-primary;
-                }
-                Text {
-                    text: "Musik studio resolusi tinggi ditenagai Rust Tokio & Rodio";
-                    font-size: 13px;
-                    color: Theme.text-secondary;
-                }
+        VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: "Pilihan Cepat Untuk Anda";
+                font-size: 24px;
+                font-weight: 800;
+                color: Theme.text-primary;
+            }
+            Text {
+                text: "Dipilih otomatis dari musik yang sering Anda dengar & sukai";
+                font-size: 12.5px;
+                color: Theme.text-muted;
             }
         }
 
@@ -39,126 +36,31 @@ export component HomeView inherits Rectangle {
             spacing: 8px;
             alignment: start;
 
-            // Semua
-            TouchArea {
+            for item in [
+                { key: "all", label: "Semua" },
+                { key: "relax", label: "Santai" },
+                { key: "focus", label: "Fokus" },
+                { key: "workout", label: "Energi" },
+                { key: "indonesia", label: "Indonesia" }
+            ] : TouchArea {
                 height: 32px;
-                clicked => { root.mood-selected("all"); }
-                Rectangle {
-                    border-radius: Theme.radius-pill;
-                    background: root.active-mood == "all" ? Theme.primary : Theme.surface;
-                    HorizontalLayout {
-                        padding-left: 14px; padding-right: 14px;
-                        alignment: center;
-                        Text {
-                            text: "Semua";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: root.active-mood == "all" ? #000000 : Theme.text-primary;
-                            vertical-alignment: center;
-                        }
-                    }
+                clicked => {
+                    root.active-mood = item.key;
+                    root.mood-selected(item.key);
                 }
-            }
-
-            // Santai
-            TouchArea {
-                height: 32px;
-                clicked => { root.mood-selected("relax"); }
                 Rectangle {
                     border-radius: Theme.radius-pill;
-                    background: root.active-mood == "relax" ? Theme.primary : Theme.surface;
+                    background: root.active-mood == item.key ? Theme.primary : Theme.surface;
+                    border-width: 1px;
+                    border-color: root.active-mood == item.key ? Theme.primary : Theme.border;
                     HorizontalLayout {
                         padding-left: 14px; padding-right: 14px;
                         alignment: center;
                         Text {
-                            text: "Santai";
+                            text: item.label;
                             font-size: 12px;
-                            font-weight: 600;
-                            color: root.active-mood == "relax" ? #000000 : Theme.text-primary;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-
-            // Olahraga
-            TouchArea {
-                height: 32px;
-                clicked => { root.mood-selected("workout"); }
-                Rectangle {
-                    border-radius: Theme.radius-pill;
-                    background: root.active-mood == "workout" ? Theme.primary : Theme.surface;
-                    HorizontalLayout {
-                        padding-left: 14px; padding-right: 14px;
-                        alignment: center;
-                        Text {
-                            text: "Olahraga";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: root.active-mood == "workout" ? #000000 : Theme.text-primary;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-
-            // Fokus
-            TouchArea {
-                height: 32px;
-                clicked => { root.mood-selected("focus"); }
-                Rectangle {
-                    border-radius: Theme.radius-pill;
-                    background: root.active-mood == "focus" ? Theme.primary : Theme.surface;
-                    HorizontalLayout {
-                        padding-left: 14px; padding-right: 14px;
-                        alignment: center;
-                        Text {
-                            text: "Fokus";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: root.active-mood == "focus" ? #000000 : Theme.text-primary;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-
-            // Pesta
-            TouchArea {
-                height: 32px;
-                clicked => { root.mood-selected("party"); }
-                Rectangle {
-                    border-radius: Theme.radius-pill;
-                    background: root.active-mood == "party" ? Theme.primary : Theme.surface;
-                    HorizontalLayout {
-                        padding-left: 14px; padding-right: 14px;
-                        alignment: center;
-                        Text {
-                            text: "Pesta";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: root.active-mood == "party" ? #000000 : Theme.text-primary;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-
-            // Top Indonesia
-            TouchArea {
-                height: 32px;
-                clicked => { root.mood-selected("indonesia"); }
-                Rectangle {
-                    border-radius: Theme.radius-pill;
-                    background: root.active-mood == "indonesia" ? Theme.primary : Theme.surface;
-                    HorizontalLayout {
-                        padding-left: 14px; padding-right: 14px;
-                        alignment: center;
-                        Text {
-                            text: "Top Indonesia";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: root.active-mood == "indonesia" ? #000000 : Theme.text-primary;
+                            font-weight: 700;
+                            color: root.active-mood == item.key ? #06170c : Theme.text-primary;
                             vertical-alignment: center;
                         }
                     }
@@ -166,7 +68,7 @@ export component HomeView inherits Rectangle {
             }
         }
 
-        // Section Title: Sedang Hangat & Trending
+        // Section Title
         HorizontalLayout {
             alignment: space-between;
             Text {
@@ -183,8 +85,34 @@ export component HomeView inherits Rectangle {
             }
         }
 
+        // Empty state
+        if root.tracks.length == 0 : Rectangle {
+            height: 120px;
+            border-radius: Theme.radius-md;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                Text {
+                    text: "Belum ada lagu di daftar ini";
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Pastikan rushtify.exe aktif di 127.0.0.1:7180";
+                    color: Theme.text-muted;
+                    font-size: 11.5px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
         // Scrollable Track Table
-        Flickable {
+        if root.tracks.length > 0 : Flickable {
             horizontal-stretch: 1;
             vertical-stretch: 1;
 

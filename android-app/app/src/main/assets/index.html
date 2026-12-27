@@ -28,6 +28,63 @@
     } catch (e) {}
   })();
 </script>
+<script>
+  // Jembatan POST/PUT/PATCH/DELETE untuk WebView Android: shouldInterceptRequest
+  // tidak membawa body, jadi request non-GET ke /api/* dikirim lewat
+  // AndroidApp.apiFetch (bila ada). Tanpa jembatan ini, fetch asli yang dipakai.
+  (function () {
+    try {
+      var origFetch = window.fetch ? window.fetch.bind(window) : null;
+      if (!origFetch) return;
+      var bridge = function () {
+        var a = window.AndroidApp;
+        return (a && typeof a.apiFetch === 'function') ? a : null;
+      };
+      var bodyToString = function (body) {
+        if (body === undefined || body === null) return '';
+        if (typeof body === 'string') return body;
+        if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) return body.toString();
+        return null; // Blob/FormData/ArrayBuffer/Request: pakai fetch asli
+      };
+      window.fetch = function (input, init) {
+        try {
+          var a = bridge();
+          if (a && !(typeof Request !== 'undefined' && input instanceof Request)) {
+            var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : String(input));
+            var method = String((init && init.method) || 'GET').toUpperCase();
+            if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+              var u = new URL(urlStr, location.href);
+              if (u.origin === location.origin && u.pathname.indexOf('/api/') === 0) {
+                var bodyStr = bodyToString(init && init.body);
+                if (bodyStr !== null) {
+                  var ct = 'application/json';
+                  try {
+                    var h = init && init.headers;
+                    if (h) {
+                      if (typeof h.get === 'function') ct = h.get('Content-Type') || ct;
+                      else if (h['Content-Type']) ct = h['Content-Type'];
+                      else if (h['content-type']) ct = h['content-type'];
+                    }
+                  } catch (_) {}
+                  var envelope = JSON.parse(a.apiFetch(method, u.pathname + u.search, bodyStr, ct) || '{}');
+                  if (envelope && envelope.status) {
+                    var respBody = (envelope.body && envelope.body.length) ? envelope.body : null;
+                    return Promise.resolve(new Response(respBody, {
+                      status: envelope.status,
+                      headers: { 'Content-Type': envelope.contentType || 'application/json' }
+                    }));
+                  }
+                  return Promise.reject(new TypeError('Network request failed'));
+                }
+              }
+            }
+          }
+        } catch (e) { /* jatuh ke fetch asli */ }
+        return origFetch(input, init);
+      };
+    } catch (e) {}
+  })();
+</script>
 
   <meta charset="UTF-8">
 
@@ -345,16 +402,18 @@
       <!-- MOBILE HEADER BAR (<= 768px) -->
 
       <div class="mobile-top-bar">
-        <button id="btnMobileDrawerOpen" class="btn-mobile-hamburger" title="Buka Menu Navigasi">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <button id="btnMobileTopMore" class="btn-mobile-hamburger" type="button" title="Menu fitur (Rapor, Statistik, dll.)" aria-label="Menu fitur" aria-haspopup="true" aria-expanded="false" aria-controls="topMoreMenu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="12" cy="19" r="2.1"/></svg>
         </button>
         <div class="mobile-brand-wrap" style="display:inline-flex;align-items:center;gap:8px;">
           <img src="favicon.svg" alt="Rushtify Logo" style="width:26px;height:26px;display:inline-block;object-fit:contain;filter:drop-shadow(0 0 6px rgba(30,215,96,0.5));">
           <span class="mobile-brand-title brand-rushtify-glow">Rushtify</span>
         </div>
-        <button id="btnMobileLyricsOpen" class="btn-mobile-hamburger" title="Buka Lirik AMLL">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <button id="btnMobileLiteMode" class="btn-mobile-hamburger btn-mobile-lite" type="button" title="Mode Sederhana (Compose Ringan)" aria-label="Mode Sederhana" style="width:auto;padding:0 10px;border-radius:999px;gap:4px;display:inline-flex;align-items:center;border:1px solid rgba(30,215,96,0.45);background:rgba(30,215,96,0.14);color:#1ed760;font-size:11px;font-weight:700;" onclick="event.stopPropagation();if(window.AndroidApp && window.AndroidApp.openLiteComposeUi){window.AndroidApp.openLiteComposeUi();}else if(window.switchView){window.switchView('settings');}">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Ringan</span>
         </button>
+        <button id="btnMobileDrawerOpen" type="button" hidden aria-hidden="true"></button>
       </div>
 
       <!-- TOP TOOLBAR -->
@@ -451,6 +510,23 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
             </button>
             <div id="topMoreMenu" class="top-more-menu" role="menu" aria-label="Menu fitur Rushtify" hidden>
+              <button type="button" class="top-more-item" role="menuitem" data-top-action="wrapped">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/></svg>
+                <span>Rapor Tahunan (Wrapped)</span>
+              </button>
+              <button type="button" class="top-more-item" role="menuitem" data-top-view="statistics">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>
+                <span>Statistik &amp; Grafik</span>
+              </button>
+              <button type="button" class="top-more-item" role="menuitem" data-top-target="btnOpenUniversalImportModal">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Impor Playlist</span>
+              </button>
+              <button type="button" class="top-more-item" role="menuitem" data-top-action="lite">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Mode Sederhana (Compose)</span>
+              </button>
+              <div class="top-more-divider" role="separator"></div>
               <button type="button" class="top-more-item" role="menuitem" data-top-target="btnOpenChords">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4V8z"/></svg>
                 <span>Mode Akor</span>
@@ -1156,18 +1232,19 @@
         <section id="view-chat" class="view-section page-view gemini-chat-view">
           <div class="gemini-topbar">
             <div class="gemini-topbar-left">
+              <button type="button" id="btnGeminiHistory" class="gemini-icon-btn" title="Riwayat Chat AI" aria-label="Riwayat Chat AI">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="17" x2="12" y2="17"/></svg>
+              </button>
               <select id="geminiModelSelect" class="gemini-model-select" title="Pilih Model AI"></select>
-              <div id="geminiEffortGroup" class="gemini-effort-pills" role="group" aria-label="Mode Kedalaman AI">
-                <button type="button" class="gemini-effort-btn" data-effort="low">Low</button>
-                <button type="button" class="gemini-effort-btn active" data-effort="medium">Medium</button>
-                <button type="button" class="gemini-effort-btn" data-effort="high">High</button>
-                <button type="button" class="gemini-effort-btn" data-effort="xhigh">XHigh</button>
-              </div>
             </div>
             <div class="gemini-topbar-right">
-              <button type="button" id="btnGeminiHistory" class="action-btn" title="Riwayat Chat AI">Riwayat</button>
-              <button type="button" id="btnToggleChatCanvas" class="action-btn" title="Buka / Tutup Canvas Preview">Canvas</button>
-              <button type="button" id="btnNewGeminiChat" class="action-btn" title="Mulai Chat Baru">Baru</button>
+              <button type="button" id="btnToggleChatCanvas" class="gemini-top-pill" title="Buka / Tutup Canvas Preview">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+                <span>Canvas</span>
+              </button>
+              <button type="button" id="btnNewGeminiChat" class="gemini-icon-btn" title="Mulai Chat Baru" aria-label="Chat Baru">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
             </div>
           </div>
           <div id="geminiHistoryDrawer" class="gemini-history-drawer hidden" aria-label="Riwayat Chat AI">
@@ -1183,34 +1260,50 @@
               <div id="geminiChatFeed" class="gemini-chat-feed">
                 <div id="geminiHero" class="gemini-hero">
                   <div class="gemini-sparkle-hero" aria-hidden="true">
-                    <svg width="44" height="44" viewBox="0 0 24 24" fill="url(#geminiGrad)"><defs><linearGradient id="geminiGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285f4"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#55f293"/></linearGradient></defs><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg>
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="url(#geminiGrad)"><defs><linearGradient id="geminiGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285f4"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#55f293"/></linearGradient></defs><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg>
                   </div>
-                  <h2 class="gemini-hero-title">Apa yang ingin kita fokuskan?</h2>
-                  <p class="gemini-hero-sub">Canvas HTML/SVG/MD langsung jalan · Auto buat playlist · Baca file .docx &amp; .md</p>
+                  <h2 class="gemini-hero-title">Mau bahas musik apa?</h2>
+                  <p class="gemini-hero-sub">Tahu riwayat &amp; favoritmu · Canvas live · Auto playlist · Baca .docx/.md</p>
                   <div class="gemini-quick-chips">
-                    <button type="button" class="gemini-chip" data-prompt="Berdasarkan daftar lagu yang sering saya dengar, favorit, dan riwayat putar saya, sarankan 5 album terbaik untuk saya beserta alasannya.">Sarankan Album Untukku</button>
-                    <button type="button" class="gemini-chip" data-prompt="Buatkan saya album kompilasi / mix baru berisi 10 lagu yang cocok dengan selera musik saya dalam format daftar bernomor (Judul - Artis).">Buatkan Album / Mix Baru</button>
-                    <button type="button" class="gemini-chip" data-prompt="Telusuri selera musik saya dari riwayat, artis favorit, dan playlist. Analisis genre, suasana, dan artis yang mirip.">Telusuri Selera Musikku</button>
+                    <button type="button" class="gemini-chip" data-prompt="Berdasarkan daftar lagu yang sering saya dengar, favorit, dan riwayat putar saya, sarankan 5 album terbaik untuk saya beserta alasannya.">Sarankan Album</button>
+                    <button type="button" class="gemini-chip" data-prompt="Buatkan saya album kompilasi / mix baru berisi 10 lagu yang cocok dengan selera musik saya dalam format daftar bernomor (Judul - Artis).">Buatkan Mix 10 Lagu</button>
+                    <button type="button" class="gemini-chip" data-prompt="Telusuri selera musik saya dari riwayat, artis favorit, dan playlist. Analisis genre, suasana, dan artis yang mirip.">Analisis Seleraku</button>
                     <button type="button" class="gemini-chip" data-action="ai-shuffle">AI Acak Musik</button>
-                    <button type="button" class="gemini-chip" data-action="attach">Buka file .docx / .md / .html</button>
+                    <button type="button" class="gemini-chip gemini-chip-wide" data-action="attach">Buka File .docx / .md / .html</button>
                   </div>
                 </div>
               </div>
 
               <div class="gemini-composer-wrap">
+                <div id="geminiSlashMenu" class="gemini-slash-menu hidden" role="listbox" aria-label="Perintah Cepat AI">
+                  <button type="button" class="gemini-slash-item" data-cmd="/canvas "><strong>/canvas</strong><span>Buka atau buat HTML, SVG, Markdown di Canvas</span></button>
+                  <button type="button" class="gemini-slash-item" data-cmd="/search "><strong>/search</strong><span>Cari &amp; putar lagu langsung di chat</span></button>
+                  <button type="button" class="gemini-slash-item" data-cmd="/playlist "><strong>/playlist</strong><span>Buatkan playlist 10 lagu sesuai tema</span></button>
+                  <button type="button" class="gemini-slash-item" data-cmd="/shuffle"><strong>/shuffle</strong><span>AI Acak Musik dari selera kamu</span></button>
+                </div>
                 <div id="geminiAttachmentChip" class="gemini-attachment-chip hidden">
                   <span id="geminiAttachmentName"></span>
                   <button type="button" id="btnRemoveGeminiAttachment" title="Hapus lampiran">&times;</button>
                 </div>
                 <div class="gemini-composer">
-                  <input type="file" id="inputGeminiFile" accept=".md,.html,.htm,.svg,.txt,.json,.docx" style="display:none;">
-                  <button type="button" id="btnGeminiAttach" class="gemini-composer-icon" title="Lampirkan / Buka file .docx, .md, .html, .svg">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  </button>
-                  <textarea id="inputGeminiChat" class="gemini-composer-input" rows="1" placeholder="Tanya Rushtify AI..."></textarea>
-                  <button type="button" id="btnSendGeminiChat" class="gemini-send-btn" title="Kirim">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                  </button>
+                  <textarea id="inputGeminiChat" class="gemini-composer-input" rows="1" placeholder="Tanya Rushtify AI tentang musikmu..."></textarea>
+                  <div class="gemini-composer-bar">
+                    <div class="gemini-composer-bar-left">
+                      <input type="file" id="inputGeminiFile" accept=".md,.html,.htm,.svg,.txt,.json,.docx" style="display:none;">
+                      <button type="button" id="btnGeminiAttach" class="gemini-composer-icon" title="Lampirkan / Buka file .docx, .md, .html, .svg">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      </button>
+                      <div id="geminiEffortGroup" class="gemini-effort-pills" role="group" aria-label="Mode Kedalaman AI">
+                        <button type="button" class="gemini-effort-btn" data-effort="low">Low</button>
+                        <button type="button" class="gemini-effort-btn active" data-effort="medium">Med</button>
+                        <button type="button" class="gemini-effort-btn" data-effort="high">High</button>
+                        <button type="button" class="gemini-effort-btn" data-effort="xhigh">XHigh</button>
+                      </div>
+                    </div>
+                    <button type="button" id="btnSendGeminiChat" class="gemini-send-btn" title="Kirim" aria-label="Kirim pesan">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1395,7 +1488,6 @@
         <!-- VIEW: ARTIST PROFILE -->
 
         <section id="view-artist" class="view-section page-view">
-          <button type="button" class="action-btn btn-back-to-library" onclick="window.switchView && window.switchView('favorites')">&#8592; Kembali ke Koleksi</button>
 
           <div class="view-back-bar">
             <button id="btnBackFromArtist" class="btn-back-nav" title="Kembali ke halaman sebelumnya">
@@ -1477,7 +1569,6 @@
         <!-- VIEW: ALBUM DETAIL -->
 
         <section id="view-album" class="view-section page-view">
-          <button type="button" class="action-btn btn-back-to-library" onclick="window.switchView && window.switchView('favorites')">&#8592; Kembali ke Koleksi</button>
 
           <div class="view-back-bar">
             <button id="btnBackFromAlbum" class="btn-back-nav" title="Kembali ke halaman sebelumnya">
@@ -1581,6 +1672,7 @@
                 <button type="button" id="btnSettingsGoogleLogin" class="action-btn highlight">Login Google / YT Music</button>
                 <button type="button" id="btnSettingsSyncNow" class="action-btn">Sinkronkan Sekarang</button>
                 <button type="button" id="btnSettingsOpenAccount" class="action-btn">Kelola Akun &amp; Sync</button>
+                <button type="button" id="btnSettingsTasteOnboarding" class="action-btn" onclick="window.RushtifyOnboarding && window.RushtifyOnboarding.open()">Atur Selera Musik</button>
                 <button type="button" id="btnSettingsLogout" class="action-btn settings-user-logout">Keluar / Logout</button>
               </div>
               <p class="settings-user-hint">Setelah login Google berhasil, nama, foto profil, email, playlist, lagu disukai, dan album langsung diambil otomatis tanpa menekan tombol Sinkronkan. Tombol Keluar / Logout menghapus sesi &amp; profil akun dari database perangkat ini.</p>
@@ -2468,6 +2560,14 @@
                 <span class="toggle-slider"></span>
               </label>
             </div>
+
+            <div class="settings-grid-row">
+              <div class="settings-item-info">
+                <span class="settings-item-title">Mode Super Ringan (Compose Native)</span>
+                <span class="settings-item-desc">Beralih ke antarmuka Jetpack Compose (~86 MB RAM) untuk HP RAM kecil atau hemat baterai ekstrem</span>
+              </div>
+              <button type="button" id="btnOpenLiteComposeUi" class="action-btn highlight" onclick="if(window.AndroidApp && window.AndroidApp.openLiteComposeUi){window.AndroidApp.openLiteComposeUi();}else{alert('Mode Compose Native hanya tersedia di aplikasi Android.');}">Buka Mode Ringan</button>
+            </div>
           </div>
 
           <!-- 4c. GAYA PEMUTAR, SAMPUL, LATAR & FONT (PARITAS METROLIST) -->
@@ -3070,6 +3170,14 @@
                 </button>
               </div>
 
+              <div class="lyrics-progress-wrap" id="lyricsProgressWrap">
+                <span id="lyricsCurTime" class="lyrics-time-lbl">0:00</span>
+                <div id="lyricsScrubTrack" class="lyrics-scrub-track" role="slider" aria-label="Posisi lagu">
+                  <div id="lyricsScrubFill" class="lyrics-scrub-fill"></div>
+                </div>
+                <span id="lyricsTotTime" class="lyrics-time-lbl">0:00</span>
+              </div>
+
             </div>
 
           </div>
@@ -3263,6 +3371,8 @@
           <button id="btnOffsetPlus5000" class="sync-step-btn" title="Majukan lirik 5 detik">+5s</button>
 
           <button id="btnOffsetReset" class="sync-step-btn" style="color: var(--accent-red);" title="Reset ke waktu asli">Reset 0ms</button>
+
+          <button type="button" id="btnCloseSyncBar" class="sync-step-btn" style="margin-left:auto;color:#fff;background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.22);" title="Tutup Pas-kan Lirik" aria-label="Tutup Pas-kan Lirik">&times; Tutup</button>
 
         </div>
 
@@ -4224,6 +4334,7 @@
         <p style="margin:0;font-size:10.5px;color:var(--text-muted);line-height:1.4;">Catatan: Sinkronisasi riwayat YouTube Music penuh berjalan via WebView Android (SAPISIDHASH). Mirror Spotify membutuhkan aplikasi Spotify aktif.</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <button type="button" id="btnAccOpenOfflineSync" class="action-btn">Buka Pengaturan Sync &amp; Kode</button>
+          <button type="button" id="btnAccTasteOnboarding" class="action-btn" onclick="window.RushtifyOnboarding && window.RushtifyOnboarding.open()">Atur Selera Musik</button>
           <button type="button" id="btnAccCleanStart" class="action-btn">Ubah Nama / Mulai Bersih</button>
           <button type="button" id="btnAccLogoutAll" class="action-btn" style="color:#f87171;">Keluar Semua Sesi</button>
         </div>
@@ -4231,24 +4342,8 @@
     </div>
   </div>
 
-  <!-- MODAL: ONBOARDING AWAL (PILIH NAMA & MULAI BERSIH) -->
-  <div id="modalRushtifyOnboarding" class="pro-modal" style="max-width: 460px;">
-    <div class="modal-header">
-      <span class="modal-title">Selamat Datang di Rushtify</span>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:14px;padding:6px 2px;">
-      <p style="margin:0;font-size:12.5px;color:var(--text-muted);line-height:1.5;">Pilih nama profil Anda terlebih dahulu. Semua riwayat, favorit, dan playlist dimulai bersih tanpa data template.</p>
-      <div>
-        <label for="inputOnboardingName" style="display:block;font-size:11.5px;font-weight:700;color:#e2e8f0;margin-bottom:6px;">Nama Anda</label>
-        <input type="text" id="inputOnboardingName" class="search-field" placeholder="Ketik nama panggilan Anda..." style="width:100%;padding-left:12px;">
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" id="btnOnboardGoogle" class="action-btn" style="flex:1;">Hubungkan Google / YT</button>
-        <button type="button" id="btnOnboardSpotify" class="action-btn" style="flex:1;">Hubungkan Spotify</button>
-      </div>
-      <button type="button" id="btnFinishOnboarding" class="action-btn accent-btn" style="width:100%;justify-content:center;padding:10px 14px;font-weight:800;">Mulai Mendengarkan</button>
-    </div>
-  </div>
+  <!-- Wizard onboarding (nama -> genre -> musisi -> lagu untukmu) dibuat oleh onboarding.js
+       sebagai overlay #rushtifyOnboarding; modal .pro-modal lama sudah tidak dipakai. -->
 
   <!-- MODAL: EQUALIZER 5-BAND -->
 
@@ -5266,7 +5361,7 @@
 
         </div>
 
-        <button id="btnActionCreateRoom" class="action-btn highlight" style="margin-top: 8px;">Buat Room Party Sekarang</button>
+        <button type="button" id="btnActionCreateRoom" class="action-btn highlight" style="margin-top: 8px;">Buat Room Party Sekarang</button>
 
       </div>
 
@@ -5411,7 +5506,7 @@
 
  </span>
 
- <button class="close-modal-btn" onclick="closeModals()">&times;</button>
+ <button id="btnCloseLyricCard" type="button" class="close-modal-btn" onclick="document.getElementById('modalLyricCard')?.classList.remove('show'); if (window.closeModals) window.closeModals();">&times;</button>
 
  </div>
 
@@ -5861,7 +5956,7 @@
             <p style="margin: 2px 0 0; font-size: 11px; color: var(--text-muted);">Paham lirik, chord, makna lagu & cari musik dari lirik</p>
           </div>
         </div>
-        <button id="btnCloseAiDrawer" class="btn-popover-close" title="Tutup Asisten AI">&times;</button>
+        <button id="btnCloseAiDrawer" type="button" class="btn-popover-close" title="Tutup Asisten AI" onclick="event.stopPropagation();document.getElementById('drawerMusicAi')?.classList.add('hidden');">&times;</button>
       </div>
 
       <!-- AI Model Selector Bar -->
@@ -7275,7 +7370,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       imgEl.onerror = null;
       if (artistName) {
         getArtistAvatar(artistName).then(avatar => {
-          imgEl.src = (avatar && avatar.trim() !== '') ? avatar : '/icon-512.png';
+          imgEl.src = (typeof avatar === 'string' && avatar.trim() !== '') ? avatar : '/icon-512.png';
         });
       } else {
         imgEl.src = '/icon-512.png';
@@ -7285,12 +7380,13 @@ lyricsEngine.onNoLyrics = async (track) => {
     function applyTrackThumbnail(imgEl, track) {
       if (!imgEl) return;
 
-      const trackId = (track?.id || '').trim();
-      const rawArtist = track?.artist || '';
+      // Paksa string: sebagian antrean lama/eksternal bisa berisi id atau thumbnail non-string.
+      const trackId = String(track?.id ?? '').trim();
+      const rawArtist = typeof track?.artist === 'string' ? track.artist : String(track?.artist ?? '');
       const artistName = rawArtist.replace(/\s*-\s*Topic$/i, '').trim();
 
       // Resolve best initial thumbnail URL
-      let bestThumb = (track?.thumbnail || '').trim();
+      let bestThumb = typeof track?.thumbnail === 'string' ? track.thumbnail.trim() : String(track?.thumbnail?.url ?? '').trim();
       if (isPlaceholderThumb(bestThumb)) {
         if (trackId && trackId.length === 11 && !trackId.includes(':')) {
           bestThumb = `https://i.ytimg.com/vi/${trackId}/hqdefault.jpg`;
@@ -7436,6 +7532,73 @@ lyricsEngine.onNoLyrics = async (track) => {
 
           if (mFill) mFill.style.width = pct;
 
+          if (!window._lyricsScrubDragging) {
+            const lFill = document.getElementById('lyricsScrubFill');
+            if (lFill) lFill.style.width = pct;
+          }
+          const lTot = document.getElementById('lyricsTotTime');
+          if (lTot) lTot.textContent = fmt(durSec);
+
+        }
+
+        if (!window._lyricsScrubDragging) {
+          const lCur = document.getElementById('lyricsCurTime');
+          if (lCur) lCur.textContent = fmt(curSec);
+        }
+
+        if (!window._lyricsScrubBound) {
+          const lTrack = document.getElementById('lyricsScrubTrack');
+          if (lTrack) {
+            window._lyricsScrubBound = true;
+            window._lyricsScrubDragging = false;
+            const getDur = () => {
+              if (player && player.audio && Number.isFinite(player.audio.duration) && player.audio.duration > 0) {
+                return player.audio.duration;
+              }
+              return (typeof parseDurationSec === 'function') ? (parseDurationSec(player?.currentTrack?.duration) || 0) : 0;
+            };
+            const ratioFromEvent = (e) => {
+              const rect = lTrack.getBoundingClientRect();
+              const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX
+                : (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX
+                : e.clientX;
+              return Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+            };
+            const applySeek = (ratio, commit) => {
+              const dur = getDur();
+              if (dur <= 0) return;
+              const lFill = document.getElementById('lyricsScrubFill');
+              if (lFill) lFill.style.width = `${ratio * 100}%`;
+              const lCur = document.getElementById('lyricsCurTime');
+              if (lCur) lCur.textContent = fmt(ratio * dur);
+              if (commit) player.seek(ratio * dur);
+            };
+            lTrack.addEventListener('pointerdown', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              window._lyricsScrubDragging = true;
+              try { lTrack.setPointerCapture(e.pointerId); } catch (_) {}
+              applySeek(ratioFromEvent(e), true);
+            });
+            lTrack.addEventListener('pointermove', (e) => {
+              if (!window._lyricsScrubDragging) return;
+              e.stopPropagation();
+              e.preventDefault();
+              applySeek(ratioFromEvent(e), false);
+            });
+            const endDrag = (e) => {
+              if (!window._lyricsScrubDragging) return;
+              window._lyricsScrubDragging = false;
+              e.stopPropagation();
+              applySeek(ratioFromEvent(e), true);
+            };
+            lTrack.addEventListener('pointerup', endDrag);
+            lTrack.addEventListener('pointercancel', endDrag);
+            lTrack.addEventListener('click', (e) => {
+              e.stopPropagation();
+              applySeek(ratioFromEvent(e), true);
+            });
+          }
         }
 
       },
@@ -7765,6 +7928,12 @@ lyricsEngine.onNoLyrics = async (track) => {
     window.player = player;
     window.rushtifyPlayer = player;
 
+    // Hybrid Media3 (Android): setelah antrean dipulihkan dari localStorage, sinkronkan
+    // lagu/posisi/status dari ExoPlayer di proses :audio (mis. setelah WebView dibuat ulang).
+    setTimeout(() => {
+      try { if (player.hydrateFromNative) player.hydrateFromNative(); } catch (e) { console.warn('[Hybrid] hydrate:', e); }
+    }, 600);
+
     // Kontrol putar di overlay lirik: sebelumnya / putar-jeda / berikutnya.
     // Tombol yang sama juga ada di header mode panggung (#btnStage*).
     (function wireLyricsTransport() {
@@ -7962,9 +8131,15 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       let qIdx = typeof queueIndex === 'number' ? queueIndex : (player.queueIndex >= 0 ? player.queueIndex : 0);
 
-      // SINKRONISASI MUTLAK: Pastikan qIdx selalu sinkron dengan trek yang sedang diputar
+      // SINKRONISASI MUTLAK: Pastikan qIdx selalu sinkron dengan trek yang sedang diputar.
+      // Cocokkan berdasarkan id dulu; judul saja bisa salah bila ada lagu bernama sama
+      // (mis. lagu aktif berasal dari Daftar Musik Fix, bukan dari calon).
       if (player.currentTrack && q.length > 0) {
-        const mIdx = q.findIndex(t => (t.id && t.id === player.currentTrack.id) || (t.title && t.title === player.currentTrack.title));
+        const cur = player.currentTrack;
+        let mIdx = cur.id ? q.findIndex(t => t && t.id === cur.id) : -1;
+        if (mIdx < 0 && !cur.id) {
+          mIdx = q.findIndex(t => t && t.title && t.title === cur.title && (!cur.artist || t.artist === cur.artist));
+        }
         if (mIdx >= 0) {
           qIdx = mIdx;
           if (player.queueIndex !== mIdx) player.queueIndex = mIdx;
@@ -8422,9 +8597,13 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       }
 
-      // Pastikan index antrean selalu sinkron dengan trek yang sedang diputar
+      // Pastikan index antrean selalu sinkron dengan trek yang sedang diputar (id dulu).
       if (player.currentTrack && player.queue && player.queue.length > 0) {
-        const matchIdx = player.queue.findIndex(t => (t.id && t.id === player.currentTrack.id) || (t.title && t.title === player.currentTrack.title));
+        const cur = player.currentTrack;
+        let matchIdx = cur.id ? player.queue.findIndex(t => t && t.id === cur.id) : -1;
+        if (matchIdx < 0 && !cur.id) {
+          matchIdx = player.queue.findIndex(t => t && t.title && t.title === cur.title && (!cur.artist || t.artist === cur.artist));
+        }
         if (matchIdx >= 0 && matchIdx !== player.queueIndex) {
           player.queueIndex = matchIdx;
         }
@@ -8610,8 +8789,11 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (!track) return;
 
       const isCurrentTrack = player.currentTrack && (
-        (player.currentTrack.id && player.currentTrack.id === track.id) ||
-        (player.currentTrack.title && player.currentTrack.title === track.title)
+        (player.currentTrack.id && track.id)
+          ? String(player.currentTrack.id) === String(track.id)
+          : (player.currentTrack.title && track.title &&
+             player.currentTrack.title.toLowerCase() === track.title.toLowerCase() &&
+             (player.currentTrack.artist || '').toLowerCase() === (track.artist || '').toLowerCase())
       );
 
       // 1. Jika lagu yang diklik adalah lagu yang sedang aktif diputar
@@ -8624,11 +8806,12 @@ lyricsEngine.onNoLyrics = async (track) => {
         return;
       }
 
-      // 2. LANGSUNG GANTI & PUTAR lagu yang diklik (baik saat musik sedang berjalan maupun berhenti)
+      // 2. LANGSUNG GANTI & PUTAR lagu yang diklik (saat paused, bersihkan sisa antrean lama)
+      const wasPaused = !player.isPlaying;
       if (contextList && Array.isArray(contextList) && contextList.length > 1) {
-        player.setQueue(contextList, typeof index === 'number' && index >= 0 ? index : 0);
+        player.setQueue(contextList, typeof index === 'number' && index >= 0 ? index : 0, wasPaused);
       } else {
-        player.setQueue([track], 0);
+        player.setQueue([track], 0, wasPaused);
         // Langsung isi kelanjutan antrean dengan lagu-lagu bergenre sama & user favorites yang beragam!
         setTimeout(async () => {
           try {
@@ -8642,7 +8825,11 @@ lyricsEngine.onNoLyrics = async (track) => {
           } catch (e) {}
         }, 300);
       }
-      showToast(`🎵 Memutar: "${track.title}" (Daftar Musik Baru)`);
+      if (wasPaused) {
+        if (typeof renderQueue === 'function') renderQueue(player.queue, player.queueIndex);
+        if (typeof renderStageQueue === 'function') renderStageQueue();
+      }
+      showToast(wasPaused ? `Memutar: "${track.title}" (Antrean Baru Bersih)` : `Memutar: "${track.title}" (Daftar Musik Baru)`);
     }
     window.handleTrackClick = handleTrackClick;
 
@@ -8833,6 +9020,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         startX = pt.clientX;
         startY = pt.clientY;
         isLongPressed = false;
+        suppressNextClick = false;
 
         if (pressTimer) clearTimeout(pressTimer);
         pressTimer = setTimeout(() => {
@@ -9152,7 +9340,13 @@ lyricsEngine.onNoLyrics = async (track) => {
       return { title: t.trim(), artist: a.trim() };
     }
 
+    let _lyricsLoadSeq = 0;
     async function loadLyricsForTrack(track) {
+      const seq = ++_lyricsLoadSeq;
+      currentLyricsDoc = null;
+      if (typeof lyricsEngine !== 'undefined' && lyricsEngine) {
+        try { lyricsEngine.setDocument(null, track); } catch (_) {}
+      }
       if (typeof loadChordsForTrack === 'function') loadChordsForTrack(track);
       if (typeof updateAiSongContext === 'function') updateAiSongContext();
       const container = document.getElementById('lyricsStreamViewport');
@@ -9199,6 +9393,7 @@ lyricsEngine.onNoLyrics = async (track) => {
                   source: 'lrclib_slank_verified',
                   lines: parseLrcLines(slankCand.syncedLyrics)
                 };
+                if (seq !== _lyricsLoadSeq) return;
                 lyricsEngine.setDocument(currentLyricsDoc, track);
                 checkAndTranslateLyrics(currentLyricsDoc);
                 return;
@@ -9209,8 +9404,10 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         // Direct local/backend lyrics call with integer seconds
         let res = await fetch(`/api/lyrics?title=${encodeURIComponent(cleanTitle)}&artist=${encodeURIComponent(artistName)}&duration=${durSec}&targetLang=${targetLang}&id=${encodeURIComponent(track.id || '')}${lyricsSourceQuerySuffix(track)}`);
+        if (seq !== _lyricsLoadSeq) return;
         if (res.ok) {
           const docCandidate = await res.json();
+          if (seq !== _lyricsLoadSeq) return;
           // Pastikan lirik bukan lirik asing yang salah artisnya
           const isInvalidForeign = isSlankMissU && docCandidate.lines && docCandidate.lines.some(l => /cannot sold out|be ur sacrifice/i.test(l.text));
           if (!isInvalidForeign && docCandidate.lines && docCandidate.lines.length > 0) {
@@ -9225,8 +9422,10 @@ lyricsEngine.onNoLyrics = async (track) => {
         const altTitle = cleanTitle.replace(/di mana/gi, 'dimana').replace(/di sini/gi, 'disini');
         if (altTitle !== cleanTitle) {
           let resAlt = await fetch(`/api/lyrics?title=${encodeURIComponent(altTitle)}&artist=${encodeURIComponent(artistName)}&duration=${durSec}&targetLang=${targetLang}&id=${encodeURIComponent(track.id || '')}${lyricsSourceQuerySuffix(track)}`);
+          if (seq !== _lyricsLoadSeq) return;
           if (resAlt.ok) {
             const docAlt = await resAlt.json();
+            if (seq !== _lyricsLoadSeq) return;
             if (docAlt && docAlt.lines && docAlt.lines.length > 0) {
               currentLyricsDoc = docAlt;
               lyricsEngine.setDocument(currentLyricsDoc, track);
@@ -9239,8 +9438,10 @@ lyricsEngine.onNoLyrics = async (track) => {
         // Fallback 1: Search candidate lyrics from candidates endpoint
         try {
           const candRes = await fetch(`/api/lyrics/candidates?title=${encodeURIComponent(cleanTitle)}&artist=${encodeURIComponent(artistName)}${lyricsSourceQuerySuffix(track)}`);
+          if (seq !== _lyricsLoadSeq) return;
           if (candRes.ok) {
             const candidates = await candRes.json();
+            if (seq !== _lyricsLoadSeq) return;
             const candList = Array.isArray(candidates) ? candidates : (candidates.candidates || candidates.results || []);
             const best = candList.find(c => (Array.isArray(c.lines) && c.lines.length) || c.syncedLyrics || c.plainLyrics) || candList[0];
             if (best) {
@@ -9347,118 +9548,242 @@ lyricsEngine.onNoLyrics = async (track) => {
       const isBilingualEnabled = localStorage.getItem('aster_bilingual_enabled') !== 'false';
       if (!isBilingualEnabled) return;
 
-      const userTargetLang = optionalTargetLang || localStorage.getItem('aster_lyrics_lang') || 'id';
-      const hasTrans = doc.lines.some(l => l.translated_text && l.translated_text.trim().length > 0);
-      if (hasTrans && !optionalTargetLang) return;
-
-      // Deteksi bahasa asal lagu secara otomatis
+      const tgtLang = (optionalTargetLang || localStorage.getItem('aster_lyrics_lang') || 'id').toLowerCase();
       const validLines = doc.lines.filter(l => l.text && l.text.trim().length > 0);
       if (validLines.length === 0) return;
 
-      const sampleText = validLines.slice(0, 10).map(l => l.text.toLowerCase()).join(' ');
-      const idKeywords = ['aku', 'kau', 'kamu', 'kita', 'dia', 'mereka', 'dan', 'yang', 'di', 'ini', 'itu', 'bisa', 'tak', 'hati', 'cinta', 'lagi', 'saat', 'seperti', 'selalu', 'ada'];
-      const isIndonesian = idKeywords.some(kw => sampleText.includes(` ${kw} `) || sampleText.startsWith(`${kw} `));
-
-      let srcLang = isIndonesian ? 'id' : 'en';
-      let tgtLang = userTargetLang;
-      // Jika lagu Bahasa Indonesia dan target disetel ke 'id', tampilkan terjemahan 'en' untuk dwibahasa simultan
-      if (isIndonesian && tgtLang === 'id') {
-        tgtLang = 'en';
+      // Deteksi bahasa asal lagu secara akurat (script + >= 2 kata khas)
+      const sampleText = validLines.slice(0, 12).map(l => l.text.toLowerCase()).join(' ');
+      let detectedSrc = 'auto';
+      if (/[\uAC00-\uD7A3]/.test(sampleText)) {
+        detectedSrc = 'ko';
+      } else if (/[\u3040-\u309F\u30A0-\u30FF]/.test(sampleText)) {
+        detectedSrc = 'ja';
+      } else if (/[\u4E00-\u9FFF]/.test(sampleText)) {
+        detectedSrc = 'zh';
+      } else {
+        const idMatches = new Set(sampleText.match(/\b(aku|kau|kamu|kita|dia|mereka|dan|yang|ini|itu|bisa|tak|tidak|hati|cinta|lagi|saat|seperti|selalu|ada|untuk|dengan|dari|dalam|akan|sudah|bila|kalau|hanya|jangan)\b/g) || []);
+        const enMatches = new Set(sampleText.match(/\b(the|and|you|your|that|with|have|this|from|they|will|what|when|love|heart|know|never|just|don't|can't|been|were)\b/g) || []);
+        if (idMatches.size >= 2 && idMatches.size >= enMatches.size) {
+          detectedSrc = 'id';
+        } else if (enMatches.size >= 2 && enMatches.size > idMatches.size) {
+          detectedSrc = 'en';
+        }
       }
 
-      // Auto-Fallback Translation Function with ismalzikri/free-translate-api + Google Clients5 + GTX + MyMemory
+      // Jika bahasa lagu sudah sama dengan target bahasa pengguna, jangan tampilkan terjemahan
+      if (detectedSrc !== 'auto' && detectedSrc === tgtLang) {
+        doc.lines.forEach(l => { l.translated_text = ''; });
+        if (typeof lyricsEngine !== 'undefined' && lyricsEngine) lyricsEngine.render();
+        return;
+      }
+
+      const hasTrans = doc.lines.some(l => l.translated_text && l.translated_text.trim().length > 0);
+      if (hasTrans && !optionalTargetLang) return;
+
+      const cacheKey = `rushtify_tr_v2:${doc.id || doc.title || 'track'}:${tgtLang}`;
+      try {
+        const rawCache = localStorage.getItem(cacheKey);
+        if (rawCache) {
+          const arr = JSON.parse(rawCache);
+          if (Array.isArray(arr) && arr.length === validLines.length && arr.some(x => x && String(x).trim().length > 0)) {
+            validLines.forEach((line, idx) => { line.translated_text = arr[idx] || ''; });
+            if (typeof lyricsEngine !== 'undefined' && lyricsEngine) lyricsEngine.render();
+            return;
+          }
+        }
+      } catch (_) {}
+
+      const langNameMap = {
+        id: 'Bahasa Indonesia', en: 'English', ja: 'Japanese', ko: 'Korean',
+        es: 'Spanish', ar: 'Arabic', de: 'German', fr: 'French', jv: 'Bahasa Jawa', ms: 'Bahasa Melayu'
+      };
+
       async function translateBatchWithFallback(batchJoined, src, tgt) {
-        let resText = '';
+        const linesIn = batchJoined.split('\n').map(s => s.trim());
+        const expectedCount = linesIn.length;
+        const DELIM = ' ||| ';
+        const delimJoined = linesIn.join(DELIM);
 
-        // TIER 1: ismalzikri/free-translate-api (if custom mirror configured in settings)
-        const freeEndpoint = localStorage.getItem('rushtify_free_translate_endpoint');
-        if (freeEndpoint) {
-          try {
-            const r0 = await fetch(freeEndpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: batchJoined, to: tgt }),
-              signal: AbortSignal.timeout(1800)
-            });
-            if (r0.ok) {
-              const d0 = await r0.json();
-              if (d0 && (d0.translatedText || d0.text)) {
-                resText = d0.translatedText || d0.text;
-                return resText;
-              }
-            }
-          } catch (e) {}
+        function normalizeMultiLine(raw) {
+          if (!raw) return '';
+          const txt = String(raw).trim();
+          if (!txt) return '';
+          const parts = txt.includes('|||')
+            ? txt.split(/\s*\|\|\|\s*/)
+            : txt.split('\n');
+          const nonEmpty = parts.map(s => s.trim()).filter(Boolean);
+          if (expectedCount > 1 && nonEmpty.length < Math.ceil(expectedCount * 0.5)) {
+            return '';
+          }
+          return parts.map(s => s.trim()).join('\n');
         }
 
-        // TIER 2: Google Chrome Extension API (clients5.google.com) - Ultra high rate limit & zero 429
-        if (!resText) {
+        // TIER 0: Android Native multi-engine cascade (zero CORS, native TLS)
+        if (window.AndroidApp && typeof window.AndroidApp.nativeTranslate === 'function') {
           try {
-            const c5Url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${src}&tl=${tgt}&q=${encodeURIComponent(batchJoined)}`;
-            const r1 = await fetch(c5Url, { signal: AbortSignal.timeout(3000) });
-            if (r1.ok) {
-              const d1 = await r1.json();
-              if (Array.isArray(d1) && Array.isArray(d1[0]) && typeof d1[0][0] === 'string') {
-                resText = d1[0][0];
-                return resText;
+            const trNative = normalizeMultiLine(window.AndroidApp.nativeTranslate(delimJoined, tgt));
+            if (trNative && trNative.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+              return trNative;
+            }
+          } catch (_) {}
+        }
+
+        // TIER 0.5: Mozhi multi-engine (Web/Desktop fallback)
+        for (const engine of ['duckduckgo', 'yandex', 'bing']) {
+          try {
+            const mzUrl = `https://mozhi.aryak.me/api/translate?engine=${engine}&from=auto&to=${encodeURIComponent(tgt)}&text=${encodeURIComponent(delimJoined)}`;
+            const rm = await fetch(mzUrl, { signal: AbortSignal.timeout(4000) });
+            if (rm.ok) {
+              const dm = await rm.json();
+              const trm = normalizeMultiLine(dm && dm['translated-text']);
+              if (trm && trm.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+                return trm;
               }
             }
-          } catch (e) {}
+          } catch (_) {}
         }
+
+        // TIER 0.7: Apertium APY (pasangan resmi yang didukung Apertium)
+        const apMap = { en: 'eng', es: 'spa', fr: 'fra', it: 'ita', pt: 'por' };
+        const apSupported = new Set(['eng|spa','spa|eng','fra|spa','spa|fra','ita|spa','spa|ita','por|spa','spa|por']);
+        const apSrc = apMap[src] || '';
+        const apTgt = apMap[tgt] || '';
+        if (apSrc && apTgt && apSupported.has(`${apSrc}|${apTgt}`)) {
+          try {
+            const apUrl = `https://www.apertium.org/apy/translate?langpair=${encodeURIComponent(apSrc + '|' + apTgt)}&q=${encodeURIComponent(batchJoined)}`;
+            const ra = await fetch(apUrl, { signal: AbortSignal.timeout(4000) });
+            if (ra.ok) {
+              const da = await ra.json();
+              const tra = da?.responseData?.translatedText ? String(da.responseData.translatedText).trim() : '';
+              if (tra && tra.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+                return tra;
+              }
+            }
+          } catch (_) {}
+        }
+
+        // TIER 1: Backend lokal Rust (/api/translate, bebas CORS & mendukung multi-provider)
+        try {
+          const localUrl = `/api/translate?text=${encodeURIComponent(batchJoined)}&to=${encodeURIComponent(tgt)}`;
+          const r0 = await fetch(localUrl, { signal: AbortSignal.timeout(4500) });
+          if (r0.ok) {
+            const d0 = await r0.json();
+            const tr0 = (d0 && (d0.translatedText || d0.text)) ? String(d0.translatedText || d0.text).trim() : '';
+            if (tr0 && tr0.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+              return tr0;
+            }
+          }
+        } catch (e) {}
+
+        // TIER 2: Google Chrome Extension API (clients5.google.com)
+        try {
+          const c5Url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${encodeURIComponent(tgt)}&q=${encodeURIComponent(batchJoined)}`;
+          const r1 = await fetch(c5Url, { signal: AbortSignal.timeout(3500) });
+          if (r1.ok) {
+            const d1 = await r1.json();
+            let tr1 = '';
+            if (Array.isArray(d1)) {
+              if (Array.isArray(d1[0]) && typeof d1[0][0] === 'string') tr1 = d1[0][0];
+              else if (typeof d1[0] === 'string') tr1 = d1[0];
+            }
+            if (tr1 && tr1.trim().toLowerCase() !== batchJoined.trim().toLowerCase()) {
+              return tr1;
+            }
+          }
+        } catch (e) {}
 
         // TIER 3: Google Translate GTX Web API
-        if (!resText) {
+        try {
+          const gUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tgt)}&dt=t&q=${encodeURIComponent(batchJoined)}`;
+          const r2 = await fetch(gUrl, { signal: AbortSignal.timeout(4000) });
+          if (r2.ok) {
+            const d2 = await r2.json();
+            if (Array.isArray(d2) && Array.isArray(d2[0])) {
+              const tr2 = d2[0].map(item => item[0]).join('');
+              if (tr2 && tr2.trim().toLowerCase() !== batchJoined.trim().toLowerCase()) {
+                return tr2;
+              }
+            }
+          }
+        } catch (e) {}
+
+        // TIER 4: MyMemory API
+        try {
+          const mmSrc = src === 'auto' ? 'en' : src;
+          const memUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(batchJoined)}&langpair=${encodeURIComponent(mmSrc)}|${encodeURIComponent(tgt)}`;
+          const r3 = await fetch(memUrl, { signal: AbortSignal.timeout(4000) });
+          if (r3.ok) {
+            const d3 = await r3.json();
+            if (d3.responseData && d3.responseData.translatedText) {
+              const tr = String(d3.responseData.translatedText);
+              if (!tr.startsWith('MYMEMORY WARNING') && !tr.includes('INVALID SOURCE')) {
+                return tr;
+              }
+            }
+          }
+        } catch (e) {}
+
+        // TIER 5: Live AI Fallback (tahan terhadap rate limit 429 Google/MyMemory)
+        if (typeof window.requestRushtifyAiChat === 'function') {
           try {
-            const gUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${tgt}&dt=t&q=${encodeURIComponent(batchJoined)}`;
-            const r2 = await fetch(gUrl, { signal: AbortSignal.timeout(3500) });
-            if (r2.ok) {
-              const d2 = await r2.json();
-              if (Array.isArray(d2[0])) {
-                resText = d2[0].map(item => item[0]).join('');
-                return resText;
+            const linesIn = batchJoined.split('\n').map(s => s.trim()).filter(Boolean);
+            const numbered = linesIn.map((l, idx) => `${idx + 1}. ${l}`).join('\n');
+            const targetName = langNameMap[tgt] || tgt.toUpperCase();
+            const prompt = `Terjemahkan setiap baris lirik berikut ke ${targetName}. Balas HANYA dengan baris hasil terjemahan bernomor yang sama persis jumlah barisnya, tanpa penjelasan atau pembuka:\n${numbered}`;
+            const aiRes = await window.requestRushtifyAiChat({ prompt, model: 'auto' });
+            const rawAi = (aiRes && (aiRes.reply || aiRes.answer)) ? String(aiRes.reply || aiRes.answer) : '';
+            if (rawAi.trim()) {
+              const cleaned = rawAi.replace(/```[\s\S]*?```/g, '').trim();
+              const outLines = cleaned
+                .split('\n')
+                .map(s => s.replace(/^\d+[\.\)\-:\s]+/, '').trim())
+                .filter(Boolean);
+              if (outLines.length > 0) {
+                return outLines.join('\n');
               }
             }
           } catch (e) {}
         }
 
-        // TIER 4: MyMemory API (Final Fallback)
-        if (!resText) {
+        // TIER 6: Offline Local Translator (0ms, 100% lokal tanpa internet)
+        if (window.RushtifyLocalTranslate && typeof window.RushtifyLocalTranslate.translateBatch === 'function') {
           try {
-            const memUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(batchJoined)}&langpair=${src}|${tgt}`;
-            const r3 = await fetch(memUrl, { signal: AbortSignal.timeout(4000) });
-            if (r3.ok) {
-              const d3 = await r3.json();
-              if (d3.responseData && d3.responseData.translatedText) {
-                const tr = d3.responseData.translatedText;
-                if (!tr.startsWith('MYMEMORY WARNING') && !tr.contains('INVALID SOURCE')) {
-                  resText = tr;
-                  return resText;
-                }
-              }
-            }
-          } catch (e) {}
+            const trLocal = String(window.RushtifyLocalTranslate.translateBatch(batchJoined, src, tgt) || '').trim();
+            if (trLocal) return trLocal;
+          } catch (_) {}
         }
 
-        return resText;
+        return '';
       }
 
-      // Bagi per batch 15 baris agar cepat dan bebas rate-limit
-      const batchSize = 15;
+      // Bagi per batch 10 baris agar URL pendek & batas baris selalu utuh
+      const batchSize = 10;
+      let anyTranslated = false;
       for (let i = 0; i < validLines.length; i += batchSize) {
         const batch = validLines.slice(i, i + batchSize);
-        const batchJoined = batch.map(l => l.text.trim()).join(' \n ');
-        const translatedText = await translateBatchWithFallback(batchJoined, srcLang, tgtLang);
+        const batchJoined = batch.map(l => l.text.trim()).join('\n');
+        const translatedText = await translateBatchWithFallback(batchJoined, detectedSrc, tgtLang);
+        if (doc !== currentLyricsDoc) return;
 
-        // Terapkan hasil terjemahan langsung ke baris dokumen lirik
         if (translatedText) {
           const splitTrans = translatedText.split('\n').map(s => s.trim());
           batch.forEach((line, bIdx) => {
             const tr = splitTrans[bIdx];
-            if (tr && tr.toLowerCase() !== line.text.trim().toLowerCase()) {
+            if (!tr) return;
+            if (batch.length > 1 && splitTrans.length === 1 && tr.length > line.text.trim().length * 3.5) return;
+            if (tr.toLowerCase() !== line.text.trim().toLowerCase()) {
               line.translated_text = tr;
+              anyTranslated = true;
             }
           });
           lyricsEngine.render();
         }
+      }
+      if (anyTranslated) {
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(validLines.map(l => l.translated_text || '')));
+        } catch (_) {}
       }
     }
 
@@ -9706,6 +10031,37 @@ lyricsEngine.onNoLyrics = async (track) => {
  }
  downloadLyricCard();
  }
+
+ (function wireCloseFixes() {
+   const btnCloseSyncBar = document.getElementById('btnCloseSyncBar');
+   if (btnCloseSyncBar) {
+     btnCloseSyncBar.addEventListener('click', (e) => {
+       e.stopPropagation();
+       const syncBar = document.getElementById('lyricsSyncBar');
+       if (syncBar) syncBar.classList.add('hidden');
+       const btnToggleSync = document.getElementById('btnToggleSyncBar');
+       if (btnToggleSync) btnToggleSync.classList.remove('active');
+       if (typeof updateMoreMenuSwitches === 'function') updateMoreMenuSwitches();
+     });
+   }
+   const btnCloseLyricCard = document.getElementById('btnCloseLyricCard');
+   if (btnCloseLyricCard) {
+     btnCloseLyricCard.addEventListener('click', (e) => {
+       e.stopPropagation();
+       const modal = document.getElementById('modalLyricCard');
+       if (modal) modal.classList.remove('show');
+       if (typeof window.closeModals === 'function') window.closeModals();
+     });
+   }
+   if (typeof closeModals === 'function') {
+     const origClose = closeModals;
+     window.closeModals = function() {
+       const modal = document.getElementById('modalLyricCard');
+       if (modal) modal.classList.remove('show');
+       return origClose.apply(this, arguments);
+     };
+   }
+ })();
 
  document.getElementById('btnShareLyricCard')?.addEventListener('click', openLyricCard);
  document.getElementById('btnDownloadLyricCard')?.addEventListener('click', downloadLyricCard);
@@ -9956,6 +10312,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       });
 
+      const prevActiveView = document.querySelector('.view-section.page-view.active');
       document.querySelectorAll('.view-section.page-view').forEach(el => {
         el.classList.remove('active', 'entering', 'leaving');
       });
@@ -9963,7 +10320,8 @@ lyricsEngine.onNoLyrics = async (track) => {
       window.dispatchEvent(new CustomEvent('rushtify:viewchange', { detail: { view: viewName } }));
 
       // Page transition animation
-      const leaving = document.querySelector('.view-section.page-view.leaving');
+      const leaving = prevActiveView;
+      if (leaving) leaving.classList.add('leaving');
       const entering = document.getElementById(`view-${viewName}`);
       
       if (leaving && entering && leaving !== entering) {
@@ -10022,6 +10380,25 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     // Artist Profile View Opener
 
+    // Pencocokan nama artis untuk halaman artis: semua kata nama artis yang dicari
+    // harus muncul di nama artis lagu (kolaborasi lolos, lagu/cover artis lain tidak).
+    function rushArtistNameTokens(name) {
+      const s = String(name || '').toLowerCase().replace(/\s*-\s*topic\s*$/, '');
+      try {
+        return s.match(/[\p{L}\p{N}]+/gu) || [];
+      } catch (e) {
+        return s.split(/[^a-z0-9]+/).filter(Boolean);
+      }
+    }
+
+    function rushArtistNameMatches(expected, candidate) {
+      const exp = rushArtistNameTokens(expected);
+      if (!exp.length) return true;
+      const cand = rushArtistNameTokens(candidate);
+      if (!cand.length) return false;
+      return exp.every(t => cand.indexOf(t) !== -1);
+    }
+
     window.openArtistProfile = async function(artistName) {
 
       if (!artistName) return;
@@ -10073,8 +10450,10 @@ lyricsEngine.onNoLyrics = async (track) => {
             if (fbRes.ok) {
               const fbData = await fbRes.json();
               const items = Array.isArray(fbData) ? fbData : (fbData.tracks || fbData.results || []);
-              if (items.length > 0) {
-                topTracks = items.slice(0, 15);
+              // Jangan tampilkan lagu artis lain: saring dulu berdasarkan nama artis.
+              const matched = items.filter(t => rushArtistNameMatches(artistName, t && t.artist));
+              if (matched.length > 0) {
+                topTracks = matched.slice(0, 15);
               }
             }
           } catch (e) {}
@@ -10514,6 +10893,12 @@ lyricsEngine.onNoLyrics = async (track) => {
       };
       (player.favorites || []).forEach(t => add(t, 3));
       (player.history || []).slice(0, 60).forEach(t => add(t, 1));
+      // Musisi pilihan dari wizard onboarding (selera musik) ikut dihitung agar
+      // rak "Karena kamu suka X" tetap muncul walau riwayat masih kosong.
+      try {
+        const tasteArtists = (window.RushtifyOnboarding && window.RushtifyOnboarding.getArtistNames) ? window.RushtifyOnboarding.getArtistNames() : [];
+        tasteArtists.forEach((name, i) => add({ artist: name }, Math.max(0.5, 2 - i * 0.1)));
+      } catch (_) {}
       return Object.entries(affinity)
         .sort((a, b) => b[1] - a[1])
         .slice(0, limit)
@@ -10621,6 +11006,14 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       const sub = document.getElementById('homeSubheadline');
       if (!hasUserLibraryActivity()) {
+        // Pengguna baru yang sudah mengisi wizard selera musik: tampilkan lagu
+        // pilihan dari genre & musisi favoritnya (cache dari onboarding.js).
+        const tasteTracks = (window.RushtifyOnboarding && window.RushtifyOnboarding.getTasteTracks) ? window.RushtifyOnboarding.getTasteTracks() : [];
+        if (tasteTracks.length > 0) {
+          if (sub) sub.textContent = 'Dipilih dari genre & musisi favoritmu — atur ulang kapan saja dari Pengaturan';
+          paintQuickPickCards(container, diversifyTrackList(tasteTracks.slice(), 8, 2));
+          return;
+        }
         // Instalasi baru: tampilkan lagu populer nyata dari grafik resmi
         // (bukan kompilasi hasil pencarian kata kunci).
         if (sub) sub.textContent = 'Lagu populer pilihan dari tangga lagu resmi — mulai putar untuk rekomendasi pribadi';
@@ -10727,11 +11120,26 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function paintQuickPickCards(container, picks) {
       container.innerHTML = '';
+      container._qpTracks = picks;
+      if (!container._qpClickBound) {
+        container._qpClickBound = true;
+        container.addEventListener('click', (e) => {
+          if (e.target.closest('.artist-link')) return;
+          const card = e.target.closest('.quick-pick-card');
+          if (!card || card.classList.contains('quick-pick-skeleton')) return;
+          const idx = parseInt(card.dataset.qpIndex, 10);
+          const list = container._qpTracks || [];
+          if (!isNaN(idx) && list[idx]) {
+            handleTrackClick(list[idx], list, idx);
+          }
+        });
+      }
       picks.forEach((t, i) => {
 
         const div = document.createElement('div');
 
         div.className = 'quick-pick-card';
+        div.dataset.qpIndex = String(i);
 
         div.innerHTML = `
 
@@ -10771,10 +11179,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         }
 
-        div.addEventListener('click', () => {
-          handleTrackClick(t, picks, i);
-        });
-        attachTrackContextMenu(div, t, () => picks);
+        attachTrackContextMenu(div, t, () => container._qpTracks || picks);
 
         container.appendChild(div);
 
@@ -11011,8 +11416,8 @@ lyricsEngine.onNoLyrics = async (track) => {
           try {
             // Tiga sumber diambil paralel (dulu berurutan) supaya rak terisi lebih cepat.
             const [d1, d2, d3] = await Promise.all([
-              fetchJson(`/api/search?q=${encodeURIComponent(artist)}&filter=songs&country=ID`),
-              fetchJson(`/api/search?q=${encodeURIComponent(artist + ' hits')}&filter=songs&country=ID`),
+              fetchJson(`/api/search?q=${encodeURIComponent(artist)}`),
+              fetchJson(`/api/search?q=${encodeURIComponent(artist + ' hits')}`),
               fetchJson(`/api/auto-radio?seed=${encodeURIComponent(artist)}&limit=15`)
             ]);
             const pickTracks = (d) => ((d && (d.tracks || d.results)) || []).filter(t => t && t.id && t.title);
@@ -11045,25 +11450,118 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     function paintPersonalizedRows(wrap, rows) {
-      if (!rows || rows.length === 0) {
+      const historyTracks = (player.history || []).filter(t => t && t.title).slice(0, 10);
+      const topArtists = getTopListenArtists(6);
+      const sections = [];
+
+      // 1. Terakhir Didengarkan
+      if (historyTracks.length > 0) {
+        sections.push(`
+          <div class="home-shelf">
+            <div class="home-shelf-head">
+              <div>
+                <h3 class="home-shelf-title">Terakhir Didengarkan</h3>
+                <p class="home-shelf-subtitle">Musik yang baru saja Anda putar</p>
+              </div>
+            </div>
+            <div class="grid-container home-recent-grid"></div>
+          </div>
+        `);
+      }
+
+      // 2. Artis yang Sering Anda Dengar
+      if (topArtists.length > 0) {
+        const findArtistThumb = (artistName) => {
+          const low = String(artistName || '').trim().toLowerCase();
+          const pools = [...(player.history || []), ...(player.favorites || [])];
+          const hit = pools.find(t => t && t.thumbnail && String(t.artist || '').toLowerCase().includes(low));
+          return hit ? hit.thumbnail : '';
+        };
+        sections.push(`
+          <div class="home-shelf">
+            <div class="home-shelf-head">
+              <div>
+                <h3 class="home-shelf-title">Artis yang Sering Anda Dengar</h3>
+                <p class="home-shelf-subtitle">Ketuk artis untuk membuka profil &amp; lagu populernya</p>
+              </div>
+            </div>
+            <div class="home-artists-strip" style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;">
+              ${topArtists.map(name => {
+                const thumb = findArtistThumb(name);
+                const safeName = String(name).replace(/"/g, '&quot;');
+                const safeLabel = String(name).replace(/</g, '&lt;');
+                const initial = String(name).trim().charAt(0).toUpperCase() || 'A';
+                return `
+                <button type="button" class="home-artist-pill" data-artist="${safeName}" style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);color:#fff;cursor:pointer;min-width:96px;">
+                  <img class="home-artist-avatar" data-artist="${safeName}" src="${thumb}" alt="${safeName}" loading="lazy" decoding="async" style="width:56px;height:56px;border-radius:50%;object-fit:cover;background:#161b22;display:${thumb ? 'block' : 'none'};" />
+                  <span class="home-artist-initial" style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--accent,#1ed760),#166534);display:${thumb ? 'none' : 'flex'};align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#06170c;">${initial}</span>
+                  <span style="font-size:12px;font-weight:600;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeLabel}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      // 3. Karena Kamu Suka [Artis]
+      if (rows && rows.length > 0) {
+        rows.forEach(row => {
+          sections.push(`
+            <div class="home-shelf">
+              <div class="home-shelf-head">
+                <div>
+                  <h3 class="home-shelf-title">Karena kamu suka <span class="artist-link">${row.artist}</span></h3>
+                  <p class="home-shelf-subtitle">Lagu nyata dari katalog, dipilih dari kebiasaan mendengarmu</p>
+                </div>
+              </div>
+              <div class="grid-container home-shelf-grid"></div>
+            </div>
+          `);
+        });
+      }
+
+      if (sections.length === 0) {
         wrap.classList.add('hidden');
         wrap.innerHTML = '';
         return;
       }
+
       wrap.classList.remove('hidden');
-      wrap.innerHTML = rows.map(row => `
-        <div class="home-shelf">
-          <div class="home-shelf-head">
-            <div>
-              <h3 class="home-shelf-title">Karena kamu suka <span class="artist-link">${row.artist}</span></h3>
-              <p class="home-shelf-subtitle">Lagu nyata dari katalog, dipilih dari kebiasaan mendengarmu</p>
-            </div>
-          </div>
-          <div class="grid-container home-shelf-grid"></div>
-        </div>
-      `).join('');
+      wrap.innerHTML = sections.join('');
+
+      const recentGrid = wrap.querySelector('.home-recent-grid');
+      if (recentGrid) {
+        historyTracks.forEach((track, i) => {
+          recentGrid.appendChild(buildPersonalizedCard(track, historyTracks, i));
+        });
+      }
+
+      wrap.querySelectorAll('.home-artist-pill').forEach(btn => {
+        const name = btn.getAttribute('data-artist');
+        const img = btn.querySelector('.home-artist-avatar');
+        const initEl = btn.querySelector('.home-artist-initial');
+        if (img) {
+          img.onerror = () => {
+            img.style.display = 'none';
+            if (initEl) initEl.style.display = 'flex';
+          };
+        }
+        if (name && typeof getArtistAvatar === 'function' && img) {
+          getArtistAvatar(name).then(url => {
+            if (url && typeof url === 'string' && /^https?:\/\//i.test(url)) {
+              img.src = url;
+              img.style.display = 'block';
+              if (initEl) initEl.style.display = 'none';
+            }
+          }).catch(() => {});
+        }
+        btn.addEventListener('click', () => {
+          if (name && typeof openArtistProfile === 'function') openArtistProfile(name);
+        });
+      });
+
       const grids = wrap.querySelectorAll('.home-shelf-grid');
-      rows.forEach((row, rowIndex) => {
+      (rows || []).forEach((row, rowIndex) => {
         const grid = grids[rowIndex];
         if (!grid) return;
         row.tracks.forEach((track, i) => {
@@ -11691,6 +12189,9 @@ lyricsEngine.onNoLyrics = async (track) => {
     if (bChartsSurprise) bChartsSurprise.addEventListener('click', () => loadSurpriseMix());
 
     let currentRadioTracks = [];
+    let radioRecsSeq = 0;
+    let radioRecsForId = '';
+    let radioRecsLoading = false;
     window.dismissedRecIds = window.dismissedRecIds || new Set();
 
     async function loadRadioForTrack(videoId, isForceRefresh = false) {
@@ -11699,6 +12200,17 @@ lyricsEngine.onNoLyrics = async (track) => {
       const curArtist = (curTrack?.artist || '').trim();
       const curTitle = (curTrack?.title || '').trim();
       const curId = videoId || curTrack?.id;
+      // Abaikan panggilan basi untuk lagu yang bukan lagi lagu aktif.
+      if (curId && player.currentTrack?.id && player.currentTrack.id !== curId) return;
+      // Penanda permintaan: hasil fetch lagu lama tidak boleh menimpa rekomendasi
+      // lagu yang sedang diputar sekarang (race saat pengguna cepat ganti lagu).
+      const reqSeq = ++radioRecsSeq;
+      radioRecsForId = curId || '';
+      radioRecsLoading = true;
+      if (!isForceRefresh) currentRadioTracks = [];
+      renderQueueRadioList();
+      const isStaleRecs = () => reqSeq !== radioRecsSeq
+        || (!!curId && !!player.currentTrack?.id && player.currentTrack.id !== curId);
 
       try {
         let rawRadio = [];
@@ -11786,6 +12298,15 @@ lyricsEngine.onNoLyrics = async (track) => {
         // Acak seimbang & random bebas monoton
         const combined = player.balancedDiverseShuffle ? player.balancedDiverseShuffle(pool) : pool;
 
+        if (isStaleRecs()) {
+          if (reqSeq === radioRecsSeq) {
+            radioRecsLoading = false;
+            renderQueueRadioList();
+          }
+          return;
+        }
+        radioRecsLoading = false;
+        radioRecsForId = curId || '';
         currentRadioTracks = combined;
 
         // 1. Dedicated Radio Tab Table
@@ -11834,6 +12355,10 @@ lyricsEngine.onNoLyrics = async (track) => {
         renderQueueRadioList();
       } catch (err) {
         console.warn('[Rushtify] loadRadioForTrack error:', err);
+        if (reqSeq === radioRecsSeq) {
+          radioRecsLoading = false;
+          renderQueueRadioList();
+        }
       }
     }
 
@@ -11853,6 +12378,14 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       const recs = (currentRadioTracks || []).slice(0, 10);
       if (recs.length === 0) {
+        if (radioRecsLoading) {
+          queueRadioList.innerHTML = `
+            <div style="text-align: center; color: var(--text-muted); font-size: 11px; padding: 18px 0;">
+              Memuat rekomendasi untuk lagu ini...
+            </div>
+          `;
+          return;
+        }
         queueRadioList.innerHTML = `
           <div style="text-align: center; color: var(--text-muted); font-size: 11px; padding: 18px 0;">
             Tidak ada rekomendasi tersisa.<br>
@@ -12862,22 +13395,25 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function showSearchHistory() {
       const dd = document.getElementById('searchHistoryDropdown');
-      if (dd) {
-        renderSearchHistory();
-        renderSearchRecommendations();
-
-        dd.classList.add('open');
-
+      if (!dd) return;
+      // Jangan tampilkan riwayat/saran beranda jika pengguna sudah mulai mengetik
+      if (globalSearchInput && globalSearchInput.value.trim().length > 0) {
+        dd.classList.remove('open');
+        dd.classList.add('hidden');
+        return;
       }
-
+      renderSearchHistory();
+      renderSearchRecommendations();
+      dd.classList.remove('hidden');
+      dd.classList.add('open');
     }
 
     function hideSearchHistory() {
-
       const dd = document.getElementById('searchHistoryDropdown');
-
-      if (dd) dd.classList.remove('open');
-
+      if (dd) {
+        dd.classList.remove('open');
+        dd.classList.add('hidden');
+      }
     }
 
     const searchSuggestionsBox = document.getElementById('searchSuggestionsBox');
@@ -12974,6 +13510,7 @@ lyricsEngine.onNoLyrics = async (track) => {
               }
             });
           });
+          box.classList.remove('hidden');
           box.classList.add('visible');
           box.style.display = 'block';
         });
@@ -13138,29 +13675,19 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     globalSearchInput.addEventListener('input', () => {
-
       clearTimeout(suggestionTimer);
-
       clearTimeout(searchTimer);
-
       const q = globalSearchInput.value.trim();
-
       if (!q) {
-
         hideSearchSuggestions();
-
         showSearchHistory();
-
         return;
-
       }
-
+      // Sembunyikan kotak saran beranda segera begitu mulai mengetik
+      hideSearchHistory();
       suggestionTimer = setTimeout(() => {
-
         fetchSearchSuggestions(q);
-
-      }, 120);
-
+      }, 140);
     });
 
     let currentSearchResults = [];
@@ -13193,6 +13720,11 @@ lyricsEngine.onNoLyrics = async (track) => {
       });
 
       switchView('search');
+
+      const recSec = document.getElementById('searchRecommendationsSection');
+      if (recSec) recSec.style.display = 'none';
+      const quickChips = document.getElementById('viewSearchQuickChips');
+      if (quickChips) quickChips.style.display = 'none';
 
       document.getElementById('searchMeta').textContent = `Mencari "${query}" di YouTube Music...`;
 
@@ -13539,6 +14071,12 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     async function renderFilteredSearch() {
 
+      const recSec = document.getElementById('searchRecommendationsSection');
+      const quickChips = document.getElementById('viewSearchQuickChips');
+      const activeQ = (typeof lastSearchQuery === 'string' && lastSearchQuery.trim()) || '';
+      if (recSec) recSec.style.display = activeQ ? 'none' : '';
+      if (quickChips) quickChips.style.display = activeQ ? 'none' : '';
+
       const tbody = document.getElementById('searchResultsTableBody');
 
       const tableEl = document.querySelector('#view-search .track-table');
@@ -13579,7 +14117,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
           try {
 
-            const kRes = await fetch(`/api/search?q=${encodeURIComponent(lastSearchQuery + ' karaoke cover')}&filter=all`);
+            const kRes = await fetch(`/api/search?q=${encodeURIComponent(lastSearchQuery + ' karaoke cover')}`);
 
             const kData = await kRes.json();
             const rawK = Array.isArray(kData) ? kData : (kData.tracks || kData.results || []);
@@ -13614,7 +14152,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         } else if (lastSearchQuery) {
           tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">Mencari kreasi musik AI & AI Cover...</td></tr>';
           try {
-            const aiRes = await fetch(`/api/search?q=${encodeURIComponent(lastSearchQuery + ' suno udio ai cover')}&filter=all`);
+            const aiRes = await fetch(`/api/search?q=${encodeURIComponent(lastSearchQuery + ' suno udio ai cover')}`);
             const aiData = await aiRes.json();
             const rawAi = Array.isArray(aiData) ? aiData : (aiData.tracks || aiData.results || []);
             if (rawAi.length > 0) {
@@ -19108,10 +19646,17 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       async createRoom(hostName, device) {
         try {
-          await this.fetchNetworkInfo();
+          try {
+            await Promise.race([
+              this.fetchNetworkInfo(),
+              new Promise(r => setTimeout(r, 1500))
+            ]);
+          } catch (_) {}
           let data = null;
           try {
-            const res = await fetch(`/api/party/create?host=${encodeURIComponent(hostName)}&device=${encodeURIComponent(device)}`);
+            const res = await fetch(`/api/party/create?host=${encodeURIComponent(hostName)}&device=${encodeURIComponent(device)}`, {
+              signal: AbortSignal.timeout(4000)
+            });
             if (res.ok) data = await res.json();
           } catch (e) {}
 
@@ -20125,18 +20670,24 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     if (btnActionCreateRoom) {
 
-      btnActionCreateRoom.addEventListener('click', async () => {
-
-        const hostName = document.getElementById('inputHostName')?.value.trim() || 'Host DJ';
-
-        const deviceType = document.getElementById('selectHostDevice')?.value || 'PC Desktop';
-
-        await window.partyController.createRoom(hostName, deviceType);
-
-        const t = document.getElementById('tabPartyStatus');
-
-        if (t) t.click();
-
+      btnActionCreateRoom.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (btnActionCreateRoom.disabled) return;
+        const origLabel = btnActionCreateRoom.textContent;
+        btnActionCreateRoom.disabled = true;
+        btnActionCreateRoom.textContent = 'Membuat Room...';
+        try {
+          const hostName = document.getElementById('inputHostName')?.value.trim() || 'Host DJ';
+          const deviceType = document.getElementById('selectHostDevice')?.value || 'Android';
+          await window.partyController.createRoom(hostName, deviceType);
+          const t = document.getElementById('tabPartyStatus');
+          if (t) t.click();
+          const modal = document.getElementById('modalPartyRoom');
+          if (modal) modal.scrollTop = 0;
+        } finally {
+          btnActionCreateRoom.disabled = false;
+          btnActionCreateRoom.textContent = origLabel;
+        }
       });
 
     }
@@ -21039,6 +21590,19 @@ lyricsEngine.onNoLyrics = async (track) => {
     rushtifyWhenIdle(() => loadChartsFeeds(), 1200);
     rushtifyWhenIdle(() => loadTrendingFeeds(), 1500);
     rushtifyWhenIdle(() => renderPersonalizedHome(), 1500);
+    // Segarkan cache lagu selera musik (onboarding.js) bila kedaluwarsa, lalu
+    // perbarui Quick Picks tanpa menunggu pengguna membuka wizard lagi.
+    rushtifyWhenIdle(() => {
+      const onb = window.RushtifyOnboarding;
+      if (onb && typeof onb.ensureTasteTracks === 'function') {
+        onb.ensureTasteTracks().then((list) => {
+          if (list && list.length) {
+            try { renderQuickPicks(); } catch (_) {}
+            try { renderHomeGrid(); } catch (_) {}
+          }
+        }, () => {});
+      }
+    }, 1600);
 
     // Setelah SQLite selesai dimuat, render ulang bagian personal supaya
     // riwayat nyata (bukan chart generik) yang tampil di beranda.
@@ -24556,8 +25120,8 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     document.getElementById('btnDockAddToQueue')?.addEventListener('click', () => {
       if (player.currentTrack) {
-        player.addToQueueEnd(player.currentTrack);
-        showToast(`Ditambahkan ke antrean daftar putar: "${player.currentTrack.title}"`);
+        // Lagu yang sedang diputar tidak dimasukkan ke Daftar Musik Fix (tidak boleh dobel).
+        showToast(`Lagu ini sedang diputar — tidak ditambahkan ke Daftar Musik Fix: "${player.currentTrack.title}"`);
       } else {
         showToast(`Tidak ada lagu yang sedang diputar`);
       }
@@ -26693,6 +27257,8 @@ lyricsEngine.onNoLyrics = async (track) => {
       const rp = this.$('appLockResetPanel'); if (rp) rp.hidden = true;
       const inp = this.$('appLockPinInput'); if (inp) inp.value = '';
       const dis = this.$('pinDisableInput'); if (dis) dis.value = '';
+      // Beri tahu wizard onboarding (onboarding.js) bahwa aplikasi sudah tidak terkunci.
+      try { document.dispatchEvent(new CustomEvent('rushtify:applock-hidden')); } catch (_) {}
     },
 
     showResetPanel(show) {
@@ -27602,69 +28168,35 @@ lyricsEngine.onNoLyrics = async (track) => {
       this.saveToStorage(); this.renderSharedWithMe(); showToast('Keluar dari playlist');
     }
   };
+  window.CollaborativePlaylists = CollaborativePlaylists;
+  window.switchCollabTab = (tabId) => CollaborativePlaylists.switchTab(tabId);
 
-  // First-Run Onboarding (pilih nama di awal install, tanpa data template)
+  // Onboarding selera musik awal — wizard 4 langkah ada di onboarding.js
+  // (window.RushtifyOnboarding). Fungsi ini dipertahankan agar tombol lama
+  // seperti "Ubah Nama / Mulai Bersih" tetap membuka wizard yang sama.
   function openOnboardingModal() {
-    const modal = document.getElementById('modalRushtifyOnboarding');
-    const backdrop = document.getElementById('modalBackdrop');
-    const inp = document.getElementById('inputOnboardingName');
-    if (inp) inp.value = localStorage.getItem('rushtify_account_name') || '';
-    if (modal) {
-      modal.style.display = '';
-      modal.classList.add('show', 'open');
+    if (window.RushtifyOnboarding && typeof window.RushtifyOnboarding.open === 'function') {
+      window.RushtifyOnboarding.open();
+      return;
     }
-    if (backdrop) backdrop.classList.add('show', 'open');
+    const inp = document.getElementById('inputOnboardingName');
+    if (inp && !inp.value) inp.value = localStorage.getItem('rushtify_account_name') || '';
   }
   window.openOnboardingModal = openOnboardingModal;
 
-  document.getElementById('btnOnboardGoogle')?.addEventListener('click', () => {
-    document.getElementById('btnYtWebViewLogin')?.click();
+  // Setelah selera musik disimpan/diubah dari wizard: segarkan beranda.
+  document.addEventListener('rushtify:taste-updated', () => {
+    const render = () => {
+      try { renderQuickPicks(); renderHomeGrid(); } catch (_) {}
+      try { if (typeof renderPersonalizedHome === 'function') renderPersonalizedHome(true); } catch (_) {}
+    };
+    const onb = window.RushtifyOnboarding;
+    if (onb && typeof onb.ensureTasteTracks === 'function') {
+      onb.ensureTasteTracks().then(render, render);
+    } else {
+      render();
+    }
   });
-  document.getElementById('btnOnboardSpotify')?.addEventListener('click', () => {
-    document.getElementById('btnTriggerSpotifyOAuth')?.click();
-  });
-  document.getElementById('btnFinishOnboarding')?.addEventListener('click', async () => {
-    const typed = (document.getElementById('inputOnboardingName')?.value || '').trim() || 'Pengguna';
-    const asm = window.AccountSessionManager;
-    if (asm && typeof asm.setDisplayName === 'function') await asm.setDisplayName(typed, { silent: true });
-    else localStorage.setItem('rushtify_account_name', typed);
-    localStorage.setItem('rushtify_onboarded', '1');
-    closeModals();
-    window.AccountSessionManager?.renderBadges();
-    window.RushtifyAccountSync?.updateStatus();
-    // Bila akun Google sudah terhubung, nama dari akun Google yang dipakai.
-    const activeName = (asm && typeof asm.getActiveName === 'function' && asm.getActiveName()) || typed;
-    showToast(`Selamat datang, ${activeName}!`);
-  });
-  if (!localStorage.getItem('rushtify_onboarded')) {
-    // Profil WebView baru (mis. setelah ganti shell desktop) tidak boleh
-    // memunculkan onboarding yang menutupi beranda bila database sudah
-    // berisi data pengguna nyata. Onboarding hanya untuk instalasi benar-benar baru.
-    setTimeout(async () => {
-      // Saat aplikasi terkunci, jangan pernah membuka onboarding di belakang layar kunci.
-      if (window.RushtifyAppLock && window.RushtifyAppLock.isLocked && window.RushtifyAppLock.isLocked()) return;
-      let existing = false;
-      try {
-        const r = await fetch('/api/install', { cache: 'no-store' });
-        if (r.ok) {
-          const d = await r.json();
-          existing = !!(d && d.has_user_data === true);
-        }
-        if (!existing) {
-          const a = await fetch('/api/account');
-          if (a.ok) {
-            const acc = await a.json();
-            existing = !!(acc && ((acc.display_name || '').trim() || acc.google || acc.spotify));
-          }
-        }
-      } catch (_) {}
-      if (existing) {
-        try { localStorage.setItem('rushtify_onboarded', '1'); } catch (_) {}
-        return;
-      }
-      openOnboardingModal();
-    }, 350);
-  }
 
   // ===== NATIVE ANDROID + WEB LIVE AI BRIDGE (ZERO SIMULATION) =====
   window.__nativeAiPending = window.__nativeAiPending || {};
@@ -27921,6 +28453,35 @@ lyricsEngine.onNoLyrics = async (track) => {
         lines.push(`Album aktif: ${alb.title} (${alb.artist}) | Lagu: ${tlist}`);
       }
       if (topArtists.length) lines.push(`Artis paling sering didengar: ${topArtists.join(', ')}`);
+      // Top played songs from playCounts
+      if (player.playCounts && typeof player.playCounts === 'object') {
+        const knownMap = new Map();
+        [...(player.history || []), ...(player.favorites || [])].forEach(t => {
+          if (t && t.id && !knownMap.has(t.id)) knownMap.set(t.id, t);
+        });
+        const topSongs = Object.entries(player.playCounts)
+          .filter(([id, cnt]) => cnt > 0 && knownMap.has(id))
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([id, cnt]) => {
+            const t = knownMap.get(id);
+            return `${t.title} - ${t.artist} (${cnt}x)`;
+          });
+        if (topSongs.length) lines.push(`Lagu paling sering diputar: ${topSongs.join('; ')}`);
+      }
+      // Upcoming queue
+      const fixedNext = Array.isArray(player.fixedQueue) ? player.fixedQueue : [];
+      const candNext = Array.isArray(player.queue) ? player.queue.slice(Math.max(0, (player.queueIndex || 0) + 1), Math.max(0, (player.queueIndex || 0) + 7)) : [];
+      const upcoming = [...fixedNext, ...candNext].filter(t => t && t.title).slice(0, 6);
+      if (upcoming.length) lines.push(`Antrean berikutnya: ${upcoming.map(t => `${t.title} - ${t.artist || ''}`).join('; ')}`);
+      // Active lyrics snippet
+      if (typeof currentLyricsDoc !== 'undefined' && currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
+        const lyricSnippet = currentLyricsDoc.lines.filter(l => l && l.text && l.text.trim()).slice(0, 6).map(l => l.text.trim()).join(' / ');
+        if (lyricSnippet) lines.push(`Cuplikan lirik aktif: ${lyricSnippet}`);
+      }
+      if (player.downloadedMap && typeof player.downloadedMap.size === 'number') {
+        lines.push(`Jumlah unduhan offline: ${player.downloadedMap.size} lagu`);
+      }
       if (hist.length) lines.push(`Riwayat terakhir (${hist.length}): ${hist.map(t => `${t.title} - ${t.artist}`).join('; ')}`);
       if (favs.length) lines.push(`Lagu favorit (${favs.length}): ${favs.map(t => `${t.title} - ${t.artist}`).join('; ')}`);
       if (pls.length) lines.push(`Playlist pengguna: ${pls.map(p => `${p.name} (${(p.tracks || []).length} lagu)`).join(', ')}`);
@@ -28268,9 +28829,94 @@ lyricsEngine.onNoLyrics = async (track) => {
     },
     async send() {
       const inp = document.getElementById('inputGeminiChat');
-      const raw = (inp?.value || '').trim();
+      let raw = (inp?.value || '').trim();
       if (!raw) return;
-      if (inp) inp.value = '';
+      document.getElementById('geminiSlashMenu')?.classList.add('hidden');
+      if (inp) { inp.value = ''; inp.style.height = 'auto'; }
+
+      // Slash command: /shuffle
+      if (/^\/shuffle\b/i.test(raw)) {
+        this.appendMsg('user', escapeHtml(raw));
+        this.aiShuffleMusic();
+        this.appendMsg('ai', 'AI Acak Musik dijalankan dari lagu favorit &amp; riwayatmu.');
+        return;
+      }
+
+      // Slash command: /search (or typo /serach)
+      const searchMatch = raw.match(/^\/(?:search|serach)\s*(.*)$/i);
+      if (searchMatch) {
+        const q = (searchMatch[1] || '').trim();
+        this.appendMsg('user', escapeHtml(raw));
+        if (!q) {
+          this.appendMsg('ai', 'Gunakan format: <code>/search judul lagu atau artis</code>');
+          return;
+        }
+        const bubble = this.appendMsg('ai', `Mencari "${escapeHtml(q)}"...`);
+        try {
+          const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+          const d = r.ok ? await r.json() : {};
+          const tracks = (d.tracks || d.results || []).filter(t => t && t.id && t.title).slice(0, 6);
+          if (!tracks.length) {
+            if (bubble) bubble.innerHTML = `Tidak ada hasil untuk "${escapeHtml(q)}".`;
+            return;
+          }
+          if (bubble) {
+            bubble.innerHTML = `<div style="font-weight:700;margin-bottom:8px;">Hasil untuk "${escapeHtml(q)}":</div>` +
+              tracks.map((t, i) => `
+                <button type="button" class="gemini-search-hit" data-hit-idx="${i}">
+                  <span style="font-weight:700;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.title)}</span>
+                  <span style="font-size:11.5px;color:#94a3b8;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.artist || '')}</span>
+                </button>`).join('');
+            bubble.querySelectorAll('.gemini-search-hit').forEach(btn => {
+              btn.addEventListener('click', () => {
+                const idx = parseInt(btn.dataset.hitIdx, 10);
+                if (typeof handleTrackClick === 'function' && tracks[idx]) {
+                  handleTrackClick(tracks[idx], tracks, idx);
+                }
+              });
+            });
+            const actWrap = document.createElement('div');
+            actWrap.className = 'gemini-msg-actions';
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'action-btn';
+            openBtn.textContent = 'Buka di Halaman Cari';
+            openBtn.onclick = () => { if (typeof performSearch === 'function') performSearch(q); };
+            actWrap.appendChild(openBtn);
+            bubble.parentElement?.appendChild(actWrap);
+          }
+        } catch (err) {
+          if (bubble) bubble.innerHTML = `<span style="color:#f87171;">Gagal mencari: ${escapeHtml(err.message)}</span>`;
+        }
+        return;
+      }
+
+      // Slash command: /canvas [prompt]
+      let forceCanvasOpen = false;
+      const canvasMatch = raw.match(/^\/canvas\s*(.*)$/i);
+      if (canvasMatch) {
+        const arg = (canvasMatch[1] || '').trim();
+        if (!arg) {
+          this.appendMsg('user', escapeHtml(raw));
+          this.openCanvas(
+            this.canvasData.title || 'Canvas',
+            this.canvasData.lang || 'md',
+            this.canvasData.content || '# Canvas Rushtify\n\nKetik `/canvas <permintaan>` untuk membuat HTML, SVG, atau catatan langsung di sini.'
+          );
+          this.appendMsg('ai', 'Canvas dibuka. Ketik <code>/canvas &lt;permintaan&gt;</code> untuk mengisi otomatis.');
+          return;
+        }
+        forceCanvasOpen = true;
+        raw = `Buatkan dalam satu blok kode lengkap (html/svg/markdown) untuk ditampilkan di Canvas: ${arg}`;
+      }
+
+      // Slash command: /playlist [tema]
+      const plMatch = raw.match(/^\/playlist\s*(.*)$/i);
+      if (plMatch) {
+        const tema = (plMatch[1] || 'mix santai sesuai seleraku').trim();
+        raw = `Buatkan saya playlist berjudul "${tema}" berisi 10 lagu dalam format daftar bernomor (Judul - Artis).`;
+      }
+
       this.appendMsg('user', escapeHtml(raw));
       const bubble = this.appendMsg('ai', 'Berpikir...');
       const model = document.getElementById('geminiModelSelect')?.value || 'auto';
@@ -28319,6 +28965,13 @@ lyricsEngine.onNoLyrics = async (track) => {
             label: `Auto Buat Playlist (${tracks.length} lagu)`,
             onClick: () => this.autoCreatePlaylistFromTracks(tracks)
           });
+        }
+        if (forceCanvasOpen) {
+          if (blocks.length > 0) {
+            this.openCanvas(`Canvas (${blocks[0].lang})`, blocks[0].lang, blocks[0].code);
+          } else {
+            this.openCanvas('Canvas', 'md', displayReply);
+          }
         }
         if (actions.length && bubble?.parentElement) {
           const actRow = document.createElement('div');
@@ -28435,17 +29088,57 @@ lyricsEngine.onNoLyrics = async (track) => {
     const origSend = GeminiChatStudio.send.bind(GeminiChatStudio);
     GeminiChatStudio.send = async function() {
       await origSend();
+      const inp = document.getElementById('inputGeminiChat');
+      if (inp) inp.style.height = 'auto';
       captureCurrentSession();
     };
+
+    const gInput = document.getElementById('inputGeminiChat');
+    const gSlashMenu = document.getElementById('geminiSlashMenu');
+    if (gSlashMenu && !gSlashMenu._bound) {
+      gSlashMenu._bound = true;
+      gSlashMenu.querySelectorAll('.gemini-slash-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cmd = btn.getAttribute('data-cmd') || '';
+          if (gInput) {
+            gInput.value = cmd;
+            gInput.focus();
+            gInput.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          gSlashMenu.classList.add('hidden');
+        });
+      });
+    }
+    if (gInput && !gInput._autoGrowBound) {
+      gInput._autoGrowBound = true;
+      gInput.addEventListener('input', () => {
+        gInput.style.height = 'auto';
+        gInput.style.height = Math.min(120, gInput.scrollHeight) + 'px';
+        if (gSlashMenu) {
+          const v = gInput.value;
+          const showSlash = v.startsWith('/') && !v.includes(' ') && v.length <= 12;
+          gSlashMenu.classList.toggle('hidden', !showSlash);
+        }
+      });
+    }
 
     // Search Recommendations
     let _recLoaded = false;
     window.renderSearchRecommendations = async function(force = false) {
       const sec = document.getElementById('searchRecommendationsSection');
+      const quickChips = document.getElementById('viewSearchQuickChips');
       const chipsEl = document.getElementById('searchRecChips');
       const gridEl = document.getElementById('searchRecGrid');
       if (!sec || !chipsEl || !gridEl) return;
+      const inpVal = (document.getElementById('globalSearchInput')?.value || document.getElementById('searchInput')?.value || '').trim();
+      const hasActiveSearch = inpVal.length > 0 || (typeof lastSearchQuery === 'string' && lastSearchQuery.trim().length > 0);
+      if (hasActiveSearch) {
+        sec.style.display = 'none';
+        if (quickChips) quickChips.style.display = 'none';
+        return;
+      }
       sec.style.display = '';
+      if (quickChips) quickChips.style.display = '';
       if (_recLoaded && !force) return;
       _recLoaded = true;
 
@@ -28741,44 +29434,83 @@ lyricsEngine.onNoLyrics = async (track) => {
 /* ===== Menu titik tiga di toolbar atas + pill akun pojok kanan ===== */
 (function () {
   function initTopMoreMenu() {
-    var btn = document.getElementById('btnTopMoreMenu');
+    var btns = [
+      document.getElementById('btnTopMoreMenu'),
+      document.getElementById('btnMobileTopMore')
+    ].filter(Boolean);
     var menu = document.getElementById('topMoreMenu');
-    if (!btn || !menu) return;
+    if (!btns.length || !menu) return;
     // Angkat menu ke <body> supaya tidak terpotong overflow:hidden pada toolbar/stage.
     if (menu.parentElement !== document.body) document.body.appendChild(menu);
+    menu.style.zIndex = '99999';
+    var activeBtn = btns[0];
     var close = function () {
       if (menu.hidden) return;
       menu.hidden = true;
-      btn.setAttribute('aria-expanded', 'false');
+      btns.forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
     };
-    var position = function () {
-      var r = btn.getBoundingClientRect();
-      var mw = Math.min(248, Math.max(180, window.innerWidth - 16));
+    var position = function (anchor) {
+      var r = (anchor || activeBtn).getBoundingClientRect();
+      var mw = Math.min(256, Math.max(190, window.innerWidth - 16));
+      menu.style.position = 'fixed';
       menu.style.width = mw + 'px';
-      var left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw));
-      if (r.width === 0 && r.height === 0) left = Math.max(8, window.innerWidth - mw - 16);
+      var left = (r.left < window.innerWidth / 2)
+        ? Math.max(8, Math.min(window.innerWidth - mw - 8, r.left))
+        : Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw));
+      if (r.width === 0 && r.height === 0) left = 12;
       menu.style.left = Math.round(left) + 'px';
-      menu.style.top = Math.round((r.bottom || 58) + 8) + 'px';
+      menu.style.top = Math.round((r.bottom || 52) + 8) + 'px';
     };
-    var open = function () { position(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
-    var toggle = function () { if (menu.hidden) open(); else close(); };
-    btn.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    var open = function (anchor) {
+      activeBtn = anchor || btns[0];
+      position(activeBtn);
+      menu.hidden = false;
+      btns.forEach(function (b) { b.setAttribute('aria-expanded', b === activeBtn ? 'true' : 'false'); });
+    };
+    btns.forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!menu.hidden && activeBtn === b) close();
+        else open(b);
+      });
+    });
     menu.addEventListener('click', function (e) {
-      var item = e.target.closest ? e.target.closest('.top-more-item[data-top-target]') : null;
+      var item = e.target.closest ? e.target.closest('.top-more-item') : null;
       if (!item) return;
       e.preventDefault();
       e.stopPropagation();
       close();
-      var target = document.getElementById(item.getAttribute('data-top-target'));
-      if (target) target.click();
+      var action = item.getAttribute('data-top-action');
+      var view = item.getAttribute('data-top-view');
+      var targetId = item.getAttribute('data-top-target');
+      if (action === 'wrapped') {
+        if (window.openRushtifyWrapped) window.openRushtifyWrapped();
+        else if (document.getElementById('btnOpenWrappedModal')) document.getElementById('btnOpenWrappedModal').click();
+        return;
+      }
+      if (action === 'lite') {
+        if (window.AndroidApp && window.AndroidApp.openLiteComposeUi) window.AndroidApp.openLiteComposeUi();
+        else if (window.switchView) window.switchView('settings');
+        return;
+      }
+      if (view && window.switchView) {
+        window.switchView(view);
+        return;
+      }
+      if (targetId) {
+        var target = document.getElementById(targetId);
+        if (target) target.click();
+      }
     });
     document.addEventListener('click', function (e) {
       if (menu.hidden) return;
-      if (e.target === btn || btn.contains(e.target) || menu.contains(e.target)) return;
+      var insideBtn = btns.some(function (b) { return e.target === b || b.contains(e.target); });
+      if (insideBtn || menu.contains(e.target)) return;
       close();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !menu.hidden) { close(); try { btn.focus(); } catch (_) {} }
+      if (e.key === 'Escape' && !menu.hidden) { close(); try { activeBtn.focus(); } catch (_) {} }
     });
     window.addEventListener('resize', close);
     window.addEventListener('scroll', function (e) {
@@ -28858,5 +29590,7 @@ lyricsEngine.onNoLyrics = async (track) => {
   </div>
 </div>
 
+<script src="onboarding.js"></script>
+  <script src="local-translate.js"></script>
 </body>
  </html>

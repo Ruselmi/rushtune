@@ -6,9 +6,11 @@ import { TrackData } from "track_item.slint";
 import { HomeView } from "home_view.slint";
 import { SearchView } from "search_view.slint";
 import { LyricsView, LyricLineData } from "lyrics_view.slint";
+import { AiChatView, ChatMessageData } from "ai_chat_view.slint";
+import { SettingsView } from "settings_view.slint";
 
 export component AppWindow inherits Window {
-    title: "Rushtify | 100% Native Rust & SQLite Music Player";
+    title: "Rushtify | Native Rust Music Player";
     min-width: 800px;
     min-height: 550px;
     preferred-width: 1180px;
@@ -44,6 +46,14 @@ export component AppWindow inherits Window {
     in-out property <[TrackData]> search-results: [];
     in-out property <[string]> search-suggestions: [];
     in-out property <[LyricLineData]> lyrics-lines: [];
+    in-out property <[ChatMessageData]> ai-messages: [];
+    in-out property <string> ai-model: "auto";
+    in-out property <string> ai-effort: "Medium";
+    in-out property <bool> ai-loading: false;
+    in-out property <bool> amoled-mode: false;
+    in-out property <bool> auto-radio: true;
+    in-out property <bool> power-save: false;
+    in-out property <string> engine-status: "Menghubungkan ke 127.0.0.1:7180...";
 
     // Callbacks to Rust
     callback play-track(TrackData);
@@ -57,6 +67,9 @@ export component AppWindow inherits Window {
     callback search-query(string);
     callback filter-mood(string);
     callback nav-changed(string);
+    callback send-ai-prompt(string, string, string);
+    callback clear-ai-chat();
+    callback accent-changed(color);
 
     // Root Layout
     VerticalLayout {
@@ -86,8 +99,8 @@ export component AppWindow inherits Window {
 
                 // View Switcher (Home, Charts, Favorites, Downloads)
                 if (root.current-view == "home" || root.current-view == "charts" || root.current-view == "favorites" || root.current-view == "downloads") && !root.is-lyrics-open : HomeView {
-                    section-title: root.current-view == "downloads" ? "📥 Koleksi Unduhan Offline" : (root.current-view == "favorites" ? "♥ Koleksi Lagu Disukai" : (root.current-view == "charts" ? "📈 Tangga Lagu Terpopuler" : "🔥 Rekomendasi Terhangat Hari Ini"));
-                    section-subtitle: root.current-view == "downloads" ? "Audio dan lirik .lrc tersimpan di disk lokal" : (root.current-view == "favorites" ? "Tersimpan permanen di database SQLite lokal" : (root.current-view == "charts" ? "Lagu paling sering didengarkan minggu ini" : "Dipilih otomatis oleh SQLite Engine"));
+                    section-title: root.current-view == "downloads" ? "Koleksi Unduhan Offline" : (root.current-view == "favorites" ? "Koleksi Lagu Disukai" : (root.current-view == "charts" ? "Tangga Lagu Terpopuler" : "Rekomendasi Hari Ini"));
+                    section-subtitle: root.current-view == "downloads" ? "Audio dan lirik tersimpan lokal" : (root.current-view == "favorites" ? "Tersimpan di database SQLite" : (root.current-view == "charts" ? "Lagu terpopuler minggu ini" : "Data langsung dari engine Rushtify"));
                     tracks: root.current-view == "downloads" ? root.downloaded-tracks : (root.current-view == "favorites" ? root.favorite-tracks : (root.current-view == "charts" ? root.chart-tracks : root.trending-tracks));
                     mood-selected(mood) => { root.filter-mood(mood); }
                     play-track(track) => { root.play-track(track); }
@@ -97,7 +110,25 @@ export component AppWindow inherits Window {
                     search-results: root.search-results;
                     suggestions: root.search-suggestions;
                     search-submitted(q) => { root.search-query(q); }
+                    suggestion-clicked(q) => { root.search-query(q); }
                     play-track(track) => { root.play-track(track); }
+                }
+
+                if root.current-view == "ai" && !root.is-lyrics-open : AiChatView {
+                    messages: root.ai-messages;
+                    selected-model <=> root.ai-model;
+                    effort <=> root.ai-effort;
+                    is-loading: root.ai-loading;
+                    send-ai-prompt(prompt, model, eff) => { root.send-ai-prompt(prompt, model, eff); }
+                    clear-chat => { root.clear-ai-chat(); }
+                }
+
+                if root.current-view == "settings" && !root.is-lyrics-open : SettingsView {
+                    amoled-mode <=> root.amoled-mode;
+                    auto-radio <=> root.auto-radio;
+                    power-save <=> root.power-save;
+                    engine-status: root.engine-status;
+                    accent-changed(c) => { root.accent-changed(c); }
                 }
 
                 // Fullscreen Lyrics Overlay

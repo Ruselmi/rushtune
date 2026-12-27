@@ -1,0 +1,293 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component SettingsView inherits Rectangle {
+    in-out property <bool> amoled-mode: false;
+    in-out property <bool> auto-radio: true;
+    in-out property <bool> power-save: false;
+    in-out property <string> audio-quality: "320k";
+    in-out property <string> translate-lang: "ID";
+    in-out property <string> sleep-timer: "Off";
+    in-out property <string> engine-status: "Siap (127.0.0.1:7180)";
+
+    callback accent-changed(color);
+    callback amoled-toggled(bool);
+    callback auto-radio-toggled(bool);
+    callback power-save-toggled(bool);
+    callback open-feature(string);
+
+    background: Theme.base;
+
+    ScrollView {
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Pengaturan & Fitur";
+                    color: Theme.text-primary;
+                    font-size: 24px;
+                    font-weight: 800;
+                }
+                Text {
+                    text: "Semua studio, kualitas audio, terjemahan lirik, waktu tidur & tema";
+                    color: Theme.text-muted;
+                    font-size: 12.5px;
+                }
+            }
+
+            // Pusat Fitur
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text { text: "Pusat Fitur"; color: Theme.text-primary; font-size: 14px; font-weight: 700; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        for f in ["Room Party", "Stem Mixer", "Equalizer", "Alat Musik", "Impor Playlist"] : TouchArea {
+                            height: 34px;
+                            clicked => { root.open-feature(f); }
+                            Rectangle {
+                                border-radius: Theme.radius-pill;
+                                background: parent.has-hover ? Theme.surface-hover : Theme.base;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    Text { text: f; color: Theme.primary; font-size: 11.5px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Kualitas Audio, Terjemahan & Waktu Tidur
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "Audio, Lirik & Waktu Tidur"; color: Theme.text-primary; font-size: 14px; font-weight: 700; }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "Kualitas:"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; width: 90px; }
+                        for q in ["Lossless", "320k", "160k"] : TouchArea {
+                            height: 28px;
+                            clicked => { root.audio-quality = q; }
+                            Rectangle {
+                                border-radius: Theme.radius-pill;
+                                background: root.audio-quality == q ? Theme.primary : Theme.base;
+                                border-width: 1px; border-color: Theme.border;
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    Text { text: q; color: root.audio-quality == q ? #06170c : Theme.text-secondary; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "Terjemahan:"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; width: 90px; }
+                        for l in ["ID", "EN", "JA", "KO"] : TouchArea {
+                            height: 28px;
+                            clicked => { root.translate-lang = l; }
+                            Rectangle {
+                                border-radius: Theme.radius-pill;
+                                background: root.translate-lang == l ? Theme.primary : Theme.base;
+                                border-width: 1px; border-color: Theme.border;
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    Text { text: l; color: root.translate-lang == l ? #06170c : Theme.text-secondary; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "Waktu Tidur:"; color: Theme.text-secondary; font-size: 12px; vertical-alignment: center; width: 90px; }
+                        for t in ["Off", "15m", "30m", "60m"] : TouchArea {
+                            height: 28px;
+                            clicked => { root.sleep-timer = t; }
+                            Rectangle {
+                                border-radius: Theme.radius-pill;
+                                background: root.sleep-timer == t ? Theme.primary : Theme.base;
+                                border-width: 1px; border-color: Theme.border;
+                                HorizontalLayout {
+                                    padding-left: 12px; padding-right: 12px;
+                                    Text { text: t; color: root.sleep-timer == t ? #06170c : Theme.text-secondary; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Tema & Personalisasi
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Text {
+                        text: "Tema & Personalisasi";
+                        color: Theme.text-primary;
+                        font-size: 14px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "Aksen Warna";
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        for c in [#1ed760, #22d3ee, #a78bfa, #fb7185, #fbbf24] : TouchArea {
+                            width: 34px; height: 34px;
+                            clicked => {
+                                Theme.primary = c;
+                                Theme.text-accent = c;
+                                root.accent-changed(c);
+                            }
+                            Rectangle {
+                                border-radius: 17px;
+                                background: c;
+                                border-width: Theme.primary == c ? 3px : 0px;
+                                border-color: #ffffff;
+                            }
+                        }
+                    }
+
+                    // AMOLED Toggle
+                    HorizontalLayout {
+                        alignment: space-between;
+                        VerticalLayout {
+                            Text { text: "Mode AMOLED Hitam Pekat"; color: Theme.text-primary; font-size: 13px; font-weight: 600; }
+                            Text { text: "Gunakan latar #000000 agar lebih hemat daya"; color: Theme.text-muted; font-size: 11px; }
+                        }
+                        TouchArea {
+                            width: 48px; height: 26px;
+                            clicked => {
+                                root.amoled-mode = !root.amoled-mode;
+                                Theme.amoled = root.amoled-mode;
+                                root.amoled-toggled(root.amoled-mode);
+                            }
+                            Rectangle {
+                                border-radius: 13px;
+                                background: root.amoled-mode ? Theme.primary : #2c3038;
+                                Rectangle {
+                                    x: root.amoled-mode ? 24px : 2px;
+                                    y: 2px;
+                                    width: 22px; height: 22px;
+                                    border-radius: 11px;
+                                    background: #ffffff;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Pemutaran & Performa
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Text {
+                        text: "Pemutaran & Performa";
+                        color: Theme.text-primary;
+                        font-size: 14px;
+                        font-weight: 700;
+                    }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        VerticalLayout {
+                            Text { text: "Auto-Radio"; color: Theme.text-primary; font-size: 13px; font-weight: 600; }
+                            Text { text: "Putar lagu serupa otomatis saat antrean selesai"; color: Theme.text-muted; font-size: 11px; }
+                        }
+                        TouchArea {
+                            width: 48px; height: 26px;
+                            clicked => {
+                                root.auto-radio = !root.auto-radio;
+                                root.auto-radio-toggled(root.auto-radio);
+                            }
+                            Rectangle {
+                                border-radius: 13px;
+                                background: root.auto-radio ? Theme.primary : #2c3038;
+                                Rectangle {
+                                    x: root.auto-radio ? 24px : 2px;
+                                    y: 2px;
+                                    width: 22px; height: 22px;
+                                    border-radius: 11px;
+                                    background: #ffffff;
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        VerticalLayout {
+                            Text { text: "Mode Super Hemat Daya"; color: Theme.text-primary; font-size: 13px; font-weight: 600; }
+                            Text { text: "Minimalkan polling & beban CPU di desktop"; color: Theme.text-muted; font-size: 11px; }
+                        }
+                        TouchArea {
+                            width: 48px; height: 26px;
+                            clicked => {
+                                root.power-save = !root.power-save;
+                                root.power-save-toggled(root.power-save);
+                            }
+                            Rectangle {
+                                border-radius: 13px;
+                                background: root.power-save ? Theme.primary : #2c3038;
+                                Rectangle {
+                                    x: root.power-save ? 24px : 2px;
+                                    y: 2px;
+                                    width: 22px; height: 22px;
+                                    border-radius: 11px;
+                                    background: #ffffff;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Status Engine
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 6px;
+                    Text { text: "Engine Lokal"; color: Theme.text-primary; font-size: 14px; font-weight: 700; }
+                    Text { text: root.engine-status; color: Theme.primary; font-size: 12px; font-weight: 600; }
+                    Text { text: "Rushtify Desktop Slint v2.0.0 · Rust Native (tanpa WebView2)"; color: Theme.text-muted; font-size: 11px; }
+                }
+            }
+        }
+    }
+}

@@ -1126,8 +1126,13 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     .or_else(|| params.get("cover"))
                     .cloned()
                     .unwrap_or_default();
+                // ID dari klien (opsional) agar ID lokal Web UI = ID SQLite.
+                let requested_id = params.get("id").cloned();
 
-                match state.db.create_playlist(&name, &description, &cover_url) {
+                match state
+                    .db
+                    .create_playlist_with_id(requested_id.as_deref(), &name, &description, &cover_url)
+                {
                     Ok(pl) => send_json(socket, 201, &pl).await,
                     Err(e) => {
                         send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await

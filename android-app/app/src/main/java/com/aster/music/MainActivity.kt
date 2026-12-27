@@ -58,6 +58,11 @@ class MainActivity : AppCompatActivity() {
     private external fun startRushtifyEngine(port: Int): Int
 
     private lateinit var webView: WebView
+    private var webViewAlive = false
+    private var rootContainer: FrameLayout? = null
+    private var hybridBridge: HybridBridge? = null
+    private var webViewDestroyRunnable: Runnable? = null
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var castContext: CastContext? = null
     private var castSession: CastSession? = null
     private var isTvDevice = false
@@ -73,7 +78,7 @@ class MainActivity : AppCompatActivity() {
 
     private val notificationActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!::webView.isInitialized) return
+            if (!::webView.isInitialized || !webViewAlive) return
             when (intent?.action) {
                 ACTION_STOP -> {
                     val stopJs = "(function(){var p=window.rushtifyPlayer||window.player;if(p&&p.audio){p.audio.pause();p.isPlaying=false;if(p.onStateChange)p.onStateChange({isPlaying:false});}})()"
@@ -409,8 +414,15 @@ class MainActivity : AppCompatActivity() {
             "open_downloads" -> "document.querySelector('[data-view=\"downloads\"]')?.click()"
             else -> null
         }
-        if (js != null && ::webView.isInitialized) {
-            webView.post { webView.evaluateJavascript(js, null) }
+        if (js != null) {
+            if (webViewAlive && ::webView.isInitialized) {
+                webView.post { if (webViewAlive) webView.evaluateJavascript(js, null) }
+            } else when (action) {
+                // WebView sudah dihancurkan saat background: kendalikan ExoPlayer langsung.
+                "play_pause" -> hybridBridge?.toggle()
+                "next" -> hybridBridge?.next()
+                "prev" -> hybridBridge?.prev()
+            }
         }
     }
 
@@ -419,7 +431,7 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val cookie = result.data?.getStringExtra("yt_cookie").orEmpty()
-            if (cookie.isNotBlank() && ::webView.isInitialized) {
+            if (cookie.isNotBlank() && ::webView.isInitialized && webViewAlive) {
                 val quoted = JSONObject.quote(cookie)
                 webView.post {
                     webView.evaluateJavascript(
@@ -436,15 +448,8 @@ class MainActivity : AppCompatActivity() {
         createNotificationChannel()
         registerNotificationActions()
 
-        // Start Native Rushtify Rust & SQLite Engine in background thread
-        Thread {
-            try {
-                startRushtifyEngine(7180)
-                android.util.Log.i("Rushtify", "Native Rust server engine running on port 7180")
-            } catch (e: Throwable) {
-                android.util.Log.w("Rushtify", "Rust engine init notice: ${e.message}")
-            }
-        }.start()
+        // Engine Rust + SQLite kini berjalan di proses :audio (RushtifyMediaService),
+        // dimulai otomatis saat HybridBridge mengikat MediaController di bawah.
 
         // Detect Android TV / Google TV mode reliably across diverse TV ROMs
         val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
@@ -479,6 +484,8 @@ class MainActivity : AppCompatActivity() {
             )
             setBackgroundColor(0xFF090C10.toInt())
         }
+        rootContainer = rootLayout
+        requestStartupPermissionsIfNeeded()
 
         if (!isTvDevice) {
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, windowInsets ->
@@ -523,6 +530,75 @@ class MainActivity : AppCompatActivity() {
         // Load local asset web UI with TV & Remote parameters
         val url = "https://appassets.androidplatform.net/assets/web/index.html?platform=android&tv=$isTvDevice"
         webView.loadUrl(url)
+        webViewAlive = true
+
+        // MediaController → Media3 MediaLibrarySession di proses :audio (ExoPlayer + engine).
+        hybridBridge = HybridBridge(this) { json -> dispatchHybridEvent(json) }
+    }
+
+    private fun dispatchHybridEvent(json: String) {
+        if (!webViewAlive) return
+        val script = "window.__rushtifyHybrid && window.__rushtifyHybrid._nativeEvent(" + JSONObject.quote(json) + ")"
+        try {
+            webView.evaluateJavascript(script, null)
+        } catch (_: Exception) {}
+    }
+
+    private fun recreateWebView() {
+        if (webViewAlive) return
+        val root = rootContainer ?: return
+        val wv = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(0xFF0D0E15.toInt())
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
+        webView = wv
+        root.addView(wv)
+        setupWebView()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+        }
+        webViewAlive = true
+        webView.loadUrl("https://appassets.androidplatform.net/assets/web/index.html?platform=android&tv=$isTvDevice")
+    }
+
+    private fun destroyWebViewNow() {
+        if (!webViewAlive || !::webView.isInitialized) return
+        webViewAlive = false
+        try {
+            val wv = webView
+            (wv.parent as? android.view.ViewGroup)?.removeView(wv)
+            wv.stopLoading()
+            wv.loadUrl("about:blank")
+            wv.clearHistory()
+            wv.removeAllViews()
+            wv.destroy()
+        } catch (e: Exception) {
+            android.util.Log.w("Rushtify", "destroyWebView: ${e.message}")
+        }
+        try { Runtime.getRuntime().gc() } catch (_: Exception) {}
+    }
+
+    private fun scheduleWebViewDestroy() {
+        cancelWebViewDestroy()
+        val r = Runnable {
+            webViewDestroyRunnable = null
+            if (!isFinishing && !isDestroyed) {
+                android.util.Log.i("Rushtify", "WebView dihancurkan (background) — audio tetap di proses :audio")
+                destroyWebViewNow()
+            }
+        }
+        webViewDestroyRunnable = r
+        uiHandler.postDelayed(r, 20000L)
+    }
+
+    private fun cancelWebViewDestroy() {
+        webViewDestroyRunnable?.let { uiHandler.removeCallbacks(it) }
+        webViewDestroyRunnable = null
     }
 
     private fun setupWebView() {
@@ -555,6 +631,13 @@ class MainActivity : AppCompatActivity() {
             settings.userAgentString = originalUa.replace("; wv", "")
         }
 
+        // Inspeksi WebView (chrome://inspect / CDP) hanya untuk build debug.
+        try {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                WebView.setWebContentsDebuggingEnabled(true)
+            }
+        } catch (_: Throwable) {}
+
         // Hardware Acceleration for butter-smooth 60fps scrolling & audio
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -581,7 +664,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (url.host == "appassets.androidplatform.net") {
                     val path = url.path ?: ""
-                    if (path.startsWith("/api/")) {
+                    if (path.startsWith("/api/") || path.startsWith("/downloads/")) {
                         return handleApiRequest(url, request)
                     }
 
@@ -611,7 +694,77 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
+                if (request == null) return
+                runOnUiThread {
+                    val grants = mutableListOf<String>()
+                    val needRuntime = mutableListOf<String>()
+                    request.resources.forEach { res ->
+                        when (res) {
+                            android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE -> {
+                                if (androidx.core.content.ContextCompat.checkSelfPermission(
+                                        this@MainActivity, android.Manifest.permission.RECORD_AUDIO
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    grants.add(res)
+                                } else {
+                                    needRuntime.add(android.Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                            android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE -> {
+                                if (androidx.core.content.ContextCompat.checkSelfPermission(
+                                        this@MainActivity, android.Manifest.permission.CAMERA
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    grants.add(res)
+                                } else {
+                                    needRuntime.add(android.Manifest.permission.CAMERA)
+                                }
+                            }
+                            else -> grants.add(res)
+                        }
+                    }
+                    if (needRuntime.isNotEmpty()) {
+                        androidx.core.app.ActivityCompat.requestPermissions(
+                            this@MainActivity, needRuntime.toTypedArray(), 9002
+                        )
+                    }
+                    if (grants.isNotEmpty()) {
+                        request.grant(grants.toTypedArray())
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun requestStartupPermissionsIfNeeded() {
+        try {
+            val prefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+            if (prefs.getBoolean("startup_perms_prompted_v1", false)) return
+            val candidates = mutableListOf(
+                android.Manifest.permission.RECORD_AUDIO,
+                android.Manifest.permission.CAMERA
+            )
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                candidates.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                candidates.add(android.Manifest.permission.READ_MEDIA_AUDIO)
+            } else {
+                candidates.add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            val missing = candidates.filter {
+                androidx.core.content.ContextCompat.checkSelfPermission(this, it) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            prefs.edit().putBoolean("startup_perms_prompted_v1", true).apply()
+            if (missing.isNotEmpty()) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, missing.toTypedArray(), 9001)
+            }
+        } catch (t: Throwable) {
+            android.util.Log.w("Rushtify", "requestStartupPermissionsIfNeeded: ${t.message}")
+        }
     }
 
     private fun getMimeType(path: String): String {
@@ -661,9 +814,27 @@ class MainActivity : AppCompatActivity() {
         return ""
     }
 
+    private fun isEngineUp(): Boolean {
+        return try {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", 7180), 300); true }
+        } catch (_: Exception) { false }
+    }
+
     private fun handleApiRequest(url: Uri, request: WebResourceRequest): WebResourceResponse? {
         val path = url.path ?: ""
         val prefs = getSharedPreferences("aster_music_prefs", Context.MODE_PRIVATE)
+
+        // Engine Rust berjalan di proses :audio; beri waktu singkat saat start pertama.
+        if (!isEngineUp()) {
+            for (i in 0 until 25) {
+                if (isEngineUp()) break
+                // Bila engine belum hidup (mis. sempat gagal bind), minta service mencoba lagi.
+                if (i == 8) {
+                    try { RushtifyMediaService.retryEngineIfNeeded() } catch (_: Throwable) {}
+                }
+                try { Thread.sleep(200) } catch (_: InterruptedException) { break }
+            }
+        }
 
         // 1. Forward directly to Native Rushtify Rust Server on 127.0.0.1:7180
         try {
@@ -673,11 +844,18 @@ class MainActivity : AppCompatActivity() {
             conn.connectTimeout = 1200
             // Grafik/trending bisa butuh beberapa detik saat cache masih kosong;
             // beri waktu cukup agar engine Rust yang menjawab (bukan fallback).
-            conn.readTimeout = if (path.startsWith("/api/charts") || path.startsWith("/api/trending") || path.startsWith("/api/account/playlists") || path.startsWith("/api/stream") || path.startsWith("/api/proxy-audio")) 25000 else 15000
+            // /api/search bisa lambat saat cold start (TLS/DNS pertama di engine).
+            conn.readTimeout = if (path.startsWith("/api/search")) 30000
+            else if (path.startsWith("/api/charts") || path.startsWith("/api/trending") || path.startsWith("/api/account/playlists") || path.startsWith("/api/stream") || path.startsWith("/api/proxy-audio")) 25000
+            else 15000
             conn.requestMethod = request.method ?: "GET"
 
+            // Content-Length/Transfer-Encoding/Expect tidak boleh ikut disalin:
+            // WebResourceRequest tidak membawa body, sehingga menyalin Content-Length
+            // membuat engine menunggu body yang tak pernah datang.
             request.requestHeaders?.forEach { (k, v) ->
-                if (!k.equals("Host", ignoreCase = true)) {
+                val lk = k.lowercase()
+                if (lk != "host" && lk != "content-length" && lk != "transfer-encoding" && lk != "expect") {
                     conn.setRequestProperty(k, v)
                 }
             }
@@ -1962,11 +2140,12 @@ class MainActivity : AppCompatActivity() {
             })();
         """.trimIndent()
 
-        webView.evaluateJavascript(script, null)
+        if (webViewAlive) webView.evaluateJavascript(script, null)
     }
 
     private fun notifyWebCastState(isConnected: Boolean, deviceName: String) {
         runOnUiThread {
+            if (!webViewAlive) return@runOnUiThread
             webView.evaluateJavascript(
                 "if (window.onAndroidCastStateChanged) { window.onAndroidCastStateChanged($isConnected, '$deviceName'); }",
                 null
@@ -2020,11 +2199,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun callJs(script: String) {
         runOnUiThread {
-            webView.evaluateJavascript(script, null)
+            if (webViewAlive && ::webView.isInitialized) webView.evaluateJavascript(script, null)
         }
     }
 
     override fun onBackPressed() {
+        if (!webViewAlive || !::webView.isInitialized) {
+            super.onBackPressed()
+            return
+        }
         // Handle in-app back (e.g. lyrics stage, modals, or SPA view history)
         webView.evaluateJavascript("""
             (function() {
@@ -2066,41 +2249,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        cancelWebViewDestroy()
+        if (!webViewAlive && rootContainer != null) recreateWebView()
+    }
+
     override fun onResume() {
         super.onResume()
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && webViewAlive) {
             webView.resumeTimers()
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.exit();", null)
+            // Muat ulang favorit/riwayat/playlist dari SQLite: perubahan dari
+            // Mode Sederhana (Compose) atau proses lain langsung terlihat.
+            webView.evaluateJavascript("window.rushtifyRefreshLibrary && window.rushtifyRefreshLibrary();", null)
         }
     }
 
     override fun onPause() {
         super.onPause()
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && webViewAlive) {
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
-            if (lastNotificationPlaying) {
-                webView.resumeTimers()
-            } else {
-                webView.pauseTimers()
-            }
+            webView.pauseTimers()
         }
     }
 
     override fun onStop() {
         super.onStop()
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && webViewAlive) {
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
             try {
                 streamCache.clear()
                 streamCacheTimes.clear()
                 webView.clearCache(false)
                 webView.freeMemory()
-                Runtime.getRuntime().gc()
             } catch (_: Exception) {}
-            if (!lastNotificationPlaying) {
-                webView.pauseTimers()
-            }
+            webView.pauseTimers()
         }
+        // WebView dihancurkan setelah masa tenggang; ExoPlayer + engine tetap hidup di :audio.
+        scheduleWebViewDestroy()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -2109,13 +2296,20 @@ class MainActivity : AppCompatActivity() {
             try {
                 streamCache.clear()
                 streamCacheTimes.clear()
-                webView.clearCache(false)
-                webView.freeMemory()
+                if (webViewAlive && ::webView.isInitialized) {
+                    webView.clearCache(false)
+                    webView.freeMemory()
+                }
             } catch (_: Exception) {}
+            if (level >= TRIM_MEMORY_UI_HIDDEN) destroyWebViewNow()
         }
     }
 
     override fun onDestroy() {
+        cancelWebViewDestroy()
+        try { hybridBridge?.release() } catch (_: Exception) {}
+        hybridBridge = null
+        if (webViewAlive) destroyWebViewNow()
         try {
             if (notificationReceiverRegistered) {
                 unregisterReceiver(notificationActionReceiver)
@@ -2146,6 +2340,15 @@ class MainActivity : AppCompatActivity() {
                 .edit()
                 .putString("app_icon_id", iconId)
                 .apply()
+        }
+
+        @JavascriptInterface
+        fun openLiteComposeUi() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(this@MainActivity, ComposeActivity::class.java))
+                } catch (_: Exception) {}
+            }
         }
 
         @JavascriptInterface
@@ -2207,7 +2410,7 @@ class MainActivity : AppCompatActivity() {
                             })
                             if (tracks.length() >= 30) break
                         }
-                        if (tracks.length() > 0 && ::webView.isInitialized) {
+                        if (tracks.length() > 0 && ::webView.isInitialized && webViewAlive) {
                             val quoted = JSONObject.quote(tracks.toString())
                             webView.post {
                                 webView.evaluateJavascript("window.onNativeYtHistory && window.onNativeYtHistory($quoted);", null)
@@ -2303,6 +2506,217 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // ---------- Hybrid Media3/ExoPlayer bridge (dipakai hybrid-audio.js) ----------
+        @JavascriptInterface
+        fun hybridAvailable(): Boolean = true
+
+        @JavascriptInterface
+        fun hybridPlay(payloadJson: String) { hybridBridge?.play(payloadJson) }
+
+        @JavascriptInterface
+        fun hybridSyncQueue(payloadJson: String) { hybridBridge?.syncQueue(payloadJson) }
+
+        @JavascriptInterface
+        fun hybridResume() { hybridBridge?.resume() }
+
+        @JavascriptInterface
+        fun hybridPause() { hybridBridge?.pause() }
+
+        @JavascriptInterface
+        fun hybridToggle() { hybridBridge?.toggle() }
+
+        @JavascriptInterface
+        fun hybridNext() { hybridBridge?.next() }
+
+        @JavascriptInterface
+        fun hybridPrev() { hybridBridge?.prev() }
+
+        @JavascriptInterface
+        fun hybridSeek(ms: Double) { hybridBridge?.seek(ms) }
+
+        @JavascriptInterface
+        fun hybridStop() { hybridBridge?.stop() }
+
+        @JavascriptInterface
+        fun hybridSetRepeat(mode: String) { hybridBridge?.setRepeat(mode) }
+
+        @JavascriptInterface
+        fun hybridSetShuffle(on: Boolean) { hybridBridge?.setShuffle(on) }
+
+        @JavascriptInterface
+        fun hybridSetVolume(v: Double) { hybridBridge?.setVolume(v) }
+
+        @JavascriptInterface
+        fun hybridSetSpeed(s: Double) { hybridBridge?.setSpeed(s) }
+
+        @JavascriptInterface
+        fun hybridSetPitch(pitch: Double) { hybridBridge?.setPitch(pitch.toFloat()) }
+
+        @JavascriptInterface
+        fun hybridStemDsp(vocal: Int, guitar: Int, bass: Int, drum: Int) {
+            hybridBridge?.setStemDsp(vocal, guitar, bass, drum)
+        }
+
+        @JavascriptInterface
+        fun hybridGetState(): String = hybridBridge?.stateSync() ?: "{}"
+
+        @JavascriptInterface
+        fun nativeTranslate(text: String, targetLang: String): String {
+            if (text.isBlank() || targetLang.isBlank()) return ""
+            val q = try { java.net.URLEncoder.encode(text, "UTF-8") } catch (_: Throwable) { return "" }
+            val tl = try { java.net.URLEncoder.encode(targetLang.lowercase(), "UTF-8") } catch (_: Throwable) { return "" }
+            val srcNorm = text.trim().lowercase()
+
+            fun httpGet(urlStr: String): String {
+                val conn = java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection
+                return try {
+                    conn.requestMethod = "GET"
+                    conn.connectTimeout = 4000
+                    conn.readTimeout = 5000
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+                    conn.setRequestProperty("Accept", "application/json,text/plain,*/*")
+                    if (conn.responseCode !in 200..299) return ""
+                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } finally {
+                    try { conn.disconnect() } catch (_: Throwable) {}
+                }
+            }
+
+            // 1. Mozhi multi-engine cascade (duckduckgo, yandex, bing, reverso)
+            for (engine in listOf("duckduckgo", "yandex", "bing", "reverso")) {
+                try {
+                    val body = httpGet("https://mozhi.aryak.me/api/translate?engine=$engine&from=auto&to=$tl&text=$q")
+                    if (body.isNotBlank()) {
+                        val tr = org.json.JSONObject(body).optString("translated-text", "").trim()
+                        if (tr.isNotEmpty() && tr.lowercase() != srcNorm) return tr
+                    }
+                } catch (_: Throwable) {}
+            }
+
+            // 1.5 Apertium APY for supported Romance/English pairs
+            val apTarget = when (targetLang.lowercase()) {
+                "es" -> "spa"
+                "en" -> "eng"
+                "fr" -> "fra"
+                "it" -> "ita"
+                "pt" -> "por"
+                else -> ""
+            }
+            if (apTarget.isNotEmpty()) {
+                val apSources = when (apTarget) {
+                    "spa" -> listOf("eng", "fra", "ita", "por")
+                    else -> listOf("spa")
+                }
+                for (apSrc in apSources) {
+                    try {
+                        val body = httpGet("https://www.apertium.org/apy/translate?langpair=$apSrc%7C$apTarget&q=$q")
+                        if (body.isNotBlank()) {
+                            val tr = org.json.JSONObject(body)
+                                .optJSONObject("responseData")
+                                ?.optString("translatedText", "")
+                                ?.trim() ?: ""
+                            if (tr.isNotEmpty() && tr.lowercase() != srcNorm) return tr
+                        }
+                    } catch (_: Throwable) {}
+                }
+            }
+
+            // 2. Google Chrome Extension API (clients5)
+            try {
+                val body = httpGet("https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=$tl&q=$q")
+                if (body.isNotBlank()) {
+                    val arr = org.json.JSONArray(body)
+                    val first = arr.opt(0)
+                    val tr = when (first) {
+                        is org.json.JSONArray -> first.optString(0, "").trim()
+                        is String -> first.trim()
+                        else -> ""
+                    }
+                    if (tr.isNotEmpty() && tr.lowercase() != srcNorm) return tr
+                }
+            } catch (_: Throwable) {}
+
+            // 3. Google Translate GTX
+            try {
+                val body = httpGet("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$tl&dt=t&q=$q")
+                if (body.isNotBlank()) {
+                    val outer = org.json.JSONArray(body)
+                    val segs = outer.optJSONArray(0)
+                    if (segs != null) {
+                        val sb = StringBuilder()
+                        for (i in 0 until segs.length()) {
+                            val seg = segs.optJSONArray(i) ?: continue
+                            sb.append(seg.optString(0, ""))
+                        }
+                        val tr = sb.toString().trim()
+                        if (tr.isNotEmpty() && tr.lowercase() != srcNorm) return tr
+                    }
+                }
+            } catch (_: Throwable) {}
+
+            // 4. MyMemory fallback
+            try {
+                val body = httpGet("https://api.mymemory.translated.net/get?q=$q&langpair=en|$tl")
+                if (body.isNotBlank()) {
+                    val tr = org.json.JSONObject(body).optJSONObject("responseData")?.optString("translatedText", "")?.trim() ?: ""
+                    if (tr.isNotEmpty() && !tr.startsWith("MYMEMORY WARNING") && !tr.contains("INVALID SOURCE") && tr.lowercase() != srcNorm) {
+                        return tr
+                    }
+                }
+            } catch (_: Throwable) {}
+
+            return ""
+        }
+
+        // ---------- Request non-GET dari WebView ----------
+        // shouldInterceptRequest tidak pernah membawa body, jadi POST/PUT/PATCH/DELETE
+        // ke /api/* dikirim lewat jembatan ini (dipanggil shim fetch di index.html).
+        // Mengembalikan envelope JSON: {"status":200,"contentType":"...","body":"..."}
+        // atau {"status":0,"error":"..."} bila gagal.
+        @JavascriptInterface
+        fun apiFetch(method: String, pathAndQuery: String, body: String?, contentType: String?): String {
+            val m = method.uppercase()
+            val path = pathAndQuery.substringBefore('?')
+            if (!path.startsWith("/api/") || (m != "POST" && m != "PUT" && m != "PATCH" && m != "DELETE")) {
+                return JSONObject().put("status", 0).put("error", "invalid_request").toString()
+            }
+            // Tunggu engine siap singkat (sama seperti handleApiRequest).
+            if (!isEngineUp()) {
+                for (i in 0 until 25) {
+                    if (isEngineUp()) break
+                    try { Thread.sleep(200) } catch (_: InterruptedException) { break }
+                }
+            }
+            return try {
+                val targetUrl = URL("http://127.0.0.1:7180$pathAndQuery")
+                val conn = targetUrl.openConnection() as HttpURLConnection
+                conn.connectTimeout = 1500
+                conn.readTimeout = 35000
+                conn.requestMethod = m
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", contentType?.takeIf { it.isNotBlank() } ?: "application/json")
+                conn.setRequestProperty("Accept", "application/json")
+                conn.setRequestProperty("Origin", "https://appassets.androidplatform.net")
+                val payload = (body ?: "").toByteArray(Charsets.UTF_8)
+                conn.setFixedLengthStreamingMode(payload.size)
+                conn.outputStream.use { it.write(payload) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = try {
+                    stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                } catch (_: Exception) { "" }
+                val mime = conn.contentType?.split(";")?.get(0)?.trim() ?: "application/json"
+                val out = JSONObject()
+                out.put("status", code)
+                out.put("contentType", mime)
+                out.put("body", text)
+                try { conn.disconnect() } catch (_: Exception) {}
+                out.toString()
+            } catch (t: Throwable) {
+                JSONObject().put("status", 0).put("error", t.message ?: "network_error").toString()
+            }
+        }
+
         @JavascriptInterface
         fun showToast(message: String) {
             runOnUiThread {
@@ -2387,7 +2801,7 @@ class MainActivity : AppCompatActivity() {
                         put("attempts", JSONArray())
                     }
                 }
-                if (::webView.isInitialized) {
+                if (::webView.isInitialized && webViewAlive) {
                     val quotedReq = JSONObject.quote(reqId)
                     val quotedRes = JSONObject.quote(resJson.toString())
                     webView.post {
@@ -2413,6 +2827,9 @@ class MainActivity : AppCompatActivity() {
             // Mulai ulang aplikasi dari awal (database, profil, playlist dimuat ulang).
             runOnUiThread {
                 try {
+                    // Hentikan proses :audio (service foreground + engine) sebelum proses UI di-restart.
+                    try { stopService(android.content.Intent(this@MainActivity, RushtifyMediaService::class.java)) } catch (_: Exception) {}
+                    try { hybridBridge?.stop() } catch (_: Exception) {}
                     val launch = packageManager.getLaunchIntentForPackage(packageName)
                         ?: android.content.Intent(this@MainActivity, MainActivity::class.java)
                     launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)

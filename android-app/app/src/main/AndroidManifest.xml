@@ -11,8 +11,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <!-- Google TV / Android TV features (Not required so phone/tablet works) -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
@@ -49,16 +59,18 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
+        <!-- Service audio Media3 ExoPlayer (1 proses agar tidak dobel ART) -->
         <service
             android:name=".RushtifyMediaService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
-        <!-- Main Launcher Activity (Phones, Tablets & Android TV) -->
+        <!-- Launcher utama: UI Lengkap (Web) + Media3 ExoPlayer (1 proses) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -75,6 +87,15 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Mode Super Ringan: UI Compose native + ExoPlayer (dibuka dari Setelan) -->
+        <activity
+            android:name=".ComposeActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.AsterMusic" />
 
         <!-- 7 Built-in Rushtify Home-Screen Widgets -->
         <receiver android:name=".MiniPlayerWidgetProvider" android:exported="true" android:label="Rushtify Mini (3x1)">

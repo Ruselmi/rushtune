@@ -24,7 +24,7 @@ use innertube::{
     search_youtube_videos,
 };
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -339,25 +339,51 @@ async fn send_json<T: serde::Serialize>(socket: tokio::net::TcpStream, status: u
 }
 
 pub async fn run_rushtify_server(port: u16, db_dir: PathBuf) {
+    let addr = format!("127.0.0.1:{}", port);
+    match TcpListener::bind(&addr).await {
+        Ok(listener) => run_rushtify_server_on(listener, db_dir).await,
+        Err(e) => eprintln!("[Rushtify-Native-Android] Engine gagal bind {}: {}", addr, e),
+    }
+}
+
+/// Server HTTP engine di atas listener yang sudah ter-bind (lihat start_engine_impl).
+async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
+    let addr = listener
+        .local_addr()
+        .map(|a| a.to_string())
+        .unwrap_or_else(|_| "127.0.0.1".to_string());
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
     {
         Ok(c) => c,
-        Err(_) => return,
+        Err(e) => {
+            eprintln!("[Rushtify-Native-Android] HTTP client gagal dibuat: {}", e);
+            return;
+        }
     };
     let stream_client = match reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(15))
         .build()
     {
         Ok(c) => c,
-        Err(_) => return,
+        Err(e) => {
+            eprintln!("[Rushtify-Native-Android] Stream client gagal dibuat: {}", e);
+            return;
+        }
     };
 
     let db_path = db_dir.join("rushtify.db");
     let db = match DatabaseManager::new(&db_path) {
         Ok(d) => d,
-        Err(_) => return,
+        Err(e) => {
+            eprintln!(
+                "[Rushtify-Native-Android] DB gagal dibuka {}: {}",
+                db_path.display(),
+                e
+            );
+            return;
+        }
     };
 
     let downloads_dir = db_dir.join("downloads");
@@ -371,12 +397,6 @@ pub async fn run_rushtify_server(port: u16, db_dir: PathBuf) {
         stream_client,
         party: party::PartyManager::new(),
     });
-
-    let addr = format!("127.0.0.1:{}", port);
-    let listener = match TcpListener::bind(&addr).await {
-        Ok(l) => l,
-        Err(_) => return,
-    };
 
     println!("[Rushtify-Native-Android] Rust Engine running on {}", addr);
 
@@ -404,9 +424,15 @@ pub async fn run_rushtify_server(port: u16, db_dir: PathBuf) {
             let mut raw: Vec<u8> = Vec::with_capacity(8192);
             let mut chunk = [0u8; 8192];
             let header_end = loop {
-                let n = match socket.read(&mut chunk).await {
-                    Ok(0) | Err(_) => return,
-                    Ok(n) => n,
+                let n = match tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
+                    socket.read(&mut chunk),
+                )
+                .await
+                {
+                    Ok(Ok(0)) | Ok(Err(_)) => return,
+                    Ok(Ok(n)) => n,
+                    Err(_) => return, // klien tidak mengirim header lengkap
                 };
                 raw.extend_from_slice(&chunk[..n]);
                 if raw.len() > MAX_HEADER_BYTES {
@@ -482,9 +508,17 @@ pub async fn run_rushtify_server(port: u16, db_dir: PathBuf) {
                 return;
             }
             while body.len() < content_length {
-                let n = match socket.read(&mut chunk).await {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => n,
+                // Jangan menggantung bila klien mengirim Content-Length tanpa body
+                // (dulu menahan task sampai koneksi diputus).
+                let n = match tokio::time::timeout(
+                    std::time::Duration::from_millis(2500),
+                    socket.read(&mut chunk),
+                )
+                .await
+                {
+                    Ok(Ok(0)) | Ok(Err(_)) => break,
+                    Ok(Ok(n)) => n,
+                    Err(_) => break,
                 };
                 body.extend_from_slice(&chunk[..n]);
             }
@@ -548,7 +582,7 @@ async fn handle_request(
                     "status": "ok",
                     "app": "Rushtify",
                     "platform": "Android Native Rust",
-                    "version": "1.0.0"
+                    "version": env!("CARGO_PKG_VERSION")
                 }),
             )
             .await;
@@ -690,8 +724,13 @@ async fn handle_request(
                     .unwrap_or_else(|| "My Playlist".to_string());
                 let description = params.get("description").cloned().unwrap_or_default();
                 let cover_url = params.get("cover_url").cloned().unwrap_or_default();
+                // ID dari klien (opsional) agar ID lokal Web UI = ID SQLite.
+                let requested_id = params.get("id").cloned();
 
-                match state.db.create_playlist(&name, &description, &cover_url) {
+                match state
+                    .db
+                    .create_playlist_with_id(requested_id.as_deref(), &name, &description, &cover_url)
+                {
                     Ok(pl) => send_json(socket, 201, &pl).await,
                     Err(e) => {
                         send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await
@@ -2732,8 +2771,140 @@ async fn handle_request(
             let (code, val) = extras::diagnostics(&state.db);
             send_json(socket, code, &val).await;
         }
-        _ => send_response(socket, 404, "text/plain", b"Not Found").await,
+        _ => {
+            // File unduhan lokal (audio terunduh, lirik .lrc, stem) — dibutuhkan ExoPlayer/WebView.
+            if path.starts_with("/downloads/") && method == "GET" {
+                let rel = &path["/downloads/".len()..];
+                let decoded = match urlencoding::decode(rel) {
+                    Ok(d) => d.into_owned(),
+                    Err(_) => rel.to_string(),
+                };
+                let file_path = match safe_join(&state.downloader.downloads_dir, &decoded) {
+                    Some(p) => p,
+                    None => {
+                        send_response(socket, 403, "text/plain", b"Forbidden").await;
+                        return;
+                    }
+                };
+                if file_path.exists() && file_path.is_file() {
+                    let mime = get_mime_type(&file_path);
+                    if let Ok(file_bytes) = std::fs::read(&file_path) {
+                        let total_len = file_bytes.len();
+                        if let Some(range) = headers.get("range") {
+                            if let Some(range_spec) = range.strip_prefix("bytes=") {
+                                let parts: Vec<&str> = range_spec.split('-').collect();
+                                let start: usize = parts
+                                    .get(0)
+                                    .and_then(|s| s.trim().parse().ok())
+                                    .unwrap_or(0);
+                                let end: usize = parts
+                                    .get(1)
+                                    .and_then(|s| s.trim().parse().ok())
+                                    .unwrap_or(total_len.saturating_sub(1));
+                                let end = end.min(total_len.saturating_sub(1));
+                                if start <= end && start < total_len {
+                                    let chunk = &file_bytes[start..=end];
+                                    let header = format!(
+                                        "HTTP/1.1 206 Partial Content\r\nAccess-Control-Allow-Origin: http://127.0.0.1:7180\r\nAccept-Ranges: bytes\r\nContent-Type: {}\r\nContent-Range: bytes {}-{}/{}\r\nContent-Length: {}\r\n\r\n",
+                                        mime, start, end, total_len, chunk.len()
+                                    );
+                                    let _ = socket.write_all(header.as_bytes()).await;
+                                    let _ = socket.write_all(chunk).await;
+                                    return;
+                                }
+                            }
+                        }
+                        let header = format!(
+                            "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: http://127.0.0.1:7180\r\nAccept-Ranges: bytes\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
+                            mime, total_len
+                        );
+                        let _ = socket.write_all(header.as_bytes()).await;
+                        let _ = socket.write_all(&file_bytes).await;
+                        return;
+                    }
+                }
+                send_response(socket, 404, "text/plain", b"File Not Found in downloads").await;
+                return;
+            }
+            send_response(socket, 404, "text/plain", b"Not Found").await
+        }
     }
+}
+
+fn safe_join(base: &Path, relative: &str) -> Option<PathBuf> {
+    if relative.contains('\0') {
+        return None;
+    }
+    let normalized = relative.replace('\\', "/");
+    if normalized.starts_with('/') || normalized.contains(':') {
+        return None;
+    }
+    if normalized.split('/').any(|seg| seg == ".." || seg == ".") {
+        return None;
+    }
+    let base_canon = base.canonicalize().ok()?;
+    let joined = base_canon.join(normalized.trim_start_matches('/'));
+    let final_path = joined.canonicalize().unwrap_or(joined);
+    if final_path.starts_with(&base_canon) {
+        Some(final_path)
+    } else {
+        None
+    }
+}
+
+fn get_mime_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|s| s.to_str()).unwrap_or("") {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" => "application/javascript; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "lrc" => "text/plain; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "ttf" => "font/ttf",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "webm" => "audio/webm",
+        "ogg" => "audio/ogg",
+        "wav" => "audio/wav",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Folder data privat aplikasi: /data/user/0/<paket>/files.
+/// Nama proses bisa berakhiran ":audio" saat engine berjalan di proses terpisah.
+fn android_app_files_dir() -> PathBuf {
+    let mut pkg = String::new();
+    if let Ok(cmdline) = std::fs::read("/proc/self/cmdline") {
+        let raw = String::from_utf8_lossy(&cmdline);
+        let first = raw.split('\0').next().unwrap_or("").trim();
+        let base = first.split(':').next().unwrap_or("").trim();
+        if !base.is_empty() && !base.contains('/') && !base.contains(' ') {
+            pkg = base.to_string();
+        }
+    }
+    if pkg.is_empty() {
+        pkg = "com.rushtify.musik".to_string();
+    }
+    let candidates = [
+        PathBuf::from(format!("/data/user/0/{}/files", pkg)),
+        PathBuf::from(format!("/data/data/{}/files", pkg)),
+        PathBuf::from("/data/user/0/com.rushtify.musik/files"),
+        PathBuf::from("/data/data/com.rushtify.musik/files"),
+        PathBuf::from("/data/data/com.aster.music/files"),
+    ];
+    for c in candidates {
+        if c.is_dir() || std::fs::create_dir_all(&c).is_ok() {
+            return c;
+        }
+    }
+    PathBuf::from(format!("/data/user/0/{}/files", pkg))
 }
 
 // --- JNI NATIVE EXPORT FOR ANDROID ---
@@ -2743,11 +2914,54 @@ pub extern "C" fn Java_com_aster_music_MainActivity_startRushtifyEngine(
     _class: *mut std::ffi::c_void,
     port: i32,
 ) -> i32 {
+    start_engine_impl(port)
+}
+
+// Engine dijalankan dari proses :audio (RushtifyMediaService) agar tetap hidup
+// ketika WebView / proses UI dibunuh sistem.
+#[no_mangle]
+pub extern "C" fn Java_com_aster_music_RushtifyMediaService_startRushtifyEngine(
+    _env: *mut std::ffi::c_void,
+    _this: *mut std::ffi::c_void,
+    port: i32,
+) -> i32 {
+    start_engine_impl(port)
+}
+
+fn start_engine_impl(port: i32) -> i32 {
     if SERVER_RUNNING.swap(true, Ordering::SeqCst) {
         return 1;
     }
+    if !(1..=65535).contains(&port) {
+        SERVER_RUNNING.store(false, Ordering::SeqCst);
+        return 0;
+    }
+
+    // Bind port di sini (sinkron) supaya hasil ke Kotlin jujur: 0 bila port
+    // sudah dipakai instance lain (mis. APK beta), dan penanda SERVER_RUNNING
+    // langsung dilepas sehingga percobaan berikutnya tidak "nyangkut".
+    let addr = format!("127.0.0.1:{}", port);
+    let std_listener = match std::net::TcpListener::bind(&addr) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("[Rushtify-Native-Android] Engine gagal bind {}: {}", addr, e);
+            SERVER_RUNNING.store(false, Ordering::SeqCst);
+            return 0;
+        }
+    };
+    let _ = std_listener.set_nonblocking(true);
 
     std::thread::spawn(move || {
+        // Penanda selalu dilepas saat server berhenti/error, agar engine bisa
+        // dimulai ulang tanpa restart aplikasi.
+        struct RunningGuard;
+        impl Drop for RunningGuard {
+            fn drop(&mut self) {
+                SERVER_RUNNING.store(false, Ordering::SeqCst);
+            }
+        }
+        let _guard = RunningGuard;
+
         let rt = match tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .max_blocking_threads(4)
@@ -2755,14 +2969,20 @@ pub extern "C" fn Java_com_aster_music_MainActivity_startRushtifyEngine(
             .build()
         {
             Ok(r) => r,
-            Err(_) => return,
+            Err(e) => {
+                eprintln!("[Rushtify-Native-Android] Tokio runtime gagal: {}", e);
+                return;
+            }
         };
 
-        let db_dir = PathBuf::from("/data/data/com.aster.music/files");
+        let db_dir = android_app_files_dir();
         let _ = std::fs::create_dir_all(&db_dir);
 
         rt.block_on(async move {
-            run_rushtify_server(port as u16, db_dir).await;
+            match TcpListener::from_std(std_listener) {
+                Ok(listener) => run_rushtify_server_on(listener, db_dir).await,
+                Err(e) => eprintln!("[Rushtify-Native-Android] Listener tokio gagal: {}", e),
+            }
         });
     });
 

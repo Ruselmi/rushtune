@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 export component PlayerDock inherits Rectangle {
     in-out property <image> track-cover;
     in-out property <string> track-title: "Pilih lagu untuk memutar";
-    in-out property <string> track-artist: "Rushtify Native Engine";
+    in-out property <string> track-artist: "Rushtify";
     in-out property <float> progress: 0.0;
     in-out property <string> time-current: "0:00";
     in-out property <string> time-total: "0:00";
@@ -31,20 +31,20 @@ export component PlayerDock inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
+        padding-left: 18px;
+        padding-right: 18px;
         spacing: 16px;
         alignment: space-between;
 
-        // 1. LEFT: Track Info & Artwork
+        // 1. LEFT: Track Info & Favorite
         HorizontalLayout {
-            spacing: 14px;
+            spacing: 12px;
             alignment: center;
             width: 280px;
 
             Rectangle {
-                width: 52px;
-                height: 52px;
+                width: 48px;
+                height: 48px;
                 border-radius: Theme.radius-sm;
                 clip: true;
                 background: Theme.surface;
@@ -55,8 +55,10 @@ export component PlayerDock inherits Rectangle {
                     image-fit: cover;
                 }
                 if root.track-cover.width == 0 : Text {
-                    text: "🎵";
-                    font-size: 20px;
+                    text: "R";
+                    color: Theme.primary;
+                    font-size: 18px;
+                    font-weight: 900;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -76,13 +78,12 @@ export component PlayerDock inherits Rectangle {
                 }
                 Text {
                     text: root.track-artist;
-                    color: Theme.text-secondary;
+                    color: Theme.text-muted;
                     font-size: 12px;
                     overflow: elide;
                 }
             }
 
-            // Favorite Button (Heart)
             TouchArea {
                 width: 34px;
                 height: 34px;
@@ -90,10 +91,13 @@ export component PlayerDock inherits Rectangle {
                 Rectangle {
                     border-radius: Theme.radius-pill;
                     background: parent.has-hover ? Theme.surface-hover : transparent;
+                    border-width: root.is-favorite ? 1px : 0px;
+                    border-color: Theme.pink;
                     Text {
-                        text: root.is-favorite ? "♥" : "♡";
-                        color: root.is-favorite ? Theme.pink : Theme.text-secondary;
-                        font-size: 18px;
+                        text: root.is-favorite ? "Fav*" : "Fav";
+                        color: root.is-favorite ? Theme.pink : Theme.text-muted;
+                        font-size: 10.5px;
+                        font-weight: 700;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -101,7 +105,7 @@ export component PlayerDock inherits Rectangle {
             }
         }
 
-        // 2. CENTER: Player Controls & Timeline
+        // 2. CENTER: Controls & Timeline
         VerticalLayout {
             alignment: center;
             spacing: 6px;
@@ -109,56 +113,56 @@ export component PlayerDock inherits Rectangle {
 
             HorizontalLayout {
                 alignment: center;
-                spacing: 20px;
+                spacing: 14px;
 
-                // Prev Track
                 TouchArea {
-                    width: 32px;
-                    height: 32px;
+                    width: 44px;
+                    height: 30px;
                     clicked => { root.prev-clicked(); }
                     Rectangle {
                         border-radius: Theme.radius-pill;
                         background: parent.has-hover ? Theme.surface-hover : transparent;
                         Text {
-                            text: "⏮";
-                            color: Theme.text-primary;
-                            font-size: 15px;
+                            text: "Prev";
+                            color: Theme.text-secondary;
+                            font-size: 11px;
+                            font-weight: 600;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
                     }
                 }
 
-                // Play / Pause Circle
                 TouchArea {
-                    width: 42px;
-                    height: 42px;
+                    width: 40px;
+                    height: 40px;
                     clicked => { root.play-pause-clicked(); }
                     Rectangle {
-                        border-radius: Theme.radius-pill;
-                        background: Theme.text-primary;
+                        border-radius: 20px;
+                        background: Theme.primary;
                         Text {
-                            text: root.is-playing ? "⏸" : "▶";
-                            color: #000000;
-                            font-size: 16px;
+                            text: root.is-playing ? "II" : ">";
+                            color: #06170c;
+                            font-size: 14px;
+                            font-weight: 900;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
                     }
                 }
 
-                // Next Track
                 TouchArea {
-                    width: 32px;
-                    height: 32px;
+                    width: 44px;
+                    height: 30px;
                     clicked => { root.next-clicked(); }
                     Rectangle {
                         border-radius: Theme.radius-pill;
                         background: parent.has-hover ? Theme.surface-hover : transparent;
                         Text {
-                            text: "⏭";
-                            color: Theme.text-primary;
-                            font-size: 15px;
+                            text: "Next";
+                            color: Theme.text-secondary;
+                            font-size: 11px;
+                            font-weight: 600;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
@@ -166,12 +170,11 @@ export component PlayerDock inherits Rectangle {
                 }
             }
 
-            // Timeline Track
             HorizontalLayout {
-                spacing: 12px;
+                spacing: 10px;
                 alignment: center;
-                padding-left: 20px;
-                padding-right: 20px;
+                padding-left: 16px;
+                padding-right: 16px;
 
                 Text {
                     text: root.time-current;
@@ -180,14 +183,14 @@ export component PlayerDock inherits Rectangle {
                 }
 
                 timeline-touch := TouchArea {
-                    height: 16px;
+                    height: 14px;
                     horizontal-stretch: 1;
                     clicked => {
                         root.seek(timeline-touch.mouse-x / timeline-touch.width);
                     }
 
                     Rectangle {
-                        y: 6px;
+                        y: 5px;
                         height: 4px;
                         border-radius: Theme.radius-pill;
                         background: #ffffff26;
@@ -210,89 +213,56 @@ export component PlayerDock inherits Rectangle {
             }
         }
 
-        // 3. RIGHT: Actions (Aster Sing, Lyrics, DSP)
+        // 3. RIGHT: Clean pill actions
         HorizontalLayout {
-            spacing: 12px;
-            alignment: center;
-            width: 280px;
+            spacing: 8px;
+            alignment: end;
+            width: 260px;
 
-            // Aster Sing Button
             TouchArea {
-                height: 34px;
+                height: 32px;
                 clicked => { root.aster-sing-clicked(); }
                 Rectangle {
-                    border-radius: Theme.radius-sm;
+                    border-radius: Theme.radius-pill;
                     border-width: 1px;
                     border-color: Theme.border;
-                    background: parent.has-hover ? Theme.surface-hover : transparent;
-
+                    background: parent.has-hover ? Theme.surface-hover : Theme.surface;
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 6px;
+                        padding-left: 12px; padding-right: 12px;
                         alignment: center;
-                        Text { text: "🎤"; font-size: 13px; vertical-alignment: center; }
-                        Text {
-                            text: "Aster Sing";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: Theme.text-primary;
-                            vertical-alignment: center;
-                        }
+                        Text { text: "Vokal"; font-size: 11.5px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
                     }
                 }
             }
 
-            // Download Button
             TouchArea {
-                height: 34px;
+                height: 32px;
                 clicked => { root.download-clicked(); }
                 Rectangle {
-                    border-radius: Theme.radius-sm;
+                    border-radius: Theme.radius-pill;
                     border-width: 1px;
                     border-color: Theme.border;
-                    background: parent.has-hover ? Theme.surface-hover : transparent;
-
+                    background: parent.has-hover ? Theme.surface-hover : Theme.surface;
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 6px;
+                        padding-left: 12px; padding-right: 12px;
                         alignment: center;
-                        Text { text: "📥"; font-size: 13px; vertical-alignment: center; }
-                        Text {
-                            text: "Unduh";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: Theme.text-primary;
-                            vertical-alignment: center;
-                        }
+                        Text { text: "Unduh"; font-size: 11.5px; font-weight: 600; color: Theme.text-primary; vertical-alignment: center; }
                     }
                 }
             }
 
-            // Lyrics AMLL Button
             TouchArea {
-                height: 34px;
+                height: 32px;
                 clicked => { root.lyrics-clicked(); }
                 Rectangle {
-                    border-radius: Theme.radius-sm;
+                    border-radius: Theme.radius-pill;
                     border-width: 1px;
-                    border-color: Theme.border;
-                    background: parent.has-hover ? Theme.surface-hover : transparent;
-
+                    border-color: Theme.primary;
+                    background: parent.has-hover ? Theme.surface-hover : Theme.surface;
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 6px;
+                        padding-left: 12px; padding-right: 12px;
                         alignment: center;
-                        Text { text: "💬"; font-size: 13px; vertical-alignment: center; }
-                        Text {
-                            text: "Lirik";
-                            font-size: 12px;
-                            font-weight: 600;
-                            color: Theme.text-primary;
-                            vertical-alignment: center;
-                        }
+                        Text { text: "Lirik"; font-size: 11.5px; font-weight: 700; color: Theme.primary; vertical-alignment: center; }
                     }
                 }
             }

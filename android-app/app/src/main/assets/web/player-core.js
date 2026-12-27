@@ -28,10 +28,15 @@ if (typeof window !== 'undefined') {
   window.rushtifyInvalidateDownloads = () => { __downloadsCache.at = 0; __downloadsCache.data = null; };
 }
 
+import { NativeAudioElement } from './hybrid-audio.js';
+
 export class PlayerCore {
   constructor(options = {}) {
     const { onTimeUpdate, onTrackChange, onStateChange, onLoading, onQueueUpdate, onSpeedChange, onTrackSkipped } = options;
-    this.audio = new Audio();
+    const __hybridBridge = (typeof window !== 'undefined' && window.AndroidApp) ? window.AndroidApp : null;
+    this.hybrid = !!(__hybridBridge && typeof __hybridBridge.hybridAvailable === 'function' && __hybridBridge.hybridAvailable());
+    this.audio = this.hybrid ? new NativeAudioElement() : new Audio();
+    if (this.hybrid) this.audio.attach(this);
     this.crossfadeDeck = new Audio();
     this.crossfadeDeck.crossOrigin = 'anonymous';
     this.crossfadeDeck.preload = 'auto';
@@ -61,6 +66,7 @@ export class PlayerCore {
     this.currentTrack = null;
     this.queue = [];
     this.queueIndex = -1;
+    this._hybridOrder = [];
     try {
       const fq = JSON.parse(localStorage.getItem('rushtify_fixed_queue') || '[]');
       this.fixedQueue = Array.isArray(fq) ? fq : [];
@@ -340,6 +346,7 @@ export class PlayerCore {
   }
 
   async checkCrossfadeTrigger(curSec, durSec) {
+    if (this.hybrid) return;
     if (!durSec || durSec <= 8 || this.crossfading) return;
     const remaining = durSec - curSec;
     const upcoming = this.getUpcomingTrackInfo();
@@ -531,6 +538,7 @@ export class PlayerCore {
   }
 
   async getCachedAudioSrc(trackId) {
+    if (this.hybrid) return null;
     if (!trackId) return null;
     if (this.blobUrlCache.has(trackId)) {
       const existingUrl = this.blobUrlCache.get(trackId);
@@ -754,6 +762,7 @@ export class PlayerCore {
   }
 
   async preloadNextInQueue() {
+    if (this.hybrid) return;
     const maxTargets = await this.canPreloadSafely();
     if (maxTargets <= 0) return;
     const candidates = [
@@ -800,6 +809,7 @@ export class PlayerCore {
   }
 
   async cacheTrack(track, opts = {}) {
+    if (this.hybrid) return;
     if (!track || !track.id) return;
     const tier = opts.tier === 'fixed' ? 'fixed' : 'temp';
     if (this.downloadedMap.has(track.id)) return;
@@ -1292,6 +1302,17 @@ export class PlayerCore {
 
   // --- SQLITE DATABASE BIDIRECTIONAL SYNC ---
   async syncWithSqliteDb() {
+    // Cegah dua sinkronisasi berjalan bersamaan (mis. saat aplikasi kembali
+    // aktif berbarengan dengan sinkron pasca-login): keduanya berbagi hasil.
+    if (this._syncInFlight) return this._syncInFlight;
+    const run = this._syncWithSqliteDbInner().finally(() => {
+      if (this._syncInFlight === run) this._syncInFlight = null;
+    });
+    this._syncInFlight = run;
+    return run;
+  }
+
+  async _syncWithSqliteDbInner() {
     // Tunggu pemeriksaan identitas instalasi selesai lebih dulu. Tanpa ini,
     // favorit/riwayat dari localStorage lama (profil WebView yang sama) bisa
     // terkirim ke database instalasi baru sebelum sempat dibersihkan.
@@ -1359,50 +1380,101 @@ export class PlayerCore {
 
       if (favRes && favRes.ok) {
         const dbFavs = await favRes.json();
-        if (Array.isArray(dbFavs) && dbFavs.length > 0) {
-          // Normalize SQLite favorites to UI track format
-          this.favorites = dbFavs.map(f => ({
-            id: f.track_id || f.id,
-            title: f.title,
-            artist: f.artist,
-            duration: f.duration,
-            thumbnail: f.thumbnail
-          }));
+        if (Array.isArray(dbFavs)) {
+          // SQLite adalah sumber utama: daftar favorit di DB selalu menimpa
+          // salinan localStorage, termasuk saat DB kosong (favorit dihapus
+          // dari UI lain, mis. Mode Sederhana). Jadi favorit yang sudah
+          // dihapus tidak "hidup lagi", dan favorit baru dari UI lain langsung
+          // terlihat di sini.
+          this.favorites = dbFavs
+            .map(f => ({
+              id: f.track_id || f.id,
+              title: f.title,
+              artist: f.artist,
+              duration: f.duration,
+              thumbnail: f.thumbnail
+            }))
+            .filter(t => t.id);
           this.saveLibraryData();
-        } else if (this.favorites.length > 0) {
-          // Push initial favorites to SQLite
-          for (const fav of this.favorites) {
-            fetch('/api/db/favorites', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                track_id: fav.id,
-                title: fav.title,
-                artist: fav.artist,
-                duration: fav.duration || '',
-                thumbnail: fav.thumbnail || ''
-              })
-            }).catch(() => {});
-          }
         }
       }
 
       if (plsRes && plsRes.ok) {
         const dbPls = await plsRes.json();
-        if (Array.isArray(dbPls) && dbPls.length > 0) {
-          // For each playlist, load tracks from SQLite
+        if (Array.isArray(dbPls)) {
+          // Playlist lokal yang belum ada di SQLite (mis. dibuat saat engine
+          // sibuk, atau dibuat versi lama yang ID-nya berbeda dari ID server)
+          // dikirim dulu ke SQLite supaya lagu-lagunya tidak hilang saat
+          // daftar DB menimpa salinan localStorage.
+          const dbIds = new Set(dbPls.map(p => p && p.id).filter(Boolean));
+          const claimed = new Set();
+          const localOnly = (Array.isArray(this.playlists) ? this.playlists : [])
+            .filter(p => p && p.id && !dbIds.has(p.id))
+            .filter(p => (Array.isArray(p.tracks) && p.tracks.length > 0) ||
+              (p.created_at && (Date.now() - Date.parse(p.created_at)) < 24 * 60 * 60 * 1000));
+          for (const lp of localOnly) {
+            try {
+              // Cocokkan dulu dengan playlist DB yang namanya sama dan masih
+              // kosong (sisa bug ID lama: playlist DB ada tetapi lagunya
+              // tersimpan di ID lokal yang berbeda).
+              let target = dbPls.find(dp => dp && dp.name === lp.name && Number(dp.track_count || 0) === 0 && !claimed.has(dp.id));
+              let targetId = target ? target.id : '';
+              if (!targetId) {
+                const cr = await fetch('/api/db/playlists', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ id: lp.id, name: lp.name || 'Playlist Baru', description: lp.description || '', cover_url: lp.cover_url || '' })
+                }).catch(() => null);
+                const created = cr && cr.ok ? await cr.json().catch(() => null) : null;
+                if (!created || !created.id) continue;
+                target = dbPls.find(dp => dp && dp.id === created.id);
+                if (!target) {
+                  target = {
+                    id: created.id,
+                    name: created.name || lp.name || 'Playlist Baru',
+                    description: created.description || lp.description || '',
+                    cover_url: created.cover_url || '',
+                    track_count: 0,
+                    created_at: created.created_at || 0
+                  };
+                  dbPls.unshift(target);
+                }
+                dbIds.add(target.id);
+                targetId = target.id;
+              }
+              claimed.add(targetId);
+              const tracks = Array.isArray(lp.tracks) ? lp.tracks : [];
+              for (const t of tracks) {
+                if (!t || !(t.id || t.track_id)) continue;
+                await fetch('/api/db/playlist-tracks', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    playlist_id: targetId,
+                    track_id: t.id || t.track_id,
+                    title: t.title || '',
+                    artist: t.artist || '',
+                    duration: t.duration || '',
+                    thumbnail: t.thumbnail || ''
+                  })
+                }).catch(() => {});
+              }
+            } catch (_) {}
+          }
+          // Muat lagu tiap playlist dari SQLite (sumber utama).
           for (const pl of dbPls) {
             try {
               const trkRes = await fetch(`/api/db/playlist-tracks?id=${encodeURIComponent(pl.id)}`);
               if (trkRes.ok) {
                 const trks = await trkRes.json();
                 pl.tracks = (trks || []).map(t => ({
-                  id: t.track_id,
+                  id: t.track_id || t.id,
                   title: t.title,
                   artist: t.artist,
                   duration: t.duration,
                   thumbnail: t.thumbnail
-                }));
+                })).filter(t => t.id);
+                pl.track_count = pl.tracks.length;
               }
             } catch (_) {}
           }
@@ -1427,7 +1499,8 @@ export class PlayerCore {
     const plName = name.trim() || 'Playlist Baru';
     const plDesc = description.trim();
     const newPlaylist = {
-      id: 'pl_' + Date.now(),
+      // ID unik (dengan akhiran acak agar dua playlist di milidetik yang sama tidak bentrok).
+      id: 'pl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       name: plName,
       description: plDesc,
       created_at: new Date().toISOString(),
@@ -1436,12 +1509,47 @@ export class PlayerCore {
     this.playlists.unshift(newPlaylist);
     this.saveLibraryData();
 
-    // Persist to SQLite
-    fetch('/api/db/playlists', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: plName, description: plDesc })
-    }).catch(() => {});
+    // Simpan ke SQLite dengan ID yang sama (ID ikut dikirim). Bila engine
+    // lama mengabaikan ID dan mengembalikan ID lain, playlist lokal
+    // dipindahkan ke ID server dan lagu yang sempat ditambahkan ikut dikirim
+    // ulang supaya tidak hilang saat sinkronisasi berikutnya.
+    const persist = async () => {
+      try {
+        const res = await fetch('/api/db/playlists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: newPlaylist.id, name: plName, description: plDesc })
+        });
+        if (!res.ok) return;
+        const created = await res.json().catch(() => null);
+        if (!created || !created.id) return;
+        if (!this.playlists.includes(newPlaylist)) {
+          // Sudah dihapus pengguna sebelum server selesai membuatnya.
+          fetch(`/api/db/playlists?id=${encodeURIComponent(created.id)}`, { method: 'DELETE' }).catch(() => {});
+          return;
+        }
+        if (created.id === newPlaylist.id) return;
+        newPlaylist.id = created.id;
+        this.saveLibraryData();
+        const tracks = Array.isArray(newPlaylist.tracks) ? newPlaylist.tracks.slice() : [];
+        for (const t of tracks) {
+          if (!t || !(t.id || t.track_id)) continue;
+          await fetch('/api/db/playlist-tracks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              playlist_id: created.id,
+              track_id: t.id || t.track_id,
+              title: t.title || '',
+              artist: t.artist || '',
+              duration: t.duration || '',
+              thumbnail: t.thumbnail || ''
+            })
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    };
+    persist();
 
     return newPlaylist;
   }
@@ -1590,6 +1698,7 @@ export class PlayerCore {
 
   // --- WEB AUDIO API & EQUALIZER ---
   ensureAudioContext() {
+    if (this.hybrid) return;
     if (this.ctx) {
       if (this.ctx.state === 'suspended') {
         this.ctx.resume();
@@ -1708,6 +1817,13 @@ export class PlayerCore {
     }
     // Allow up to 2.0 (200% Dominant Vocal Boost)
     this.vocalLevel = Math.max(0, Math.min(2.0, parseFloat(level) || 0));
+    if (!this._stems) this._stems = { vocal: 100, guitar: 100, bass: 100, drum: 100 };
+    this._stems.vocal = Math.round(this.vocalLevel * 100);
+    if (typeof window !== 'undefined' && window.AndroidApp && typeof window.AndroidApp.hybridStemDsp === 'function') {
+      try {
+        window.AndroidApp.hybridStemDsp(this._stems.vocal, this._stems.guitar, this._stems.bass, this._stems.drum);
+      } catch (_) {}
+    }
     if (this.ctx && this.vocalDryGain && this.vocalWetGain) {
       const now = this.ctx.currentTime;
       // Exponential / smooth crossfade between original stereo and karaoke center-cancellation
@@ -1747,13 +1863,16 @@ export class PlayerCore {
 
   setPitchTranspose(semitones) {
     this.pitchTranspose = Math.max(-12, Math.min(12, parseInt(semitones) || 0));
+    const factor = Math.pow(2, this.pitchTranspose / 12);
+    if (typeof window !== 'undefined' && window.AndroidApp && typeof window.AndroidApp.hybridSetPitch === 'function') {
+      try { window.AndroidApp.hybridSetPitch(factor); } catch (_) {}
+    }
     if (this.audio) {
       if (this.pitchTranspose === 0) {
         this.audio.preservesPitch = true;
         this.audio.playbackRate = this.trackSpeed || 1.0;
       } else {
         this.audio.preservesPitch = false;
-        const factor = Math.pow(2, this.pitchTranspose / 12);
         this.audio.playbackRate = (this.trackSpeed || 1.0) * factor;
       }
     }
@@ -1968,37 +2087,41 @@ export class PlayerCore {
   }
 
   setCustomStems({ vocal, guitar, bass, drum }) {
+    if (!this._stems) this._stems = { vocal: 100, guitar: 100, bass: 100, drum: 100 };
+    if (vocal !== undefined) this._stems.vocal = Math.round(vocal);
+    if (guitar !== undefined) this._stems.guitar = Math.round(guitar);
+    if (bass !== undefined) this._stems.bass = Math.round(bass);
+    if (drum !== undefined) this._stems.drum = Math.round(drum);
+    const { vocal: v, guitar: g, bass: b, drum: d } = this._stems;
+    if (typeof window !== 'undefined' && window.AndroidApp && typeof window.AndroidApp.hybridStemDsp === 'function') {
+      try { window.AndroidApp.hybridStemDsp(v, g, b, d); } catch (_) {}
+    }
     const isMobileOrAndroid = (typeof window !== 'undefined') && (
       window.location.search.includes('platform=android') ||
       window.innerWidth <= 768 ||
       (typeof document !== 'undefined' && document.documentElement.classList.contains('perf-lite'))
     );
-    const needsDsp = !isMobileOrAndroid ||
-      (Array.isArray(this.eqGains) && this.eqGains.some(g => Math.abs(g) > 0.1)) ||
+    const anyStemChanged = v !== 100 || g !== 100 || b !== 100 || d !== 100;
+    const needsDsp = !isMobileOrAndroid || anyStemChanged ||
+      (Array.isArray(this.eqGains) && this.eqGains.some(x => Math.abs(x) > 0.1)) ||
       (this.volumeBooster && this.volumeBooster > 1.01) ||
       (typeof this.vocalLevel === 'number' && this.vocalLevel < 0.99);
-    if (needsDsp) {
-      this.ensureAudioContext();
-    }
-    if (vocal !== undefined) {
-      this.setVocalLevel(vocal / 100.0);
-    }
-    // Bass band: index 0 (60Hz) & 1 (250Hz)
+    if (needsDsp) this.ensureAudioContext();
+    if (vocal !== undefined) this.setVocalLevel(vocal / 100.0);
+    // 100% = 0 dB netral, 0% = -24 dB potong kuat, 200% = +8 dB boost
+    const toDb = (pct) => pct <= 100 ? ((pct - 100) / 100.0) * 24.0 : ((pct - 100) / 100.0) * 8.0;
     if (bass !== undefined && this.eqBands && this.eqBands[0]) {
-      const db = (bass / 100.0) * 18.0 - 12.0; // 0% = -12dB (cut), 100% = +6dB
+      const db = toDb(bass);
       this.setEqBand(0, db);
-      this.setEqBand(1, db * 0.7);
+      this.setEqBand(1, db * 0.75);
     }
-    // Guitar & Piano midrange: index 2 (1kHz)
     if (guitar !== undefined && this.eqBands && this.eqBands[2]) {
-      const db = (guitar / 100.0) * 18.0 - 12.0;
-      this.setEqBand(2, db);
+      this.setEqBand(2, toDb(guitar));
     }
-    // Drums & Percussion: index 3 (4kHz) & index 4 (14kHz)
     if (drum !== undefined && this.eqBands && this.eqBands[3]) {
-      const db = (drum / 100.0) * 18.0 - 12.0;
+      const db = toDb(drum);
       this.setEqBand(3, db);
-      this.setEqBand(4, db);
+      this.setEqBand(4, db * 0.85);
     }
   }
 
@@ -2192,8 +2315,10 @@ export class PlayerCore {
     const durSec = (this.audio.duration && !isNaN(this.audio.duration)) ? this.audio.duration : this.parseDurationSec(this.currentTrack?.duration);
     const durMs = durSec * 1000;
     this.onTimeUpdate(timeMs, durMs);
-    this.checkSponsorBlockSkip(curSec);
-    this.checkCrossfadeTrigger(curSec, durSec);
+    if (!this.hybrid) {
+      this.checkSponsorBlockSkip(curSec);
+      this.checkCrossfadeTrigger(curSec, durSec);
+    }
 
     const now = performance.now ? performance.now() : Date.now();
     if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession && durSec > 0 && (!this._lastMediaSessionUpdate || (now - this._lastMediaSessionUpdate) >= 1000)) {
@@ -2209,7 +2334,7 @@ export class PlayerCore {
 
     // Auto-advance safeguard jika durasi habis atau audio ended
     const isAtEnd = (durSec > 5 && this.audio.currentTime > 0 && (durSec - this.audio.currentTime) <= 0.4);
-    if ((this.audio.ended || isAtEnd) && !this.isHandlingEnd && this.isPlaying) {
+    if (!this.hybrid && (this.audio.ended || isAtEnd) && !this.isHandlingEnd && this.isPlaying) {
       this.handleTrackEnd();
     }
   }
@@ -2326,16 +2451,8 @@ export class PlayerCore {
     this.shuffleMode = !this.shuffleMode;
     try { localStorage.setItem('rushtify_shuffle_mode', String(this.shuffleMode)); } catch (e) {}
     this._internalAdvance = true;
-    // 0. Prioritas tertinggi: Daftar Musik (Fix) yang diatur pengguna
-    if (Array.isArray(this.fixedQueue) && this.fixedQueue.length > 0) {
-      const nextFixed = this.fixedQueue.shift();
-      this.saveFixedQueue();
-      if (nextFixed) {
-        this.playTrack(nextFixed, false);
-        this.onQueueUpdate(this.queue, this.queueIndex);
-        return;
-      }
-    }
+    // Mengubah mode acak tidak boleh memutar/menggeser Daftar Musik Fix.
+    // Hanya urutan calon yang diacak; lagu aktif tetap di depan.
     if (this.shuffleMode && this.queue.length > 1) {
       const cur = this.queue[this.queueIndex];
       const rest = this.queue.filter((_, i) => i !== this.queueIndex);
@@ -2344,6 +2461,8 @@ export class PlayerCore {
       this.queueIndex = 0;
       this.onQueueUpdate(this.queue, this.queueIndex);
     }
+    this._syncHybridModes();
+    this._syncNativeQueue();
     return this.shuffleMode;
   }
 
@@ -2355,6 +2474,7 @@ export class PlayerCore {
     } else {
       this.repeatMode = 'off';
     }
+    this._syncHybridModes();
     return this.repeatMode;
   }
 
@@ -2502,6 +2622,7 @@ export class PlayerCore {
   }
 
   notifyAndroidApp() {
+    if (this.hybrid) return;
     if (window.AndroidApp && typeof window.AndroidApp.onPlaybackStateChanged === 'function') {
       try {
         const t = this.currentTrack;
@@ -2544,6 +2665,7 @@ export class PlayerCore {
 
   // --- ZERO DELAY PRE-RESOLVING QUEUE ENGINE ---
   async preResolveUpcoming() {
+    if (this.hybrid) return;
     if (this.queue.length <= 1) return;
     const targets = [this.queueIndex + 1, this.queueIndex + 2];
     for (const idx of targets) {
@@ -2586,6 +2708,7 @@ export class PlayerCore {
               thumbnail: data.thumbnail
             });
             this.audio.src = `/api/proxy-audio?url=${encodeURIComponent(data.streamUrl)}`;
+            if (this.hybrid) this.audio._setPendingPayload(this._hybridQueuePayload(true, 0));
             await this.audio.play();
             return;
           }
@@ -2595,14 +2718,15 @@ export class PlayerCore {
       // Step 2: Search for an alternate playable upload/ID of the same song
       if (failCount <= 2 && erroredTrack.title) {
         const q = encodeURIComponent(`${erroredTrack.title} ${erroredTrack.artist || ''} audio`.trim());
-        const sRes = await fetch(`/api/search?q=${q}&filter=songs`);
+        const sRes = await fetch(`/api/search?q=${q}`);
         if (this.activePlayId !== playSession) return;
         if (sRes.ok) {
           const sData = await sRes.json();
           const normTitle = (erroredTrack.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
           const normArtist = (erroredTrack.artist || '').toLowerCase().replace(/\s*-\s*topic$/i, '').trim();
           const artistTokens = normArtist.split(/\s+/).filter(w => w.length >= 2);
-          const alt = (sData.results || []).find(item => {
+          const candidates = Array.isArray(sData.tracks) ? sData.tracks : (Array.isArray(sData.results) ? sData.results : []);
+          const alt = candidates.find(item => {
             if (!item || !item.id || item.id === erroredTrack.id || item.id === erroredTrack._triedAltId) return false;
             const itemTitle = (item.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             const itemArtist = (item.artist || '').toLowerCase();
@@ -2614,6 +2738,16 @@ export class PlayerCore {
             erroredTrack._triedAltId = alt.id;
             console.log('[PlayerCore] Retrying with alternate match:', alt.id, alt.title);
             this.audio.src = `/api/proxy-audio?id=${encodeURIComponent(alt.id)}&title=${encodeURIComponent(alt.title || erroredTrack.title)}&artist=${encodeURIComponent(alt.artist || erroredTrack.artist || '')}`;
+            if (this.hybrid) {
+              const q = Array.isArray(this.queue) ? this.queue : [];
+              let i = (this.queueIndex >= 0 && this.queueIndex < q.length && q[this.queueIndex] && q[this.queueIndex].id === erroredTrack.id) ? this.queueIndex : q.findIndex(t => t && t.id === erroredTrack.id);
+              const altTrack = Object.assign({}, erroredTrack, { id: alt.id, title: alt.title || erroredTrack.title, artist: alt.artist || erroredTrack.artist || '', thumbnail: alt.thumbnail || erroredTrack.thumbnail || '' });
+              delete altTrack._failStep; delete altTrack._triedAltId;
+              if (i >= 0) this.queue[i] = altTrack; else { this.queue.push(altTrack); i = this.queue.length - 1; }
+              this.queueIndex = i;
+              this.currentTrack = altTrack;
+              this.audio._setPendingPayload(this._hybridQueuePayload(true, 0));
+            }
             await this.audio.play();
             return;
           }
@@ -2748,7 +2882,7 @@ export class PlayerCore {
       this.queueIndex = queueIndexHint;
       this.onQueueUpdate(this.queue, this.queueIndex);
     } else if (addToQueue) {
-      const existingIdx = this.queue.findIndex(t => (t.id && t.id === track.id) || (t.title && t.title === track.title));
+      const existingIdx = this.queue.findIndex(t => this._sameTrack(t, track));
       if (existingIdx >= 0) {
         this.queueIndex = existingIdx;
       } else {
@@ -2758,7 +2892,7 @@ export class PlayerCore {
       }
       this.onQueueUpdate(this.queue, this.queueIndex);
     } else {
-      const existingIdx = this.queue.findIndex(t => (t.id && track.id && t.id === track.id) || (t.title && track.title && t.title.toLowerCase() === track.title.toLowerCase()));
+      const existingIdx = this.queue.findIndex(t => this._sameTrack(t, track));
       if (existingIdx >= 0) {
         this.queueIndex = existingIdx;
       } else if (this.queue.length === 0) {
@@ -2779,6 +2913,7 @@ export class PlayerCore {
       playedFromLocal = true;
     } else if (track.id && this.settings.offlineCacheFirst !== false) {
       const cachedSrc = await this.getCachedAudioSrc(track.id);
+      if (this.activePlayId !== playSession) return;
       if (cachedSrc) {
         targetSrc = cachedSrc;
         playedFromLocal = true;
@@ -2818,6 +2953,10 @@ export class PlayerCore {
       playedFromLocal, playCount, session: playSession,
       ctxState: this.ctx ? this.ctx.state : 'none'
     }));
+    if (this.hybrid) {
+      // Hybrid Media3: ExoPlayer (proses :audio) memutar antrean ini; <audio> hanya virtual.
+      this.audio._setPendingPayload(this._hybridQueuePayload(true, 0));
+    }
     try {
       this.audio.pause();
     } catch (_) {}
@@ -2831,9 +2970,9 @@ export class PlayerCore {
             this._consecutiveErrors = 0;
             this.isLoading = false;
             this.onLoading(false);
-            this.smoothFadeIn(320);
+            if (!this.hybrid) this.smoothFadeIn(320);
             this.updateMediaSession(this.currentTrack);
-            if (!playedFromLocal && (this.settings.offlineCacheFirst !== false || playCount >= 2 || this.settings.autoCacheFavorites)) {
+            if (!this.hybrid && !playedFromLocal && (this.settings.offlineCacheFirst !== false || playCount >= 2 || this.settings.autoCacheFavorites)) {
               this.cacheTrack(this.currentTrack);
             }
             this.preResolveUpcoming();
@@ -2893,37 +3032,14 @@ export class PlayerCore {
   }
 
   // --- QUEUE MANAGEMENT ---
+  // "Tambah ke antrean" = masukkan ke Daftar Musik Fix (prioritas diputar lebih
+  // dulu oleh next() dan ExoPlayer), BUKAN ke Calon Daftar Musik.
   addToQueueNext(track) {
-    if (!track) return;
-    const t = this.cleanTrack(track);
-    // Remove if already in queue (except if currently playing)
-    const existingIdx = this.queue.findIndex(q => (t.id && q.id === t.id) || (q.title === t.title));
-    if (existingIdx >= 0) {
-      if (existingIdx === this.queueIndex) return; // Currently playing
-      this.queue.splice(existingIdx, 1);
-      if (existingIdx < this.queueIndex) {
-        this.queueIndex--;
-      }
-    }
-    const insertAt = this.queueIndex >= 0 ? this.queueIndex + 1 : this.queue.length;
-    this.queue.splice(insertAt, 0, t);
-    this.onQueueUpdate(this.queue, this.queueIndex);
+    this.addToFixedQueue(track, true);
   }
 
   addToQueueEnd(track) {
-    if (!track) return;
-    const t = this.cleanTrack(track);
-    // Remove if already in queue (except if currently playing)
-    const existingIdx = this.queue.findIndex(q => (t.id && q.id === t.id) || (q.title === t.title));
-    if (existingIdx >= 0) {
-      if (existingIdx === this.queueIndex) return;
-      this.queue.splice(existingIdx, 1);
-      if (existingIdx < this.queueIndex) {
-        this.queueIndex--;
-      }
-    }
-    this.queue.push(t);
-    this.onQueueUpdate(this.queue, this.queueIndex);
+    this.addToFixedQueue(track, false);
   }
 
   removeFromQueue(index) {
@@ -2934,8 +3050,10 @@ export class PlayerCore {
     } else if (index === this.queueIndex && this.queue.length > 0) {
       this.queueIndex = Math.min(this.queueIndex, this.queue.length - 1);
       this.playTrack(this.queue[this.queueIndex], false);
+      return;
     }
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   moveInQueue(fromIdx, toIdx) {
@@ -2954,6 +3072,7 @@ export class PlayerCore {
     }
 
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
     return true;
   }
 
@@ -2965,6 +3084,7 @@ export class PlayerCore {
       this.queueIndex = -1;
     }
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   shuffleUpcoming() {
@@ -2977,6 +3097,7 @@ export class PlayerCore {
     }
     this.queue = [...head, ...upcoming];
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   clearQueue() {
@@ -2988,6 +3109,7 @@ export class PlayerCore {
       this.queueIndex = -1;
     }
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   // Memutar lagu pada posisi queueIndex saat ini. Dipakai Smart Playlist,
@@ -3036,11 +3158,14 @@ export class PlayerCore {
   addToFixedQueue(track, toTop = false) {
     if (!track || !track.id) return;
     const clean = this.cleanTrack(track);
+    // Lagu yang sedang diputar tidak perlu masuk daftar fix (tidak boleh dobel).
+    if (this.currentTrack && this.currentTrack.id === clean.id) return;
     this.fixedQueue = (this.fixedQueue || []).filter(t => t.id !== clean.id);
     if (toTop) this.fixedQueue.unshift(clean);
     else this.fixedQueue.push(clean);
     this.saveFixedQueue();
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   removeFromFixedQueue(idx) {
@@ -3048,6 +3173,7 @@ export class PlayerCore {
     this.fixedQueue.splice(idx, 1);
     this.saveFixedQueue();
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   moveFixedQueue(from, to) {
@@ -3057,6 +3183,7 @@ export class PlayerCore {
     this.fixedQueue.splice(to, 0, item);
     this.saveFixedQueue();
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   promoteCandidateToFixed(candidateQueueIdx) {
@@ -3072,12 +3199,14 @@ export class PlayerCore {
     const [item] = this.queue.splice(from, 1);
     this.queue.splice(to, 0, item);
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   removeCandidateQueue(idx) {
     if (!Array.isArray(this.queue) || idx <= this.queueIndex || idx >= this.queue.length) return;
     this.queue.splice(idx, 1);
     this.onQueueUpdate(this.queue, this.queueIndex);
+    this._syncNativeQueue();
   }
 
   async loadMoreCandidates() {
@@ -3151,6 +3280,7 @@ export class PlayerCore {
         const toAdd = collected.slice(0, 12);
         this.queue = [...(this.queue || []), ...toAdd];
         this.onQueueUpdate(this.queue, this.queueIndex);
+        this._syncNativeQueue();
         return toAdd.length;
       }
       return 0;
@@ -3159,8 +3289,15 @@ export class PlayerCore {
     }
   }
 
-  setQueue(tracks, startIndex = 0) {
+  setQueue(tracks, startIndex = 0, clearFixed = false) {
     this._candidatePage = 0;
+    if (clearFixed) {
+      this.fixedQueue = [];
+      if (typeof this.saveFixedQueue === 'function') this.saveFixedQueue();
+      if (this.sessionPlayedIds && typeof this.sessionPlayedIds.clear === 'function') {
+        this.sessionPlayedIds.clear();
+      }
+    }
     if (!Array.isArray(tracks) || tracks.length === 0) return;
     const idx = Math.max(0, Math.min(startIndex, tracks.length - 1));
     const targetTrack = tracks[idx] || tracks[0];
@@ -3174,7 +3311,7 @@ export class PlayerCore {
     }
     this.onQueueUpdate(this.queue, this.queueIndex);
     if (targetTrack) {
-      this.playTrack(targetTrack, false);
+      this.playTrack(targetTrack, false, this.queueIndex);
     }
   }
 
@@ -3350,4 +3487,249 @@ export class PlayerCore {
       this.seek(0);
     }
   }
+
+  // ================= HYBRID MEDIA3 / EXOPLAYER =================
+
+  /** Kunci dedup antrean terencana: id utama, fallback judul|artis. */
+  _plannedTrackKey(t) {
+    if (!t) return '';
+    if (t.id) return 'id:' + String(t.id);
+    const title = String(t.title || '').trim().toLowerCase();
+    const artist = String(t.artist || '').trim().toLowerCase();
+    return (title || artist) ? ('ta:' + title + '|' + artist) : '';
+  }
+
+  /** Samakan dua trek: id bila keduanya punya id, selain itu judul + artis. */
+  _sameTrack(a, b) {
+    if (!a || !b) return false;
+    if (a.id && b.id) return String(a.id) === String(b.id);
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    return norm(a.title) !== '' && norm(a.title) === norm(b.title) && norm(a.artist) === norm(b.artist);
+  }
+
+  /**
+   * Urutan putar terencana untuk ExoPlayer: lagu aktif, lalu Daftar Musik Fix,
+   * lalu sisa Calon Daftar Musik setelah posisi queueIndex. Urutan ini sama
+   * dengan prioritas next() di JS, sehingga auto-advance native dan tombol
+   * next/prev notifikasi tidak pernah memutar calon sebelum Daftar Musik Fix.
+   */
+  _buildPlannedOrder() {
+    const out = [];
+    const seen = new Set();
+    const add = (t) => {
+      if (!t) return;
+      const key = this._plannedTrackKey(t);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push(t);
+    };
+    const q = Array.isArray(this.queue) ? this.queue : [];
+    const cur = this.currentTrack || null;
+    add(cur);
+    (Array.isArray(this.fixedQueue) ? this.fixedQueue : []).forEach(add);
+
+    let startExclusive = -1;
+    if (cur) {
+      const byId = cur.id ? q.findIndex(t => t && t.id === cur.id) : -1;
+      if (byId >= 0) {
+        startExclusive = byId;
+      } else if (this.queueIndex >= 0 && this.queueIndex < q.length) {
+        // Lagu aktif berasal dari Daftar Musik Fix (bukan calon): queueIndex
+        // masih menunjuk calon terakhir yang sudah lewat, jadi lanjut setelahnya.
+        startExclusive = this.queueIndex;
+      }
+    }
+    for (let i = startExclusive + 1; i < q.length; i++) add(q[i]);
+    return out;
+  }
+
+  _hybridNativeRepeat() {
+    return this.repeatMode === 'one' ? 'one' : 'off';
+  }
+
+  /** Bentuk payload antrean untuk ExoPlayer (proses :audio). */
+  _hybridQueuePayload(play = true, positionMs = 0) {
+    const planned = this._buildPlannedOrder().slice(0, 15);
+    this._hybridOrder = planned.slice();
+    const queue = planned.map(t => {
+      const file = t.file_name || (t.id ? this.downloadedMap.get(t.id) : null);
+      const url = file
+        ? `/downloads/${encodeURIComponent(file)}`
+        : (t.streamUrl
+            ? `/api/proxy-audio?url=${encodeURIComponent(t.streamUrl)}`
+            : `/api/proxy-audio?id=${encodeURIComponent(t.id || '')}&title=${encodeURIComponent(t.title || '')}&artist=${encodeURIComponent(t.artist || '')}`);
+      return {
+        id: t.id || '', title: t.title || '', artist: t.artist || '', thumbnail: t.thumbnail || '',
+        durationMs: Math.round((this.parseDurationSec(t.duration) || 0) * 1000), url
+      };
+    });
+    const vol = this.isMuted ? 0 : (typeof this.audio.volume === 'number' ? this.audio.volume : 1);
+    let speed = 1;
+    try { speed = this.getTrackSpeed ? this.getTrackSpeed(this.currentTrack && this.currentTrack.id) : 1; } catch (_) {}
+    return {
+      index: 0, queue, play: !!play,
+      positionMs: Math.max(0, Math.round(Number(positionMs) || 0)),
+      // Native tidak mengacak/mengulang seluruh daftar sendiri: urutan sudah
+      // diatur JS. Repeat 'all' dan auto-radio ditangani lewat event 'ended' → next(false).
+      repeat: this._hybridNativeRepeat(), shuffle: false,
+      volume: vol, speed: speed || 1
+    };
+  }
+
+  _hybridPrepare() {
+    if (!this.hybrid || !this.currentTrack) return;
+    this.audio._setPendingPayload(this._hybridQueuePayload(true, 0));
+  }
+
+  /** Kirim ulang antrean terencana ke ExoPlayer setelah Daftar Fix/calon berubah. */
+  _syncNativeQueue() {
+    if (!this.hybrid || !this.currentTrack) return;
+    try {
+      const b = window.AndroidApp;
+      if (!b || typeof b.hybridSyncQueue !== 'function') return;
+      const payload = this._hybridQueuePayload(false, 0);
+      if (!payload.queue || payload.queue.length === 0) return;
+      b.hybridSyncQueue(JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  _syncHybridModes() {
+    if (!this.hybrid) return;
+    try {
+      const b = window.AndroidApp;
+      // Urutan native sudah terurut sesuai rencana JS; jangan biarkan ExoPlayer
+      // mengacak sendiri. Repeat 'all' ditangani JS lewat 'ended' → next(false).
+      if (b && b.hybridSetShuffle) b.hybridSetShuffle(false);
+      if (b && b.hybridSetRepeat) b.hybridSetRepeat(this._hybridNativeRepeat());
+    } catch (_) {}
+  }
+
+  /** Dipanggil NativeAudioElement saat ExoPlayer berpindah lagu sendiri (auto-advance/kontrol sistem). */
+  _onNativeTrackChanged(nativeIndex, ntrack) {
+    if (!this.hybrid || !ntrack) return;
+    const prevTrack = this.currentTrack;
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    const sameAsPrev = !!prevTrack && (
+      (prevTrack.id && ntrack.id)
+        ? String(prevTrack.id) === String(ntrack.id)
+        : (norm(prevTrack.title) === norm(ntrack.title) && norm(prevTrack.artist) === norm(ntrack.artist))
+    );
+    if (sameAsPrev) return;
+
+    const idx = typeof nativeIndex === 'number' ? nativeIndex : -1;
+    const snapshot = (Array.isArray(this._hybridOrder) && idx >= 0 && idx < this._hybridOrder.length)
+      ? this._hybridOrder[idx]
+      : null;
+    // Snapshot hanya dipakai bila memang cocok dengan item yang dilaporkan native.
+    const planned = (snapshot && this._sameTrack(snapshot, ntrack)) ? snapshot : null;
+    let target = null;
+
+    // (1) Daftar Musik Fix: keluarkan dari daftar fix; lagu aktif menjadi item fix ini.
+    if (!Array.isArray(this.fixedQueue)) this.fixedQueue = [];
+    let fixedIdx = planned ? this.fixedQueue.findIndex(t => this._sameTrack(t, planned)) : -1;
+    if (fixedIdx < 0) fixedIdx = this.fixedQueue.findIndex(t => this._sameTrack(t, ntrack));
+    if (fixedIdx >= 0) {
+      const [fixedTrack] = this.fixedQueue.splice(fixedIdx, 1);
+      target = fixedTrack;
+      this.saveFixedQueue();
+    } else {
+      const q = Array.isArray(this.queue) ? this.queue : [];
+      const findInQueue = (from, to) => {
+        for (let i = from; i < to; i++) {
+          if (this._sameTrack(q[i], ntrack) || (planned && this._sameTrack(q[i], planned))) return i;
+        }
+        return -1;
+      };
+      // (2) Calon Daftar Musik: cari di sisa setelah queueIndex dulu, baru dari awal.
+      let candIdx = findInQueue(this.queueIndex + 1, q.length);
+      if (candIdx < 0) candIdx = findInQueue(0, q.length);
+      if (candIdx >= 0) {
+        this.queueIndex = candIdx;
+        target = q[candIdx];
+      } else if (planned) {
+        // (3) Ada di snapshot (mis. tombol Previous ke lagu fix yang sudah lewat):
+        //     putar lagu itu tanpa mengubah queueIndex.
+        target = planned;
+      } else {
+        // (4) Tidak dikenal: perilaku lama, masukkan ke queue.
+        target = {
+          id: ntrack.id || '', title: ntrack.title || '', artist: ntrack.artist || '',
+          thumbnail: ntrack.thumbnail || '', duration: ntrack.durationMs ? (ntrack.durationMs / 1000) : ''
+        };
+        if (!Array.isArray(this.queue)) this.queue = [];
+        this.queue.push(target);
+        this.queueIndex = this.queue.length - 1;
+      }
+    }
+
+    if (prevTrack) { try { this.recordTrackCompleted(prevTrack); } catch (_) {} }
+    this.currentTrack = target;
+    this._internalAdvance = true;
+    if (this.currentTrack.id) this.sessionPlayedIds.add(this.currentTrack.id);
+    this.recordTrackPlay(this.currentTrack);
+    this.onQueueUpdate(this.queue, this.queueIndex);
+    this.onTrackChange(this.currentTrack);
+    this.updateMediaSession(this.currentTrack);
+    this.savePersistentQueue(true);
+    // Sengaja tidak memanggil _syncNativeQueue() di sini: daftar native masih
+    // memakai snapshot batch yang sama sampai lagu terakhir; mengirim ulang
+    // justru menggeser indeks native yang sedang berjalan.
+  }
+
+  /** Sinkronkan status ExoPlayer saat WebView dibuat ulang setelah dihancurkan di background. */
+  hydrateFromNative() {
+    if (!this.hybrid) return;
+    try {
+      const raw = window.AndroidApp.hybridGetState();
+      const s = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!s || !s.ready) return;
+      this.audio._adoptNativeState(s);
+      const t = s.track;
+      if (t && t.id) {
+        let idx = (typeof s.index === 'number' && s.index >= 0 && s.index < this.queue.length) ? s.index : -1;
+        if (idx < 0 || !this.queue[idx] || this.queue[idx].id !== t.id) {
+          const byId = this.queue.findIndex(q => q && q.id === t.id);
+          if (byId >= 0) idx = byId;
+          else {
+            this.queue.push({ id: t.id, title: t.title || '', artist: t.artist || '', thumbnail: t.thumbnail || '', duration: t.durationMs ? (t.durationMs / 1000) : '' });
+            idx = this.queue.length - 1;
+          }
+        }
+        this.queueIndex = idx;
+        const newTrack = this.queue[idx];
+        const changed = !this.currentTrack || this.currentTrack.id !== newTrack.id;
+        this.currentTrack = newTrack;
+        this.updateMediaSession(newTrack);
+        if (changed) this.onTrackChange(newTrack);
+        this.onQueueUpdate(this.queue, this.queueIndex);
+        this.isPlaying = !!s.playing;
+        this.onStateChange({ isPlaying: !!s.playing, isLoading: false });
+        this.triggerTimeUpdate();
+      }
+    } catch (e) {
+      console.warn('[PlayerCore] hydrateFromNative:', e);
+    }
+  }
+}
+
+// Segarkan pustaka (favorit, riwayat, playlist) dari SQLite setiap kali
+// aplikasi/tab kembali aktif — mis. setelah mengubah favorit di Mode
+// Sederhana (Compose) atau setelah WebView dilanjutkan dari background.
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  let _lastLibraryRefresh = 0;
+  window.rushtifyRefreshLibrary = function () {
+    const pl = window.player;
+    if (!pl || typeof pl.syncWithSqliteDb !== 'function') return null;
+    const now = Date.now();
+    if (now - _lastLibraryRefresh < 1200) return null;
+    _lastLibraryRefresh = now;
+    try {
+      return pl.syncWithSqliteDb();
+    } catch (_) {
+      return null;
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) window.rushtifyRefreshLibrary();
+  });
 }

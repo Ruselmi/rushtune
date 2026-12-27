@@ -12,8 +12,10 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -38,9 +40,13 @@ class YtMusicLoginActivity : AppCompatActivity() {
     private val cookiePoll = object : Runnable {
         override fun run() {
             if (completed || finishing || isFinishing || isDestroyed) return
-            tryCaptureCookies(forceWarn = false)
+            val cur = try { webView.url.orEmpty() } catch (_: Exception) { "" }
+            // Hanya auto-capture setelah redirect keluar dari accounts.google.com ke music.youtube.com
+            if (cur.contains("music.youtube.com") && !cur.contains("accounts.google.com")) {
+                tryCaptureCookies(forceWarn = false)
+            }
             if (!completed && !finishing) {
-                handler.postDelayed(this, 700L)
+                handler.postDelayed(this, 900L)
             }
         }
     }
@@ -84,6 +90,15 @@ class YtMusicLoginActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
 
+        val btnReload = Button(this).apply {
+            text = "Muat Ulang"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#2A2F3A"))
+            setOnClickListener {
+                if (::webView.isInitialized) webView.reload()
+            }
+        }
+
         val btnCapture = Button(this).apply {
             text = "Ambil Sesi"
             setTextColor(Color.BLACK)
@@ -93,6 +108,7 @@ class YtMusicLoginActivity : AppCompatActivity() {
 
         topBar.addView(btnClose)
         topBar.addView(titleView)
+        topBar.addView(btnReload)
         topBar.addView(btnCapture)
         root.addView(topBar)
 
@@ -106,9 +122,13 @@ class YtMusicLoginActivity : AppCompatActivity() {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
+                javaScriptCanOpenWindowsAutomatically = true
+                setSupportMultipleWindows(false)
+                allowContentAccess = true
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 useWideViewPort = true
                 loadWithOverviewMode = true
-                userAgentString = settings.userAgentString.replace("; wv", "")
+                userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
             }
         }
 
@@ -119,8 +139,11 @@ class YtMusicLoginActivity : AppCompatActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val scheme = request?.url?.scheme?.lowercase() ?: return true
-                return scheme != "https" && scheme != "http"
+                val scheme = request?.url?.scheme?.lowercase() ?: return false
+                return when (scheme) {
+                    "https", "http", "about", "javascript", "data" -> false
+                    else -> true
+                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -140,6 +163,18 @@ class YtMusicLoginActivity : AppCompatActivity() {
 
         root.addView(webView)
         setContentView(root)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (::webView.isInitialized && webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    handler.removeCallbacks(cookiePoll)
+                    setResult(Activity.RESULT_CANCELED)
+                    finish()
+                }
+            }
+        })
 
         val loginUrl = "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F"
         webView.loadUrl(loginUrl)
@@ -179,6 +214,10 @@ class YtMusicLoginActivity : AppCompatActivity() {
 
     private fun tryCaptureCookies(forceWarn: Boolean) {
         if (completed || finishing) return
+        val cur = try { webView.url.orEmpty() } catch (_: Exception) { "" }
+        if (!forceWarn && (!cur.contains("music.youtube.com") || cur.contains("accounts.google.com"))) {
+            return
+        }
         val ytCookies = readYtCookies()
         val hasAuth = ytCookies.contains("SAPISID=") || ytCookies.contains("__Secure-3PAPISID=")
 

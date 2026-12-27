@@ -9242,10 +9242,19 @@ body.lyrics-view-active .search-input-wrapper {
     border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
 
-  .mobile-top-bar .btn-mobile-hamburger,
   #btnMobileDrawerOpen,
   #btnMobileLyricsOpen {
     display: none !important;
+  }
+
+  #btnMobileLiteMode,
+  #btnMobileTopMore {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
   }
 
   .mobile-brand-wrap {
@@ -14990,7 +14999,6 @@ html.reduce-motion .app-aura-blob {
     min-width: 54px !important;
     font-size: 9.5px !important;
   }
-}
 
 /* ============================================================
    UI/UX IMPROVEMENTS: Loading Skeletons, Focus States, Empty States
@@ -17369,16 +17377,74 @@ html.app-hidden *::after {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
+  height: 48px;
+  padding: 6px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  background: rgba(12, 14, 20, 0.72);
+  backdrop-filter: blur(12px);
 }
 .gemini-topbar-left,
 .gemini-topbar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.gemini-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.gemini-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.gemini-top-pill {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.gemini-top-pill:hover {
+  border-color: rgba(85, 242, 147, 0.45);
+  color: #55f293;
+}
+.gemini-history-drawer {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  right: 10px;
+  max-width: 340px;
+  max-height: 62%;
+  z-index: 40;
+  border-radius: 16px;
+  background: rgba(16, 19, 27, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .gemini-model-select {
   height: 34px;
@@ -17389,26 +17455,36 @@ html.app-hidden *::after {
   color: #f8fafc;
   font-size: 12px;
   font-weight: 700;
-  max-width: 190px;
+  max-width: 175px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
 .gemini-effort-pills {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gemini-effort-pills::-webkit-scrollbar {
+  display: none;
 }
 .gemini-effort-btn {
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.62);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.16s ease, color 0.16s ease;
 }
 .gemini-effort-btn.active {
@@ -17430,12 +17506,13 @@ html.app-hidden *::after {
   min-width: 0;
   min-height: 0;
   position: relative;
-  background: radial-gradient(85% 42% at 50% 100%, rgba(168, 85, 247, 0.2), transparent 70%);
+  background: radial-gradient(85% 42% at 50% 100%, rgba(85, 242, 147, 0.08), rgba(168, 85, 247, 0.14) 40%, transparent 72%);
 }
 .gemini-chat-feed {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 18px 16px 12px;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 14px 10px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -17444,22 +17521,24 @@ html.app-hidden *::after {
   margin: auto;
   text-align: center;
   max-width: 540px;
-  padding: 20px 12px;
+  width: 100%;
+  padding: 18px 10px;
+  box-sizing: border-box;
 }
 .gemini-sparkle-hero {
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .gemini-hero-title {
-  margin: 0 0 8px;
-  font-size: clamp(24px, 4vw, 32px);
+  margin: 0 0 6px;
+  font-size: clamp(22px, 4vw, 30px);
   font-weight: 800;
   color: #f8fafc;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
 }
 .gemini-hero-sub {
-  margin: 0 0 18px;
-  font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.58);
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.56);
 }
 .gemini-quick-chips {
   display: flex;
@@ -17468,18 +17547,20 @@ html.app-hidden *::after {
   gap: 8px;
 }
 .gemini-chip {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
   color: #e2e8f0;
-  padding: 8px 14px;
-  border-radius: 999px;
+  padding: 9px 13px;
+  border-radius: 14px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.gemini-chip:hover {
-  border-color: #a855f7;
-  background: rgba(168, 85, 247, 0.16);
+.gemini-chip:hover,
+.gemini-chip:active {
+  border-color: rgba(85, 242, 147, 0.45);
+  background: rgba(85, 242, 147, 0.12);
 }
 
 .gemini-msg {
@@ -17497,24 +17578,32 @@ html.app-hidden *::after {
 }
 .gemini-bubble {
   padding: 12px 15px;
-  border-radius: 20px;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.62;
   color: #f1f5f9;
   word-break: break-word;
 }
 .gemini-msg.user .gemini-bubble {
-  background: linear-gradient(135deg, rgba(66, 133, 244, 0.28), rgba(168, 85, 247, 0.28));
-  border: 1px solid rgba(168, 85, 247, 0.36);
+  border-radius: 20px 20px 6px 20px;
+  background: linear-gradient(135deg, rgba(66, 133, 244, 0.24), rgba(168, 85, 247, 0.24));
+  border: 1px solid rgba(168, 85, 247, 0.34);
 }
 .gemini-msg.ai .gemini-bubble {
+  border-radius: 18px 18px 18px 6px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.gemini-bubble code {
+  background: rgba(255, 255, 255, 0.09);
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 12px;
 }
 .gemini-bubble pre {
   background: #0b0e14;
-  padding: 10px;
+  padding: 10px 12px;
   border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   overflow-x: auto;
   font-size: 12px;
 }
@@ -17529,10 +17618,11 @@ html.app-hidden *::after {
 }
 
 .gemini-composer-wrap {
-  padding: 8px 14px 12px;
+  padding: 6px 12px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex-shrink: 0;
 }
 .gemini-attachment-chip {
   display: inline-flex;
@@ -17556,20 +17646,38 @@ html.app-hidden *::after {
 }
 .gemini-composer {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 999px;
-  background: rgba(20, 22, 32, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 0 28px rgba(168, 85, 247, 0.2);
+  padding: 10px 12px 8px;
+  border-radius: 22px;
+  background: rgba(20, 23, 33, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.gemini-composer:focus-within {
+  border-color: rgba(85, 242, 147, 0.45);
+  box-shadow: 0 8px 30px rgba(85, 242, 147, 0.12);
+}
+.gemini-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gemini-composer-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .gemini-composer-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
   color: #e2e8f0;
   display: inline-flex;
   align-items: center;
@@ -17578,20 +17686,23 @@ html.app-hidden *::after {
   flex-shrink: 0;
 }
 .gemini-composer-input {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   background: transparent;
   border: none;
   outline: none;
   color: #fff;
   font-size: 14px;
+  line-height: 1.45;
   resize: none;
-  max-height: 110px;
+  max-height: 120px;
   font-family: inherit;
+  padding: 2px 2px 0;
+  box-sizing: border-box;
 }
 .gemini-send-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: none;
   background: linear-gradient(135deg, #4285f4, #a855f7);
@@ -17677,11 +17788,28 @@ html.app-hidden *::after {
 
 @media (max-width: 768px) {
   .gemini-chat-view {
-    height: calc(100dvh - 235px) !important;
-    min-height: 360px !important;
+    height: calc(100dvh - 186px) !important;
+    min-height: 340px !important;
+  }
+  .gemini-topbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .gemini-model-select {
+    max-width: 148px;
+    font-size: 11.5px;
+    padding: 0 10px;
+  }
+  .gemini-quick-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .gemini-chip-wide {
+    grid-column: 1 / -1;
   }
   .gemini-composer-wrap {
-    padding: 8px 10px 10px !important;
+    padding: 6px 10px 8px !important;
   }
   .gemini-canvas-panel {
     position: fixed;
@@ -18333,6 +18461,71 @@ html.super-power-save #fluidBgCanvas {
     min-width: 38px !important;
   }
 }
+/* === LYRICS SEEKABLE PROGRESS BAR === */
+.lyrics-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 4px 0;
+  box-sizing: border-box;
+}
+.lyrics-time-lbl {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+  min-width: 32px;
+  text-align: center;
+  user-select: none;
+}
+.lyrics-scrub-track {
+  position: relative;
+  flex: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+.lyrics-scrub-track::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.lyrics-scrub-fill {
+  position: relative;
+  height: 4px;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary, #55f293);
+  pointer-events: none;
+}
+.lyrics-scrub-fill::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 768px) {
+  .lyrics-overlay.visible .lyrics-transport {
+    flex-wrap: wrap !important;
+  }
+  .lyrics-progress-wrap {
+    order: 3;
+    flex-basis: 100%;
+    padding: 0 4px 2px;
+  }
+}
 /* === CHAT HISTORY + BACK BUTTON + STUDIO MOBILE === */
 .btn-back-to-library {
   display: inline-flex;
@@ -18544,5 +18737,309 @@ html.perf-lite footer.player-dock {
   }
   img {
     image-rendering: auto;
+  }
+}
+
+
+/* ===== FIX: WebView Clickability, Top 3-Dots Menu & Hidden Overlays ===== */
+#topMoreMenu[hidden],
+.pro-modal:not(.open):not(.active),
+#mobileDrawerBackdrop:not(.active):not(.open),
+#appLockScreen[hidden] {
+  pointer-events: none !important;
+}
+
+#topMoreMenu:not([hidden]) {
+  display: flex !important;
+  flex-direction: column !important;
+  position: fixed !important;
+  z-index: 99999 !important;
+  pointer-events: auto !important;
+  max-height: 75vh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.mobile-top-bar button,
+.mobile-bottom-nav button,
+.btn-back-nav,
+.btn-back-to-library,
+.top-more-item {
+  pointer-events: auto !important;
+  touch-action: manipulation !important;
+  cursor: pointer !important;
+}
+
+.mobile-top-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  position: relative !important;
+  z-index: 1030 !important;
+}
+
+/* ===== FIX: Search Suggestions Always Above History ===== */
+#searchSuggestionsBox.visible,
+#viewSearchSuggestionsBox.visible {
+  display: block !important;
+  z-index: 9999 !important;
+  pointer-events: auto !important;
+}
+#searchHistoryDropdown.hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* ===== FIX: Mobile Lyrics Full-Width (Zero Right Empty Space) ===== */
+@media (max-width: 768px) {
+  .lyrics-overlay,
+  .lyrics-overlay .lyrics-header-bar,
+  .lyrics-overlay .lyrics-inner-shell,
+  .lyrics-overlay .lyrics-stream-wrapper,
+  .lyrics-overlay #amllLyricsContainer,
+  .lyrics-overlay .amll-lyrics-viewport,
+  .lyrics-overlay .amll-lyric-line {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  .lyrics-overlay,
+  .lyrics-overlay .lyrics-inner-shell {
+    overflow-x: hidden !important;
+  }
+  .lyrics-overlay .lyrics-stream-wrapper {
+    padding: 10px 12px 124px !important;
+  }
+  .lyrics-overlay .amll-lyric-line {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    word-break: break-word !important;
+  }
+  .lyrics-overlay.visible .lyrics-transport {
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* ===== FIX: Lyrics Source Sheet Scroll (Mobile + Desktop) ===== */
+#lyricsSourceSheet.show {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 86dvh !important;
+  overflow: hidden !important;
+}
+#lyricsSourceSheet .lyrics-source-list {
+  flex: 1 1 auto !important;
+  min-height: 160px !important;
+  max-height: 46dvh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+  padding-bottom: 18px !important;
+}
+
+/* ===== FIX: AI Drawer Full-Width & Close Button on Mobile ===== */
+@media (max-width: 768px) {
+  #drawerMusicAi,
+  .drawer-music-ai {
+    position: fixed !important;
+    inset: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    z-index: 6600 !important;
+  }
+  #btnCloseAiDrawer {
+    min-width: 38px !important;
+    min-height: 38px !important;
+    position: relative !important;
+    z-index: 20 !important;
+    pointer-events: auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  #view-chat,
+  #view-chat .gemini-chat-body,
+  #view-chat .gemini-feed-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+}
+
+/* ===== Slash Command Menu & Inline Search Hits in AI Chat ===== */
+.gemini-slash-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(16, 19, 27, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+.gemini-slash-menu.hidden {
+  display: none !important;
+}
+.gemini-slash-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.gemini-slash-item strong {
+  color: #55f293;
+  font-family: monospace;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+.gemini-slash-item span {
+  color: #94a3b8;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gemini-slash-item:hover,
+.gemini-slash-item:active {
+  background: rgba(85, 242, 147, 0.12);
+}
+.gemini-search-hit {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin-bottom: 5px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+.gemini-search-hit:hover,
+.gemini-search-hit:active {
+  border-color: rgba(85, 242, 147, 0.45);
+  background: rgba(85, 242, 147, 0.1);
+}
+
+/* ===== FIX: Modal Close Button Circle & Instrument Studio Piano Scroll ===== */
+.pro-modal .close-modal-btn {
+  flex-shrink: 0 !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+#modalInstrumentStudio .piano-keys,
+#modalInstrumentStudio .studio-piano-wrap,
+#modalInstrumentStudio .instrument-stage {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+#modalInstrumentStudio .studio-badge:empty,
+#modalInstrumentStudio span:empty {
+  display: none !important;
+}
+
+/* ===== FIX: Centered Mobile Lyrics Transport + Sync Btn + Studio Mobile UX ===== */
+@media (max-width: 768px) {
+  .lyrics-overlay.visible .lyrics-transport {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    padding: 10px 12px !important;
+    border-radius: 20px !important;
+  }
+  .lyrics-bottom-track-info {
+    order: 1 !important;
+    width: 100% !important;
+    flex: none !important;
+  }
+  .lyrics-progress-wrap {
+    order: 2 !important;
+    width: 100% !important;
+    padding: 0 2px !important;
+  }
+  .lyrics-transport-controls {
+    order: 3 !important;
+    width: 100% !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 14px !important;
+  }
+  .lyrics-overlay.visible .lyrics-transport .lyrics-transport-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+  }
+  .lyrics-overlay.visible .lyrics-transport .lyrics-transport-main {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+  }
+  .lyrics-overlay .snap-sync-lyrics-btn {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    bottom: 162px !important;
+    z-index: 6250 !important;
+    white-space: nowrap !important;
+  }
+  .lyrics-overlay .lyrics-stream-wrapper {
+    padding-bottom: 180px !important;
+  }
+  #modalInstrumentStudio {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    max-height: 92dvh !important;
+    padding: 12px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    box-sizing: border-box !important;
+  }
+  #modalInstrumentStudio .modal-title {
+    font-size: 16px !important;
+    line-height: 1.25 !important;
+  }
+  #modalInstrumentStudio .studio-hint-box,
+  #modalInstrumentStudio .studio-guide-tip {
+    display: none !important;
+  }
+  #modalInstrumentStudio .piano-keys,
+  #modalInstrumentStudio .studio-piano-wrap,
+  #modalInstrumentStudio .instrument-stage {
+    min-height: 150px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-x !important;
   }
 }
