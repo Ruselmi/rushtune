@@ -18743,10 +18743,16 @@ html.perf-lite footer.player-dock {
 
 /* ===== FIX: WebView Clickability, Top 3-Dots Menu & Hidden Overlays ===== */
 #topMoreMenu[hidden],
-.pro-modal:not(.open):not(.active),
+.pro-modal:not(.open):not(.active):not(.show),
 #mobileDrawerBackdrop:not(.active):not(.open),
 #appLockScreen[hidden] {
   pointer-events: none !important;
+}
+
+.pro-modal.show,
+.pro-modal.open,
+.pro-modal.active {
+  pointer-events: auto !important;
 }
 
 #topMoreMenu:not([hidden]) {
