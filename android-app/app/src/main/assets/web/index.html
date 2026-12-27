@@ -90,7 +90,7 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-  <title>Rushtify | Material 3 Expressive Music Core</title>
+  <title>RushTune | Material 3 Expressive Music Core</title>
 
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
 
@@ -106,7 +106,7 @@
 
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-  <meta name="apple-mobile-web-app-title" content="Rushtify">
+  <meta name="apple-mobile-web-app-title" content="RushTune">
 
   <script>
     if (!/platform=android/i.test(location.search) && !/android/i.test(navigator.userAgent)) {
@@ -177,11 +177,11 @@
     window.addEventListener('error', (e) => {
       if (e.message && e.message.includes('ResizeObserver loop')) return;
       window._rushtifyErrors.push({ type: 'error', message: e.message, filename: e.filename, lineno: e.lineno, colno: e.colno, time: Date.now() });
-      console.error('[Rushtify Error]', e.message, 'at', e.filename, ':', e.lineno, ':', e.colno);
+      console.error('[RushTune Error]', e.message, 'at', e.filename, ':', e.lineno, ':', e.colno);
     });
     window.addEventListener('unhandledrejection', (e) => {
       window._rushtifyErrors.push({ type: 'rejection', message: String(e.reason), time: Date.now() });
-      console.error('[Rushtify Unhandled Rejection]', e.reason);
+      console.error('[RushTune Unhandled Rejection]', e.reason);
     });
   </script>
 
@@ -200,9 +200,9 @@
 
       <div class="brand-header">
 
-        <div class="brand-badge-logo"><img src="favicon.svg" alt="Rushtify Logo" style="width:100%;height:100%;display:block;object-fit:contain;"></div>
+        <div class="brand-badge-logo"><img src="favicon.svg" alt="RushTune Logo" style="width:100%;height:100%;display:block;object-fit:contain;"></div>
 
-        <span class="brand-title brand-rushtify-glow">Rushtify</span>
+        <span class="brand-title brand-rushtify-glow">RushTune</span>
 
         <span class="brand-core-tag">v2.0</span>
 
@@ -213,7 +213,7 @@
       <button type="button" id="sidebarAccountCard" onclick="window.openRushtifyAccountModal && window.openRushtifyAccountModal()" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;margin:4px 0 12px;border-radius:14px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.04);color:#fff;cursor:pointer;text-align:left;transition:background .18s ease;">
         <div id="sidebarAccountAvatar" style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--md-sys-color-primary,#55F293),#38bdf8);color:#06120c;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">R</div>
         <div style="min-width:0;flex:1;">
-          <div id="sidebarAccountName" style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Akun Rushtify</div>
+          <div id="sidebarAccountName" style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Akun RushTune</div>
           <div id="sidebarAccountSub" style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Google &amp; Spotify Sync</div>
         </div>
         <span id="sidebarAccountBadge" style="width:8px;height:8px;border-radius:50%;background:#64748b;flex-shrink:0;" title="Status koneksi akun"></span>
@@ -311,7 +311,7 @@
 
       <div class="nav-item" id="btnOpenWrappedModal">
         <span class="nav-item-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-        <span>Rushtify Wrapped</span>
+        <span>RushTune Wrapped</span>
         <span class="nav-counter" style="background:#55f293; color:#000; font-weight:700;">STATS</span>
       </div>
 
@@ -406,8 +406,8 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="12" cy="19" r="2.1"/></svg>
         </button>
         <div class="mobile-brand-wrap" style="display:inline-flex;align-items:center;gap:8px;">
-          <img src="favicon.svg" alt="Rushtify Logo" style="width:26px;height:26px;display:inline-block;object-fit:contain;filter:drop-shadow(0 0 6px rgba(30,215,96,0.5));">
-          <span class="mobile-brand-title brand-rushtify-glow">Rushtify</span>
+          <img src="favicon.svg" alt="RushTune Logo" style="width:26px;height:26px;display:inline-block;object-fit:contain;filter:drop-shadow(0 0 6px rgba(30,215,96,0.5));">
+          <span class="mobile-brand-title brand-rushtify-glow">RushTune</span>
         </div>
         <button id="btnMobileLiteMode" class="btn-mobile-hamburger btn-mobile-lite" type="button" title="Mode Sederhana (Compose Ringan)" aria-label="Mode Sederhana" style="width:auto;padding:0 10px;border-radius:999px;gap:4px;display:inline-flex;align-items:center;border:1px solid rgba(30,215,96,0.45);background:rgba(30,215,96,0.14);color:#1ed760;font-size:11px;font-weight:700;" onclick="event.stopPropagation();if(window.AndroidApp && window.AndroidApp.openLiteComposeUi){window.AndroidApp.openLiteComposeUi();}else if(window.switchView){window.switchView('settings');}">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -423,10 +423,10 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
           
-          <!-- RUSHTIFY TOP BRAND LOGO -->
-          <div class="top-brand-logo-wrap" title="Rushtify Music Core">
-            <img src="favicon.svg" alt="Rushtify Logo" class="top-brand-logo-img">
-            <span class="top-brand-title brand-rushtify-glow">Rushtify</span>
+          <!-- RUSHTUNE TOP BRAND LOGO -->
+          <div class="top-brand-logo-wrap" title="RushTune Music Core">
+            <img src="favicon.svg" alt="RushTune Logo" class="top-brand-logo-img">
+            <span class="top-brand-title brand-rushtify-glow">RushTune</span>
           </div>
 
           <form id="searchForm" class="search-input-wrapper" onsubmit="event.preventDefault(); const q = document.getElementById('globalSearchInput').value.trim(); if(q) runSearch(q);">
@@ -509,7 +509,7 @@
             <button id="btnTopMoreMenu" class="icon-toolbar-btn" type="button" title="Menu fitur" aria-label="Menu fitur" aria-haspopup="true" aria-expanded="false" aria-controls="topMoreMenu">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
             </button>
-            <div id="topMoreMenu" class="top-more-menu" role="menu" aria-label="Menu fitur Rushtify" hidden>
+            <div id="topMoreMenu" class="top-more-menu" role="menu" aria-label="Menu fitur RushTune" hidden>
               <button type="button" class="top-more-item" role="menuitem" data-top-action="wrapped">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/></svg>
                 <span>Rapor Tahunan (Wrapped)</span>
@@ -628,7 +628,7 @@
           </div><!-- /#topMoreOriginals -->
 
           <!-- Avatar + nama akun di pojok kanan atas -->
-          <button id="btnTopAccountPill" class="action-btn top-account-pill" type="button" onclick="window.openRushtifyAccountModal && window.openRushtifyAccountModal()" title="Akun Rushtify: Login Google / Spotify &amp; Sinkronisasi">
+          <button id="btnTopAccountPill" class="action-btn top-account-pill" type="button" onclick="window.openRushtifyAccountModal && window.openRushtifyAccountModal()" title="Akun RushTune: Login Google / Spotify &amp; Sinkronisasi">
             <span id="topAccountAvatar" class="top-account-avatar" aria-hidden="true">R</span>
             <span id="topAccountPillLabel">Masuk</span>
           </button>
@@ -644,9 +644,9 @@
         <!-- VIEW: HOME (BERANDA METROLIST MATERIAL 3 EXPRESSIVE) -->
 
         <section id="view-home" class="view-section active page-view active">
-          <!-- RUSHTIFY DJ MIX PROMPT & MOOD GENERATOR -->
+          <!-- RUSHTUNE DJ MIX PROMPT & MOOD GENERATOR -->
           <div class="aster-dj-hero">
-            <div class="aster-dj-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> RUSHTIFY DJ MIX</div>
+            <div class="aster-dj-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> RUSHTUNE DJ MIX</div>
             <h2 class="aster-dj-title">Mau dengerin suasana apa sekarang?</h2>
             <p class="aster-dj-desc">Ketik prompt bebas atau pilih mood favorit untuk membuat antrean lagu cerdas secara instan.</p>
             <div class="aster-dj-input-box">
@@ -1286,7 +1286,7 @@
                   <button type="button" id="btnRemoveGeminiAttachment" title="Hapus lampiran">&times;</button>
                 </div>
                 <div class="gemini-composer">
-                  <textarea id="inputGeminiChat" class="gemini-composer-input" rows="1" placeholder="Tanya Rushtify AI tentang musikmu..."></textarea>
+                  <textarea id="inputGeminiChat" class="gemini-composer-input" rows="1" placeholder="Tanya RushTune AI tentang musikmu..."></textarea>
                   <div class="gemini-composer-bar">
                     <div class="gemini-composer-bar-left">
                       <input type="file" id="inputGeminiFile" accept=".md,.html,.htm,.svg,.txt,.json,.docx" style="display:none;">
@@ -1412,7 +1412,7 @@
           <p class="page-subheadline">Dihitung langsung dari riwayat putar di SQLite. Tidak ada angka contoh.</p>
           <p id="statsSourceNote" class="stats-source-note">Memuat riwayat…</p>
           <div style="margin: 8px 0 14px;">
-            <button type="button" class="action-btn accent-btn" onclick="typeof openRushtifyWrapped === 'function' && openRushtifyWrapped()">Buka Rushtify Rewind / Wrapped</button>
+            <button type="button" class="action-btn accent-btn" onclick="typeof openRushtifyWrapped === 'function' && openRushtifyWrapped()">Buka RushTune Rewind / Wrapped</button>
           </div>
           <div class="stats-kpi-grid" id="statsKpiGrid"></div>
           <div class="stats-panel">
@@ -1645,7 +1645,7 @@
 
         <section id="view-settings" class="view-section page-view">
 
-          <h2 class="page-headline">Pengaturan & Fitur Rushtify</h2>
+          <h2 class="page-headline">Pengaturan & Fitur RushTune</h2>
 
           <p class="page-subheadline">Pusat kendali fitur: mainkan alat musik, room party, pemisah stem AI, equalizer, lirik, dan unduhan offline</p>
 
@@ -1655,7 +1655,7 @@
               <div id="settingsUserAvatar" class="settings-user-avatar" aria-hidden="true">R</div>
               <div class="settings-user-id">
                 <div class="settings-user-name-row">
-                  <span id="settingsUserName" class="settings-user-name">Akun Rushtify</span>
+                  <span id="settingsUserName" class="settings-user-name">Akun RushTune</span>
                   <span id="settingsUserBadge" class="settings-user-badge">Belum Login</span>
                 </div>
                 <div id="settingsUserMeta" class="settings-user-meta">ID Sync: RUSH-AUTO · Belum terhubung ke Google</div>
@@ -1956,7 +1956,7 @@
 
                 <div class="step-number-badge">6</div>
 
-                <div>Kembali ke aplikasi Rushtify ini, tempelkan (<b>Ctrl + V</b>) ke dalam kotak isian di atas lalu klik tombol <b>Simpan</b>. Akun Anda akan otomatis terhubung!</div>
+                <div>Kembali ke aplikasi RushTune ini, tempelkan (<b>Ctrl + V</b>) ke dalam kotak isian di atas lalu klik tombol <b>Simpan</b>. Akun Anda akan otomatis terhubung!</div>
 
               </div>
 
@@ -2451,7 +2451,7 @@
             <div class="settings-grid-row">
               <div class="settings-item-info">
                 <span class="settings-item-title">Bahasa Antarmuka Pengguna</span>
-                <span class="settings-item-desc">Pilih bahasa untuk semua teks menu, navigasi, tombol, dan pesan notifikasi Rushtify</span>
+                <span class="settings-item-desc">Pilih bahasa untuk semua teks menu, navigasi, tombol, dan pesan notifikasi RushTune</span>
               </div>
               <select id="selectAppLanguage" class="select-dark" style="width: 220px;">
                 <option value="id" selected>Bahasa Indonesia (Default)</option>
@@ -2716,7 +2716,7 @@
                   <div>Sample Rate: <b id="devSampleRate" style="color:var(--text-primary);">48000 Hz</b></div>
                   <div>Output Latency: <b id="devLatency" style="color:var(--text-primary);">~8.5 ms</b></div>
                   <div>Active Codec: <b id="devActiveCodec" style="color:var(--text-primary);">Opus / WebM</b></div>
-                  <div>DSP Normalizer: <b id="devDspStatus" style="color:var(--text-primary);">Aktif (Rushtify DSP)</b></div>
+                  <div>DSP Normalizer: <b id="devDspStatus" style="color:var(--text-primary);">Aktif (RushTune DSP)</b></div>
                 </div>
               </div>
 
@@ -2916,7 +2916,7 @@
               </div>
             </div>
             <div class="offline-card" id="rushtifyAccountSyncCard">
-              <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Akun Rushtify &amp; Sinkronisasi Lintas Platform</h3>
+              <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Akun RushTune &amp; Sinkronisasi Lintas Platform</h3>
               <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;">Sinkronkan Favorit, Playlist, Riwayat, &amp; Pengaturan antar Windows, Web, dan Android dengan enkripsi AES-256-GCM.</p>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px;">
                 <input type="text" id="inputAccountName" class="search-field" placeholder="Masukkan nama pengguna" style="padding-left:12px;">
@@ -3149,7 +3149,7 @@
                 <img id="lyricsBottomCover" class="lyrics-bottom-cover" src="/icon-512.png" alt="Cover">
                 <div class="lyrics-bottom-meta">
                   <div id="lyricsBottomTitle" class="lyrics-bottom-title">Pilih Lagu</div>
-                  <div id="lyricsBottomArtist" class="lyrics-bottom-artist">Rushtify</div>
+                  <div id="lyricsBottomArtist" class="lyrics-bottom-artist">RushTune</div>
                 </div>
               </div>
 
@@ -3479,7 +3479,7 @@
           </div>
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
-              <div id="retroTrackTitle" style="font-size: 15px; font-weight: 800; color: #fff;">Rushtify Retro Tape Deck</div>
+              <div id="retroTrackTitle" style="font-size: 15px; font-weight: 800; color: #fff;">RushTune Retro Tape Deck</div>
               <div id="retroTrackArtist" style="font-size: 12px; color: #f59e0b;">Vintage Magnetic Tape Hi-Fi (Type II - Chrome)</div>
             </div>
             <div id="retroTapeCounter" class="retro-tape-counter">00:00</div>
@@ -3502,7 +3502,7 @@
 
             <h2 id="lyricsHeroTitle" style="font-size: 20px; font-weight: 700; margin-bottom: 4px;">Pilih Lagu</h2>
 
-            <p id="lyricsHeroArtist" style="font-size: 14px; color: var(--text-secondary);">Rushtify</p>
+            <p id="lyricsHeroArtist" style="font-size: 14px; color: var(--text-secondary);">RushTune</p>
 
             <button id="lyricsSourcePill" class="lyrics-source-pill" title="Lihat & ganti sumber lirik">
               <span class="source-pill-dot"></span>
@@ -3562,7 +3562,7 @@
             <div class="fallback-actions">
               <a id="btnFallbackOpenYoutube" href="#" target="_blank" rel="noopener noreferrer" class="action-btn highlight-video">Tonton di YouTube ↗</a>
               <button id="btnFallbackAltVideo" class="action-btn">Cari Klip Alternatif</button>
-              <button id="btnFallbackReturnAudio" class="action-btn">Lanjutkan Audio Rushtify</button>
+              <button id="btnFallbackReturnAudio" class="action-btn">Lanjutkan Audio RushTune</button>
             </div>
           </div>
         </div>
@@ -3785,7 +3785,7 @@
 
     </footer>
 
-    <!-- RUSHTIFY FLOATING AI KARAOKE & TRANSPOSE PANEL -->
+    <!-- RUSHTUNE FLOATING AI KARAOKE & TRANSPOSE PANEL -->
     <div id="karaokeControlPanel" class="karaoke-control-panel hidden">
       <div class="karaoke-panel-header">
         <span class="karaoke-panel-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg> AI Karaoke & Pitch Control</span>
@@ -4105,7 +4105,7 @@
     </div>
   </div>
 
-  <!-- MODAL RUSHTIFY REWIND (RAPORT TAHUNAN INTERAKTIF) -->
+  <!-- MODAL RUSHTUNE REWIND (RAPORT TAHUNAN INTERAKTIF) -->
   <div id="modalRushtifyWrapped" class="pro-modal rewind-modal">
     <button class="close-modal-btn rewind-close" onclick="closeModals()" aria-label="Tutup laporan tahunan">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -4116,7 +4116,7 @@
         <div class="rewind-brand">
           <div class="rewind-logo">R</div>
           <div>
-            <div class="rewind-brand-title">Rushtify Rewind</div>
+            <div class="rewind-brand-title">RushTune Rewind</div>
             <div class="rewind-brand-sub" id="wrappedYearLabel">Raport musik tahunanmu</div>
           </div>
         </div>
@@ -4190,7 +4190,7 @@
           <div class="rewind-highlight">
             <span class="rewind-highlight-kicker">LAGU PALING SERING DIPUTAR</span>
             <strong id="wrappedHighlightTrack">Memuat...</strong>
-            <span id="wrappedHighlightArtist" class="rewind-highlight-artist">Rushtify Music Core</span>
+            <span id="wrappedHighlightArtist" class="rewind-highlight-artist">RushTune Music Core</span>
           </div>
         </section>
 
@@ -4283,17 +4283,17 @@
     </div>
   </div>
 
-  <!-- MODAL: AKUN RUSHTIFY & SINKRONISASI (GOOGLE + SPOTIFY AUTO-LOGIN) -->
+  <!-- MODAL: AKUN RUSHTUNE & SINKRONISASI (GOOGLE + SPOTIFY AUTO-LOGIN) -->
   <div id="modalRushtifyAccount" class="pro-modal" style="max-width: 560px;">
     <div class="modal-header">
-      <span class="modal-title">Akun Rushtify &amp; Sinkronisasi Lintas Platform</span>
+      <span class="modal-title">Akun RushTune &amp; Sinkronisasi Lintas Platform</span>
       <button class="close-modal-btn" onclick="closeModals()">&times;</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:14px;padding:4px 2px;">
       <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.08);">
         <div id="modalAccountAvatar" style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--md-sys-color-primary,#55F293),#38bdf8);color:#06120c;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">R</div>
         <div style="min-width:0;flex:1;">
-          <div id="modalAccountTitle" style="font-size:15px;font-weight:800;color:#fff;">Akun Rushtify</div>
+          <div id="modalAccountTitle" style="font-size:15px;font-weight:800;color:#fff;">Akun RushTune</div>
           <div id="modalAccountMeta" style="font-size:11.5px;color:var(--text-muted);">ID Sync: RUSH-AUTO · Auto-Login aktif</div>
         </div>
         <button type="button" id="btnAccountSyncNow" class="action-btn accent-btn">Sinkronkan</button>
@@ -4480,7 +4480,7 @@
 
     <div style="font-size: 11px; color: var(--text-muted); line-height: 1.5; background: rgba(255,255,255,0.03); padding: 8px 10px; border-radius: 6px;">
 
-      Rushtify DSP Normalizer memproses dinamika audio secara real-time untuk mencegah lonjakan volume antar lagu.
+      RushTune DSP Normalizer memproses dinamika audio secara real-time untuk mencegah lonjakan volume antar lagu.
 
     </div>
 
@@ -5004,7 +5004,7 @@
   </div>
 
       <!-- OVERLAY: COMMAND PALETTE (CTRL+K) -->
-    <div id="commandPaletteOverlay" class="command-palette-overlay" role="dialog" aria-modal="true" aria-label="Perintah cepat Rushtify">
+    <div id="commandPaletteOverlay" class="command-palette-overlay" role="dialog" aria-modal="true" aria-label="Perintah cepat RushTune">
       <div class="command-palette">
         <div class="cp-search-row">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -5014,7 +5014,7 @@
         <div id="commandPaletteList" class="cp-list"></div>
         <div class="cp-footer">
           <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> navigasi &middot; <kbd>Enter</kbd> jalankan</span>
-          <span>Rushtify Command</span>
+          <span>RushTune Command</span>
         </div>
       </div>
     </div>
@@ -5563,7 +5563,7 @@
           <div style="font-weight: 700; font-size: 13px; color: #fff;">Metode 1: Impor Instan (Tanpa Login - Rekomendasi)</div>
           <span style="font-size: 10px; background: #1ed760; color: #000; font-weight: 700; padding: 2px 7px; border-radius: 4px;">100% BERHASIL</span>
         </div>
-        <p style="font-size: 11.5px; color: var(--text-secondary); margin: 0 0 10px 0;">Tempel link Playlist atau Album Spotify publik apa saja. Seluruh lagu otomatis diekstrak dan disimpan ke cache & database Rushtify.</p>
+        <p style="font-size: 11.5px; color: var(--text-secondary); margin: 0 0 10px 0;">Tempel link Playlist atau Album Spotify publik apa saja. Seluruh lagu otomatis diekstrak dan disimpan ke cache & database RushTune.</p>
         <div style="display: flex; gap: 8px; margin-bottom: 8px;">
           <input type="text" id="inputSpotifyDirectUrl" class="search-field" placeholder="https://open.spotify.com/playlist/..." style="flex: 1; padding: 9px 12px; font-size: 12px;">
           <button id="btnImportSpotifyDirect" class="action-btn highlight" style="white-space: nowrap; padding: 9px 16px; background: #1ed760; color: #000; font-weight: 700;">
@@ -7643,7 +7643,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         const lbArtist = document.getElementById('lyricsBottomArtist');
         const lbCover = document.getElementById('lyricsBottomCover');
         if (lbTitle) lbTitle.textContent = track.title || 'Pilih Lagu';
-        if (lbArtist) lbArtist.textContent = track.artist || 'Rushtify';
+        if (lbArtist) lbArtist.textContent = track.artist || 'RushTune';
         if (lbCover) applyTrackThumbnail(lbCover, track);
 
         const lArtist = document.getElementById('lyricsHeroArtist');
@@ -9838,7 +9838,7 @@ lyricsEngine.onNoLyrics = async (track) => {
  const title = track.title || currentLyricsDoc?.title || 'Lagu Tanpa Judul';
  const artist = track.artist || currentLyricsDoc?.artist || 'Artis Tidak Dikenal';
 
- // Latar gradien gelap dengan aksen ungu/biru khas Rushtify.
+ // Latar gradien gelap dengan aksen ungu/biru khas RushTune.
  const bg = ctx.createLinearGradient(0, 0, W, H);
  bg.addColorStop(0, '#141026');
  bg.addColorStop(0.55, '#1d1535');
@@ -9867,7 +9867,7 @@ lyricsEngine.onNoLyrics = async (track) => {
  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
  ctx.font = '700 34px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
  ctx.textAlign = 'center';
- ctx.fillText('RUSHTIFY', W / 2, 118);
+ ctx.fillText('RUSHTUNE', W / 2, 118);
  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
  ctx.font = '500 22px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
  ctx.fillText('MUSIC  •  LYRICS  •  MOMENT', W / 2, 154);
@@ -9958,7 +9958,7 @@ lyricsEngine.onNoLyrics = async (track) => {
  ctx.fillText(lyricCardTime(player.audio ? player.audio.currentTime : 0) + ' / ' + lyricCardTime(player.audio ? player.audio.duration : 0), 90, footerY);
 
  ctx.textAlign = 'right';
- ctx.fillText('dibuat dengan Rushtify', W - 90, footerY);
+ ctx.fillText('dibuat dengan RushTune', W - 90, footerY);
 
  ctx.textAlign = 'center';
  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
@@ -9991,8 +9991,8 @@ lyricsEngine.onNoLyrics = async (track) => {
  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.95));
  if (!blob) throw new Error('Canvas kosong');
  lyricCardState.blob = blob;
- const cleanName = (player.currentTrack?.title || 'Rushtify').replace(/[^\w\- ]+/g, '').trim().slice(0, 60) || 'Rushtify';
- lyricCardState.filename = 'Rushtify - ' + cleanName + ' - Kartu Lirik.png';
+ const cleanName = (player.currentTrack?.title || 'RushTune').replace(/[^\w\- ]+/g, '').trim().slice(0, 60) || 'RushTune';
+ lyricCardState.filename = 'RushTune - ' + cleanName + ' - Kartu Lirik.png';
  if (lyricCardState.url) URL.revokeObjectURL(lyricCardState.url);
  lyricCardState.url = URL.createObjectURL(blob);
  if (preview) {
@@ -10023,7 +10023,7 @@ lyricsEngine.onNoLyrics = async (track) => {
  const file = new File([lyricCardState.blob], lyricCardState.filename, { type: 'image/png' });
  if (navigator.canShare && navigator.canShare({ files: [file] })) {
  try {
- await navigator.share({ files: [file], title: 'Kartu Lirik Rushtify', text: (player.currentTrack?.title || '') + ' — ' + (player.currentTrack?.artist || '') });
+ await navigator.share({ files: [file], title: 'Kartu Lirik RushTune', text: (player.currentTrack?.title || '') + ' — ' + (player.currentTrack?.artist || '') });
  return;
  } catch (err) {
  if (err && err.name === 'AbortError') return;
@@ -11769,7 +11769,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         if (typeof loadTrendingFeeds === 'function' && (!trend || trend.childElementCount === 0)) loadTrendingFeeds();
         if (typeof refreshSidebars === 'function') refreshSidebars();
       } catch (err) {
-        console.warn('[Rushtify] Home refresh failed:', err);
+        console.warn('[RushTune] Home refresh failed:', err);
       }
     };
 
@@ -12007,8 +12007,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         if (playlists.length === 0) {
           // Curated community fallback playlists
           playlists = [
-            { id: 'cp_indo_pop', title: 'Indo Pop Hits Terkini', curator: 'Komunitas Rushtify', description: 'Kompilasi lagu pop Indonesia terpopuler & hits viral.', tags: ['Pop', 'Viral', 'Indo'], track_count: 25, thumbnail: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80' },
-            { id: 'cp_akustik_santai', title: 'Akustik Santai Sore', curator: 'Rushtify Music Lab', description: 'Petikan gitar dan alunan vokal santai untuk temani sore.', tags: ['Akustik', 'Chill', 'Sore'], track_count: 20, thumbnail: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=300&q=80' },
+            { id: 'cp_indo_pop', title: 'Indo Pop Hits Terkini', curator: 'Komunitas RushTune', description: 'Kompilasi lagu pop Indonesia terpopuler & hits viral.', tags: ['Pop', 'Viral', 'Indo'], track_count: 25, thumbnail: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80' },
+            { id: 'cp_akustik_santai', title: 'Akustik Santai Sore', curator: 'RushTune Music Lab', description: 'Petikan gitar dan alunan vokal santai untuk temani sore.', tags: ['Akustik', 'Chill', 'Sore'], track_count: 20, thumbnail: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=300&q=80' },
             { id: 'cp_rock_klasik', title: 'Rock Legendaris 90-an', curator: 'Nusantara Sound', description: 'Koleksi tembang rock legendaris Dewa 19, Slank, Sheila On 7.', tags: ['Rock', '90s', 'Legend'], track_count: 30, thumbnail: 'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=300&q=80' },
             { id: 'cp_lofi_fokus', title: 'Lo-Fi Chill & Fokus', curator: 'DeepMind Beats', description: 'Beat lo-fi menenangkan untuk belajar, membaca, dan ngoding.', tags: ['Lo-Fi', 'Study', 'Beats'], track_count: 18, thumbnail: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=300&q=80' }
           ];
@@ -12354,7 +12354,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         renderStageQueue();
         renderQueueRadioList();
       } catch (err) {
-        console.warn('[Rushtify] loadRadioForTrack error:', err);
+        console.warn('[RushTune] loadRadioForTrack error:', err);
         if (reqSeq === radioRecsSeq) {
           radioRecsLoading = false;
           renderQueueRadioList();
@@ -15776,9 +15776,9 @@ lyricsEngine.onNoLyrics = async (track) => {
           ? track.thumbnail
           : `${location.origin}/icon-512.png`;
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title || 'Rushtify',
-          artist: track.artist || 'Rushtify Music',
-          album: 'Rushtify',
+          title: track.title || 'RushTune',
+          artist: track.artist || 'RushTune Music',
+          album: 'RushTune',
           artwork: [
             { src: cover, sizes: '320x320', type: 'image/jpeg' },
             { src: `${location.origin}/icon-512.png`, sizes: '512x512', type: 'image/png' }
@@ -16147,7 +16147,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (!isRetroModeActive || !retroCassetteDeck) return;
       const t = player.currentTrack;
       if (t) {
-        if (retroTrackTitle) retroTrackTitle.textContent = t.title || 'Rushtify Vintage Tape';
+        if (retroTrackTitle) retroTrackTitle.textContent = t.title || 'RushTune Vintage Tape';
         if (retroTrackArtist) retroTrackArtist.textContent = `${t.artist || 'Cassette'} • ${t.album || 'Type II High Bias'}`;
       }
       if (retroTapeCounter) {
@@ -16651,7 +16651,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     }
 
-    // --- RUSHTIFY AI KARAOKE & TRANSPOSE WIRING ---
+    // --- RUSHTUNE AI KARAOKE & TRANSPOSE WIRING ---
     const btnDockKaraoke = document.getElementById('btnDockKaraoke');
     const btnLyricsKaraoke = document.getElementById('btnLyricsKaraoke');
     const btnMenuToggleKaraoke = document.getElementById('btnMenuToggleKaraoke');
@@ -16764,7 +16764,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       });
     }
 
-    // --- RUSHTIFY DUAL YOUTUBE PROVIDER SELECTOR ---
+    // --- RUSHTUNE DUAL YOUTUBE PROVIDER SELECTOR ---
     const selectDualProvider = document.getElementById('selectDualProvider');
     if (selectDualProvider) {
       const savedProvider = localStorage.getItem('rushtify_provider') || 'auto';
@@ -18805,7 +18805,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     const CP_COMMANDS = [
-      { id: 'home', title: 'Beranda', sub: 'Kembali ke halaman utama Rushtify', icon: Icons.home(16), keywords: 'home beranda utama', hint: 'Menu', run: () => switchView('home') },
+      { id: 'home', title: 'Beranda', sub: 'Kembali ke halaman utama RushTune', icon: Icons.home(16), keywords: 'home beranda utama', hint: 'Menu', run: () => switchView('home') },
       { id: 'search', title: 'Cari Musik', sub: 'Buka pencarian lagu, artis, dan album', icon: Icons.search(16), keywords: 'search cari lagu', hint: 'Menu', run: () => switchView('search') },
       { id: 'charts', title: 'Tangga Lagu', sub: 'Lihat chart harian dan viral global', icon: Icons.charts(16), keywords: 'chart tangga lagu trending viral', hint: 'Menu', run: () => switchView('charts') },
       { id: 'radio', title: 'Auto Radio', sub: 'Radio pintar tanpa henti sesuai selera', icon: Icons.radio(16), keywords: 'radio auto', hint: 'Menu', run: () => switchView('radio') },
@@ -18823,7 +18823,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       { id: 'timer', title: 'Sleep Timer', sub: 'Hentikan musik otomatis setelah durasi tertentu', icon: Icons.clock(16), keywords: 'timer tidur sleep', hint: 'Timer', run: () => document.getElementById('btnOpenTimer').click() },
       { id: 'amoled', title: uiThemeState.amoled ? 'Nonaktifkan Mode AMOLED' : 'Aktifkan Mode AMOLED', sub: 'Latar hitam pekat dan hemat baterai', icon: Icons.moon(16), keywords: 'amoled gelap dark tema tema tampilan', hint: 'Tema', run: () => { saveUiTheme({ amoled: !uiThemeState.amoled }); showToast(uiThemeState.amoled ? 'Mode AMOLED aktif' : 'Mode AMOLED nonaktif'); } },
       { id: 'accent', title: 'Ganti Warna Aksen', sub: 'Putar ke palet Material You berikutnya', icon: Icons.lightning(16), keywords: 'accent aksen warna tema tema', hint: 'Tema', run: () => { const keys = Object.keys(UI_ACCENT_PRESETS); const next = keys[(keys.indexOf(uiThemeState.accent) + 1) % keys.length]; saveUiTheme({ accent: next }); showToast('Warna aksen: ' + UI_ACCENT_PRESETS[next].label); } },
-      { id: 'wrapped', title: 'Rushtify Wrapped', sub: 'Ringkasan statistik dan lagu favoritmu', icon: Icons.charts(16), keywords: 'wrapped statistik recap', hint: 'Stats', run: () => { if (typeof openRushtifyWrapped === 'function') openRushtifyWrapped(); } },
+      { id: 'wrapped', title: 'RushTune Wrapped', sub: 'Ringkasan statistik dan lagu favoritmu', icon: Icons.charts(16), keywords: 'wrapped statistik recap', hint: 'Stats', run: () => { if (typeof openRushtifyWrapped === 'function') openRushtifyWrapped(); } },
       { id: 'party', title: 'Room Party', sub: 'Dengarkan musik bersama antar perangkat', icon: Icons.party(16), keywords: 'party room bersama', hint: '', run: () => document.getElementById('btnOpenParty').click() },
       { id: 'import', title: 'Impor Playlist', sub: 'Impor dari Spotify, M3U, atau YouTube Music', icon: Icons.plus(16), keywords: 'import impor playlist spotify m3u', hint: '', run: () => document.getElementById('btnOpenUniversalImportModal').click() },
       { id: 'shortcuts', title: 'Pintasan Keyboard', sub: 'Lihat semua shortcut yang tersedia', icon: Icons.keyboard(16), keywords: 'keyboard shortcut pintasan', hint: '?', run: () => document.getElementById('btnShortcuts').click() },
@@ -20850,7 +20850,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     
     // -------------------------------------------------------------
-    // RUSHTIFY INSTRUMENT STUDIO (PLAY WITH ALAT MUSIK) WIRING
+    // RUSHTUNE INSTRUMENT STUDIO (PLAY WITH ALAT MUSIK) WIRING
     // -------------------------------------------------------------
     const studioState = {
       initialized: false,
@@ -21578,7 +21578,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     // dijadwalkan setelah frame pertama agar UI cepat tampil dan responsif.
     const rushtifyWhenIdle = (fn, timeout = 1500) => {
       const run = () => {
-        try { fn(); } catch (err) { console.warn('[Rushtify] idle task failed:', err); }
+        try { fn(); } catch (err) { console.warn('[RushTune] idle task failed:', err); }
       };
       if (typeof window.requestIdleCallback === 'function') {
         window.requestIdleCallback(run, { timeout });
@@ -21624,7 +21624,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           renderFavorites();
         }
       } catch (err) {
-        console.warn('[Rushtify] Home refresh after sync failed:', err);
+        console.warn('[RushTune] Home refresh after sync failed:', err);
       }
     });
 
@@ -21901,7 +21901,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       });
     }
 
-    // Sync Spotify Recently Played -> Rushtify History & SQLite
+    // Sync Spotify Recently Played -> RushTune History & SQLite
     async function syncSpotifyRecentlyPlayed(accessToken) {
       if (!accessToken) return 0;
       try {
@@ -22026,7 +22026,7 @@ lyricsEngine.onNoLyrics = async (track) => {
             if (!player.isFavorite(trackObj.id)) {
               player.favorites.unshift(trackObj);
               likedCount++;
-              // Persist into Rushtify SQLite
+              // Persist into RushTune SQLite
               fetch('/api/db/favorites', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -22271,7 +22271,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: 'Dengar Bareng', clearQueue: 'Bersihkan Antrean', soundBooster: 'Penguat Suara',
           quickPicksTitle: 'Pilihan Cepat Untuk Anda', quickPicksSub: 'Dipilih otomatis dari musik yang sering Anda dengar & sukai',
           djPrompt: 'Mau dengerin suasana apa sekarang?', chatHeroTitle: 'Apa yang ingin kita fokuskan?',
-          chatPlaceholder: 'Tanya Rushtify AI...', loginBtn: 'Masuk',
+          chatPlaceholder: 'Tanya RushTune AI...', loginBtn: 'Masuk',
           settingsHeadline: 'Pengaturan & Fitur Lengkap', settingsSub: 'Pusat kendali fitur: mainkan alat musik, room party, pemisah stem AI, equalizer, lirik, dan unduhan offline',
           themesHeadline: 'Tema & Personalisasi Lanjutan', themesSub: 'Kustomisasi penuh: skema warna, font, density, animasi, & widget'
         },
@@ -22285,7 +22285,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: 'Listen Together', clearQueue: 'Clear Queue', soundBooster: 'Volume Booster',
           quickPicksTitle: 'Quick Picks For You', quickPicksSub: 'Picked automatically from what you listen to and love',
           djPrompt: 'What vibe do you want right now?', chatHeroTitle: 'What should we focus on?',
-          chatPlaceholder: 'Ask Rushtify AI...', loginBtn: 'Sign In',
+          chatPlaceholder: 'Ask RushTune AI...', loginBtn: 'Sign In',
           settingsHeadline: 'Settings & Features', settingsSub: 'Control center: instruments, party rooms, AI stem mixer, equalizer, lyrics, and offline downloads',
           themesHeadline: 'Themes & Advanced Personalization', themesSub: 'Full customization: color schemes, fonts, density, animations, & widgets'
         },
@@ -22299,7 +22299,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: 'Listen Together', clearQueue: 'Clear Queue', soundBooster: 'Volume Booster',
           quickPicksTitle: 'Quick Picks For You', quickPicksSub: 'Chosen automatically from your favourites and listening history',
           djPrompt: 'What mood are you after?', chatHeroTitle: 'What should we focus on?',
-          chatPlaceholder: 'Ask Rushtify AI...', loginBtn: 'Sign In',
+          chatPlaceholder: 'Ask RushTune AI...', loginBtn: 'Sign In',
           settingsHeadline: 'Settings & Features', settingsSub: 'Control centre: instruments, party rooms, AI stem mixer, equalizer, lyrics, and offline downloads',
           themesHeadline: 'Themes & Personalisation', themesSub: 'Full customisation: colour schemes, fonts, density, animations, & widgets'
         },
@@ -22313,7 +22313,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: 'Mireng Sareng', clearQueue: 'Busek Antrean', soundBooster: 'Panggedhe Swara',
           quickPicksTitle: 'Pilihan Cepet Kagem Panjenengan', quickPicksSub: 'Dipilih otomatis saking tembang ingkang asring panjenengan mirengaken',
           djPrompt: 'Badhe mirengaken swasana punapa?', chatHeroTitle: 'Punapa ingkang badhe kita fokusaken?',
-          chatPlaceholder: 'Takon Rushtify AI...', loginBtn: 'Mlebet',
+          chatPlaceholder: 'Takon RushTune AI...', loginBtn: 'Mlebet',
           settingsHeadline: 'Setelan & Fitur Lengkap', settingsSub: 'Pusat kontrol fitur: alat musik, room party, stem AI, equalizer, lirik, lan unduhan offline',
           themesHeadline: 'Tema & Personalisasi', themesSub: 'Kustomisasi kebak: warna, font, density, animasi, & widget'
         },
@@ -22327,7 +22327,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: '一緒に聴く', clearQueue: 'キューをクリア', soundBooster: '音量増幅',
           quickPicksTitle: 'おすすめピックアップ', quickPicksSub: 'よく聴く曲やお気に入りから自動選択',
           djPrompt: '今どんな気分ですか？', chatHeroTitle: '何に集中しましょうか？',
-          chatPlaceholder: 'Rushtify AIに質問...', loginBtn: 'ログイン',
+          chatPlaceholder: 'RushTune AIに質問...', loginBtn: 'ログイン',
           settingsHeadline: '設定と機能', settingsSub: '楽器、パーティールーム、AIステム、EQ、歌詞、オフライン管理',
           themesHeadline: 'テーマと詳細カスタマイズ', themesSub: '配色、フォント、密度、アニメーション、ウィジェット'
         },
@@ -22341,7 +22341,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: '함께 듣기', clearQueue: '대기열 지우기', soundBooster: '볼륨 증폭',
           quickPicksTitle: '나를 위한 빠른 선택', quickPicksSub: '자주 듣는 음악과 좋아요를 기반으로 자동 추천',
           djPrompt: '지금 어떤 분위기를 원하세요?', chatHeroTitle: '무엇에 집중할까요?',
-          chatPlaceholder: 'Rushtify AI에 질문...', loginBtn: '로그인',
+          chatPlaceholder: 'RushTune AI에 질문...', loginBtn: '로그인',
           settingsHeadline: '설정 및 기능', settingsSub: '악기, 파티룸, AI 스템, EQ, 가사, 오프라인 다운로드',
           themesHeadline: '테마 및 고급 개인화', themesSub: '색상, 글꼴, 밀도, 애니메이션 및 위젯'
         },
@@ -22355,7 +22355,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: 'Escuchar Juntos', clearQueue: 'Limpiar Cola', soundBooster: 'Amplificador',
           quickPicksTitle: 'Selección Rápida Para Ti', quickPicksSub: 'Elegido automáticamente según lo que escuchas y te gusta',
           djPrompt: '¿Qué ambiente te apetece ahora?', chatHeroTitle: '¿En qué nos enfocamos?',
-          chatPlaceholder: 'Pregunta a Rushtify AI...', loginBtn: 'Entrar',
+          chatPlaceholder: 'Pregunta a RushTune AI...', loginBtn: 'Entrar',
           settingsHeadline: 'Ajustes y Funciones', settingsSub: 'Centro de control: instrumentos, salas, stem AI, ecualizador, letras y descargas',
           themesHeadline: 'Temas y Personalización', themesSub: 'Personalización completa: colores, fuentes, densidad, animaciones y widgets'
         },
@@ -22369,7 +22369,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           party: 'Dengar Bersama', clearQueue: 'Padam Giliran', soundBooster: 'Peningkat Suara',
           quickPicksTitle: 'Pilihan Pantas Untuk Anda', quickPicksSub: 'Dipilih automatik daripada lagu yang kerap didengar & disukai',
           djPrompt: 'Nak dengar suasana apa sekarang?', chatHeroTitle: 'Apa yang ingin kita fokuskan?',
-          chatPlaceholder: 'Tanya Rushtify AI...', loginBtn: 'Log Masuk',
+          chatPlaceholder: 'Tanya RushTune AI...', loginBtn: 'Log Masuk',
           settingsHeadline: 'Tetapan & Ciri Lengkap', settingsSub: 'Pusat kawalan: alat muzik, bilik parti, stem AI, EQ, lirik, dan muat turun',
           themesHeadline: 'Tema & Penyesuaian Lanjutan', themesSub: 'Penyesuaian penuh: warna, fon, ketumpatan, animasi, & widget'
         }
@@ -22500,7 +22500,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           if (latency && player.ctx.baseLatency) latency.textContent = `~${(player.ctx.baseLatency * 1000).toFixed(1)} ms`;
         }
         if (dspStatus) {
-          dspStatus.textContent = player.normalizationEnabled ? 'Aktif (Rushtify Dynamics)' : 'Bypass (Flat)';
+          dspStatus.textContent = player.normalizationEnabled ? 'Aktif (RushTune Dynamics)' : 'Bypass (Flat)';
         }
       }
       let _devDiagTimer = null;
@@ -22575,7 +22575,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         a.download = `aster_music_backup_${Date.now()}.json`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast(' Berkas cadangan Rushtify (.json) berhasil diunduh!');
+        showToast(' Berkas cadangan RushTune (.json) berhasil diunduh!');
       });
     }
 
@@ -22603,7 +22603,7 @@ lyricsEngine.onNoLyrics = async (track) => {
             renderFavorites();
             renderHistory();
             renderQuickPicks();
-            showToast(' Berhasil memulihkan cadangan data Rushtify!');
+            showToast(' Berhasil memulihkan cadangan data RushTune!');
           } catch (err) {
             alert('Format berkas cadangan JSON tidak valid atau rusak!');
           }
@@ -22892,13 +22892,13 @@ lyricsEngine.onNoLyrics = async (track) => {
       });
     }
 
-    // 5. Rushtify DJ Mix Hero Wire-up
+    // 5. RushTune DJ Mix Hero Wire-up
     const asterDjPromptInput = document.getElementById('asterDjPromptInput');
     const btnRunAsterDj = document.getElementById('btnRunAsterDj');
 
     async function executeAsterDjMix(prompt) {
       if (!prompt) return;
-      showToast(`Rushtify DJ: Meracik mix untuk "${prompt}"...`);
+      showToast(`RushTune DJ: Meracik mix untuk "${prompt}"...`);
 
       try {
         const r = await fetch(`/api/search?q=${encodeURIComponent(prompt)}&filter=songs`);
@@ -23021,7 +23021,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     // =========================================================================
-    // 12. RUSHTIFY CHORD MODE & MULTI-INSTRUMENT VISUALIZER
+    // 12. RUSHTUNE CHORD MODE & MULTI-INSTRUMENT VISUALIZER
     // =========================================================================
     let currentChordsData = null;
     let currentChordInstrument = 'guitar';
@@ -23483,7 +23483,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     // =========================================================================
-    // RUSHTIFY REWIND (RAPORT TAHUNAN INTERAKTIF + JEJAK PUTAR BERTANGGAL)
+    // RUSHTUNE REWIND (RAPORT TAHUNAN INTERAKTIF + JEJAK PUTAR BERTANGGAL)
     // =========================================================================
     const btnOpenWrappedModal = document.getElementById('btnOpenWrappedModal');
     const modalRushtifyWrapped = document.getElementById('modalRushtifyWrapped');
@@ -24223,7 +24223,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
       ctx.font = '700 24px Inter, sans-serif';
-      ctx.fillText('RUSHTIFY', 70, 84);
+      ctx.fillText('RUSHTUNE', 70, 84);
       ctx.fillStyle = 'rgba(255,255,255,0.42)';
       ctx.font = '500 20px Inter, sans-serif';
       ctx.fillText('RAPORT TAHUNAN', 70, 116);
@@ -24291,7 +24291,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       ctx.fillText(s.archetype.title.toUpperCase(), 70, 1292);
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.font = '500 18px Inter, sans-serif';
-      ctx.fillText('Rushtify High-Fidelity Audio Core · #RushtifyRewind', 70, 1330);
+      ctx.fillText('RushTune High-Fidelity Audio Core · #RushtifyRewind', 70, 1330);
 
       return canvas;
     }
@@ -24305,7 +24305,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'Rushtify-Rewind-' + s.year + '.png';
+        a.download = 'RushTune-Rewind-' + s.year + '.png';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -24323,12 +24323,12 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (!s || !canvas) return false;
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) return false;
-      const file = new File([blob], 'Rushtify-Rewind-' + s.year + '.png', { type: 'image/png' });
+      const file = new File([blob], 'RushTune-Rewind-' + s.year + '.png', { type: 'image/png' });
       if (!navigator.canShare || !navigator.canShare({ files: [file] })) return false;
       try {
         await navigator.share({
           files: [file],
-          title: 'Rushtify Rewind ' + s.year,
+          title: 'RushTune Rewind ' + s.year,
           text: 'Rewind tahun ' + s.year + ': ' + s.totalMinutes + ' menit, ' + s.topArtist.name + ' paling sering diputar.'
         });
         return true;
@@ -24341,7 +24341,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     function copyRewindSummary() {
       const s = currentRewindStats;
       if (!s) return;
-      const shareText = '🎵 Rushtify Rewind ' + s.year + '\n- Total diputar: ' + s.totalPlays + ' lagu\n- Waktu mendengar: ' + s.totalMinutes + ' menit\n- Artis teratas: ' + s.topArtist.name + ' (' + s.topArtistPlays + 'x)\n- Lagu teratas: ' + s.topTrack.title + '\n- Genre favorit: ' + s.topGenre + '\n- Kepribadian musik: ' + s.archetype.title + '\n\nDibuat dengan Rushtify High-Fidelity Audio Core.';
+      const shareText = '🎵 RushTune Rewind ' + s.year + '\n- Total diputar: ' + s.totalPlays + ' lagu\n- Waktu mendengar: ' + s.totalMinutes + ' menit\n- Artis teratas: ' + s.topArtist.name + ' (' + s.topArtistPlays + 'x)\n- Lagu teratas: ' + s.topTrack.title + '\n- Genre favorit: ' + s.topGenre + '\n- Kepribadian musik: ' + s.archetype.title + '\n\nDibuat dengan RushTune High-Fidelity Audio Core.';
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(shareText).then(() => showToast('Ringkasan Rewind disalin ke clipboard!')).catch(() => {
           showToast('Ringkasan Rewind siap dibagikan!');
@@ -25279,11 +25279,11 @@ lyricsEngine.onNoLyrics = async (track) => {
             testFreeTranslateStatus.innerHTML = `✅ <b>Terhubung!</b> Hasil: <i>"${resTxt}"</i>`;
           } else {
             testFreeTranslateStatus.style.color = '#f87171';
-            testFreeTranslateStatus.textContent = `⚠️ Server merespons kode ${testResp.status}. Rushtify akan auto-fallback ke Google Clients5.`;
+            testFreeTranslateStatus.textContent = `⚠️ Server merespons kode ${testResp.status}. RushTune akan auto-fallback ke Google Clients5.`;
           }
         } catch (err) {
           testFreeTranslateStatus.style.color = '#fbbf24';
-          testFreeTranslateStatus.innerHTML = `ℹ️ Server ${url} offline. Rushtify otomatis menggunakan fallback <b>Google Chrome Clients5 (Unlimited)</b>.`;
+          testFreeTranslateStatus.innerHTML = `ℹ️ Server ${url} offline. RushTune otomatis menggunakan fallback <b>Google Chrome Clients5 (Unlimited)</b>.`;
         }
       });
     }
@@ -25713,7 +25713,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     ],
     themePresets: [
       { id: 'auto-music', name: 'Auto (Sesuaikan Musik)', dark: '#090C10', surface: '#12171E', primary: '#1ed760', accent: '#55f293' },
-      { id: 'default', name: 'Rushtify Default', dark: '#090C10', surface: '#121318', primary: '#7C4DFF', accent: '#00D9A5' },
+      { id: 'default', name: 'RushTune Default', dark: '#090C10', surface: '#121318', primary: '#7C4DFF', accent: '#00D9A5' },
       { id: 'amoled', name: 'True AMOLED', dark: '#000000', surface: '#000000', primary: '#BB86FC', accent: '#03DAC6' },
       { id: 'midnight', name: 'Midnight Blue', dark: '#040D1A', surface: '#0A1628', primary: '#448AFF', accent: '#00E5FF' },
       { id: 'sunset', name: 'Sunset Orange', dark: '#1A0A04', surface: '#28160A', primary: '#FF6D00', accent: '#FFD600' },
@@ -25927,7 +25927,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       localStorage.setItem('rushtify_app_icon', iconId);
       const uri = this.buildAppIconUri(ic);
       document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(link => { link.href = uri; });
-      document.querySelectorAll('.brand-badge-logo img, .top-brand-logo-img, .mobile-top-bar img, img[alt*="Rushtify"]').forEach(img => { img.src = uri; });
+      document.querySelectorAll('.brand-badge-logo img, .top-brand-logo-img, .mobile-top-bar img, img[alt*="RushTune"]').forEach(img => { img.src = uri; });
       document.querySelectorAll('.app-icon-btn').forEach(b => b.classList.toggle('active', b.dataset.appIcon === iconId));
       if (window.AndroidApp && typeof window.AndroidApp.setAppIcon === 'function') {
         try { window.AndroidApp.setAppIcon(iconId); } catch (_) {}
@@ -25996,7 +25996,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     createWidgetPrompt(widgetId) {
       if (window.AndroidApp && typeof window.AndroidApp.requestPinWidget === 'function') {
         const ok = window.AndroidApp.requestPinWidget(widgetId);
-        showToast(ok ? 'Permintaan tambah widget dikirim ke layar utama Android!' : 'Buka launcher Android untuk menempelkan widget Rushtify.');
+        showToast(ok ? 'Permintaan tambah widget dikirim ke layar utama Android!' : 'Buka launcher Android untuk menempelkan widget RushTune.');
         return;
       }
       if (window.android && typeof window.android.addWidget === 'function') {
@@ -26011,14 +26011,14 @@ lyricsEngine.onNoLyrics = async (track) => {
         w.style.cssText = 'position:fixed;right:20px;bottom:96px;z-index:4200;width:300px;padding:14px;border-radius:20px;background:rgba(18,22,30,0.96);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(20px);box-shadow:0 18px 42px rgba(0,0,0,0.65);color:#fff;display:flex;flex-direction:column;gap:10px;';
         w.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span style="font-size:11px;font-weight:800;letter-spacing:.8px;color:var(--md-sys-color-primary,#55F293);">RUSHTIFY MINI WIDGET</span>
+            <span style="font-size:11px;font-weight:800;letter-spacing:.8px;color:var(--md-sys-color-primary,#55F293);">RUSHTUNE MINI WIDGET</span>
             <button type="button" onclick="this.closest('#desktopMiniWidget').remove()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;">✕</button>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <img id="dmwCover" src="/icon-512.png" style="width:44px;height:44px;border-radius:10px;object-fit:cover;">
             <div style="min-width:0;flex:1;">
               <div id="dmwTitle" style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Siap Memutar</div>
-              <div id="dmwArtist" style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Rushtify</div>
+              <div id="dmwArtist" style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">RushTune</div>
             </div>
           </div>
           <div style="display:flex;justify-content:center;gap:12px;">
@@ -26035,7 +26035,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         const art = w.querySelector('#dmwArtist');
         if (cov && cur.thumbnail) cov.src = safeUrl(cur.thumbnail) || '/icon-512.png';
         if (tit) tit.textContent = cur.title || 'Siap Memutar';
-        if (art) art.textContent = cur.artist || 'Rushtify';
+        if (art) art.textContent = cur.artist || 'RushTune';
       }
       showToast('Mini Widget Desktop aktif di pojok kanan bawah!');
     }
@@ -26253,7 +26253,7 @@ lyricsEngine.onNoLyrics = async (track) => {
   OfflineManager.init();
   setTimeout(() => { if (typeof CollaborativePlaylists !== 'undefined') CollaborativePlaylists.init(); }, 0);
 
-  // ===== RUSHTIFY ACCOUNT & ENCRYPTED CROSS-PLATFORM SYNC (AES-256-GCM) =====
+  // ===== RUSHTUNE ACCOUNT & ENCRYPTED CROSS-PLATFORM SYNC (AES-256-GCM) =====
   const RushtifyAccountSync = {
     async deriveKey(passphrase, salt) {
       const enc = new TextEncoder();
@@ -26293,7 +26293,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     collectSyncSnapshot() {
       return {
         v: 2,
-        account: localStorage.getItem('rushtify_account_name') || 'Rushtify User',
+        account: localStorage.getItem('rushtify_account_name') || 'RushTune User',
         syncId: localStorage.getItem('rushtify_sync_id') || '',
         ts: Date.now(),
         settings: player.settings || {},
@@ -26331,7 +26331,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       this.updateStatus();
 
       document.getElementById('btnSaveAccountProfile')?.addEventListener('click', async () => {
-        const name = (document.getElementById('inputAccountName')?.value || '').trim() || 'Rushtify User';
+        const name = (document.getElementById('inputAccountName')?.value || '').trim() || 'RushTune User';
         const asm = window.AccountSessionManager;
         if (asm && typeof asm.setDisplayName === 'function') {
           // Nama manual disimpan ke database; bila akun Google terhubung, nama Google tetap diutamakan.
@@ -26625,7 +26625,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     _lf(url, opts) {
       const o = Object.assign({}, opts || {});
       if (this._lockProof) {
-        o.headers = Object.assign({}, o.headers || {}, { 'X-Rushtify-Lock-Hash': this._lockProof });
+        o.headers = Object.assign({}, o.headers || {}, { 'X-RushTune-Lock-Hash': this._lockProof });
       }
       return fetch(url, o);
     },
@@ -26850,7 +26850,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     getActiveName() {
       const g = this._db && this._db.google;
       const s = this._db && this._db.spotify;
-      return (g && g.connected && g.name) || (s && s.connected && s.name) || (this._db && this._db.display_name) || localStorage.getItem('rushtify_account_name') || 'Akun Rushtify';
+      return (g && g.connected && g.name) || (s && s.connected && s.name) || (this._db && this._db.display_name) || localStorage.getItem('rushtify_account_name') || 'Akun RushTune';
     },
     async logoutAll() {
       try { await this._lf('/api/account', { method: 'DELETE' }); } catch (_) {}
@@ -26874,7 +26874,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       // Status Google mengikuti data akun di engine (cookie tidak lagi dikirim ke UI).
       const hasGoogle = !!(this._db && this._db.google && this._db.google.connected);
       const hasSpotify = !!(player.settings?.spotifyAccessToken || player.settings?.spotifyRefreshToken);
-      const name = localStorage.getItem('rushtify_account_name') || (hasSpotify ? 'Spotify User' : hasGoogle ? 'Google Music User' : 'Akun Rushtify');
+      const name = localStorage.getItem('rushtify_account_name') || (hasSpotify ? 'Spotify User' : hasGoogle ? 'Google Music User' : 'Akun RushTune');
       const syncId = localStorage.getItem('rushtify_sync_id') || 'RUSH-AUTO';
       const avatarUrl = safeUrl(localStorage.getItem('rushtify_account_avatar') || '');
       const email = localStorage.getItem('rushtify_google_email') || '';
@@ -26955,7 +26955,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (stNick && document.activeElement !== stNick) {
         let dn = String((this._db && this._db.display_name) || '').trim();
         // Nama bawaan generik "Pengguna" diganti nama akun asli agar kolom nickname tidak menampilkan nama contoh.
-        if ((!dn || dn === 'Pengguna') && (hasGoogle || hasSpotify) && name && name !== 'Akun Rushtify') dn = name;
+        if ((!dn || dn === 'Pengguna') && (hasGoogle || hasSpotify) && name && name !== 'Akun RushTune') dn = name;
         if (stNick.value !== dn) stNick.value = dn;
       }
       const gCardName = document.getElementById('settingsUserBadge');
@@ -27036,7 +27036,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         });
       }
 
-      // Hook Rushtify track playback -> Spotify Connect Mirror & Android YT Music playback report
+      // Hook RushTune track playback -> Spotify Connect Mirror & Android YT Music playback report
       if (player && typeof player.playTrack === 'function' && !player._accountSyncHooked) {
         player._accountSyncHooked = true;
         const origPlayTrack = player.playTrack.bind(player);
@@ -27219,7 +27219,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       const scr = this.$('appLockScreen');
       if (!scr) return;
       const title = this.$('appLockTitle');
-      if (title) title.textContent = 'Rushtify Terkunci';
+      if (title) title.textContent = 'RushTune Terkunci';
       const sub = this.$('appLockSubtitle');
       if (sub) sub.textContent = 'Masukkan PIN untuk membuka aplikasi dan mengakses akun yang tersimpan di perangkat ini.';
       const entry = this.$('appLockEntry'); if (entry) entry.hidden = false;
@@ -27622,7 +27622,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       { id: 'smart-chill', label: 'Smart Playlist: Chill Vibes', keys: [], action: () => SmartPlaylists.generateAndPlay('mood-chill') },
       { id: 'smart-workout', label: 'Smart Playlist: Workout Energy', keys: [], action: () => SmartPlaylists.generateAndPlay('mood-workout') },
       { id: 'settings', label: 'Buka Pengaturan', keys: [','], action: () => switchView('settings') },
-      { id: 'wrapped', label: 'Buka Rushtify Wrapped', keys: ['W'], action: () => { if (typeof openRushtifyWrapped === 'function') openRushtifyWrapped(); } },
+      { id: 'wrapped', label: 'Buka RushTune Wrapped', keys: ['W'], action: () => { if (typeof openRushtifyWrapped === 'function') openRushtifyWrapped(); } },
       { id: 'party', label: 'Buka Room Party', keys: ['P'], action: () => { const m = document.getElementById('modalParty'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } },
       { id: 'import', label: 'Impor Playlist', keys: ['I'], action: () => { if (typeof openUniversalImport === 'function') openUniversalImport(); } },
       { id: 'theme', label: 'Buka Personalisasi Tema', keys: ['T'], action: () => switchView('themes') },
@@ -28273,7 +28273,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       'auto': 'FLM Auto'
     },
     defaultModels: [
-      { id: 'auto', name: 'Rushtify AI Auto (Cepat)' },
+      { id: 'auto', name: 'RushTune AI Auto (Cepat)' },
       { id: 'ovhcloud::DeepSeek-V4.1-Flash-1017', name: 'DeepSeek V4.1 Flash · OVHcloud' },
       { id: 'apiaifree::free-ai', name: 'Free AI · APIAIFree' },
       { id: 'jarvisclaw::auto/free', name: 'Nemotron 3 Ultra 550B · JarvisClaw' },
@@ -28341,7 +28341,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         const data = await res.json();
         if (Array.isArray(data.models) && data.models.length > 0) {
           const list = [
-            { id: 'auto', name: 'Rushtify AI Auto (Cepat)' },
+            { id: 'auto', name: 'RushTune AI Auto (Cepat)' },
             ...data.models.map(m => {
               const val = (m.provider && m.id && !String(m.id).includes('::')) ? `${m.provider}::${m.id}` : (m.id || m.name || m);
               const label = m.label || m.name || m.id || m;
@@ -28760,7 +28760,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     async autoCreatePlaylistFromTracks(tracks) {
       if (!tracks.length) return;
       const plName = `AI Mix (${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`;
-      const pl = player.createPlaylist(plName, 'Dibuat otomatis dari Rushtify Chat AI');
+      const pl = player.createPlaylist(plName, 'Dibuat otomatis dari RushTune Chat AI');
       showToast(`Membuat playlist "${plName}" (${tracks.length} lagu)...`);
       let added = 0;
       for (const item of tracks.slice(0, 15)) {
@@ -28901,7 +28901,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           this.openCanvas(
             this.canvasData.title || 'Canvas',
             this.canvasData.lang || 'md',
-            this.canvasData.content || '# Canvas Rushtify\n\nKetik `/canvas <permintaan>` untuk membuat HTML, SVG, atau catatan langsung di sini.'
+            this.canvasData.content || '# Canvas RushTune\n\nKetik `/canvas <permintaan>` untuk membuat HTML, SVG, atau catatan langsung di sini.'
           );
           this.appendMsg('ai', 'Canvas dibuka. Ketik <code>/canvas &lt;permintaan&gt;</code> untuk mengisi otomatis.');
           return;
@@ -29426,7 +29426,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
   // Mark module as loaded for debugging
   window._rushtifyModuleLoaded = true;
-  console.log('[Rushtify] Module script loaded successfully');
+  console.log('[RushTune] Module script loaded successfully');
 
 </script>
  
@@ -29528,7 +29528,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     <div class="applock-icon" aria-hidden="true">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.4" fill="currentColor"/></svg>
     </div>
-    <h2 id="appLockTitle" class="applock-title">Rushtify Terkunci</h2>
+    <h2 id="appLockTitle" class="applock-title">RushTune Terkunci</h2>
     <p id="appLockSubtitle" class="applock-note">Masukkan PIN untuk membuka aplikasi dan mengakses akun yang tersimpan di perangkat ini.</p>
 
     <div id="appLockEntry" class="applock-entry">

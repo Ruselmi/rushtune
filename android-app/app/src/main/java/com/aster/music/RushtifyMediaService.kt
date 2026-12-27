@@ -46,7 +46,7 @@ class RushtifyMediaService : MediaLibraryService() {
     companion object {
         const val BASE_URL = "http://127.0.0.1:7180"
         const val ENGINE_PORT = 7180
-        private const val TAG = "Rushtify"
+        private const val TAG = "RushTune"
         private const val ROOT_ID = "RUSHTIFY_ROOT"
         private const val NODE_FAVORITES = "NODE_FAVORITES"
         private const val NODE_DOWNLOADS = "NODE_DOWNLOADS"
@@ -208,7 +208,7 @@ class RushtifyMediaService : MediaLibraryService() {
                     .setMediaId(ROOT_ID)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
-                            .setTitle("Rushtify")
+                            .setTitle("RushTune")
                             .setSubtitle("Musik Anda")
                             .setIsBrowsable(true)
                             .setIsPlayable(false)
@@ -333,8 +333,8 @@ class RushtifyMediaService : MediaLibraryService() {
                     val o = arr.optJSONObject(i) ?: continue
                     val file = o.optString("file_name", o.optString("filename", ""))
                     val id = o.optString("id", o.optString("track_id", "dl_$i"))
-                    val title = o.optString("title", "Rushtify Track")
-                    val artist = o.optString("artist", "Rushtify")
+                    val title = o.optString("title", "RushTune Track")
+                    val artist = o.optString("artist", "RushTune")
                     val thumb = o.optString("thumbnail", "")
                     val uri = if (file.isNotBlank()) BASE_URL + "/downloads/" + enc(file) else proxyUri(id, title, artist)
                     out.add(
@@ -378,8 +378,8 @@ class RushtifyMediaService : MediaLibraryService() {
         for (i in 0 until n) {
             val o = arr.optJSONObject(i) ?: continue
             val id = o.optString("id", o.optString("track_id", o.optString("videoId", "")))
-            val title = o.optString("title", "Rushtify Track")
-            val artist = o.optString("artist", "Rushtify")
+            val title = o.optString("title", "RushTune Track")
+            val artist = o.optString("artist", "RushTune")
             val thumb = o.optString("thumbnail", "")
             if (id.isBlank()) continue
             out.add(

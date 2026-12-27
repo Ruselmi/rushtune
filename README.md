@@ -1,4 +1,4 @@
-# 🚀 Rushtify - Blazing Fast Rust Music Engine & SQLite Database
+# 🚀 RushTune - Blazing Fast Rust Music Engine & SQLite Database
 
 Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh **100% backend Rust murni** (`tokio`, `reqwest`, `rusqlite` bundled) dan **database SQLite lokal** (`rushtify.db`).
 
@@ -26,8 +26,8 @@ Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh *
    - Antarmuka responsif untuk Desktop & Mobile.
    - Floating Player Dock dengan kontrol Play/Pause, Next/Prev, Volume, Like, dan AMLL Lyrics modal.
 6. **1-Click Windows Portable:**
-   - `Buka-Rushtify.vbs`: Menjalankan aplikasi langsung ke jendela native Edge/Chrome tanpa jendela console hitam.
-   - Tersedia paket portable `dist/Rushtify-Windows-Portable.zip` (~6.4 MB, termasuk UI web).
+   - `Buka-RushTune.vbs`: Menjalankan aplikasi langsung ke jendela native Edge/Chrome tanpa jendela console hitam.
+   - Tersedia paket portable `dist/RushTune-Windows-Portable.zip` (~6.4 MB, termasuk UI web).
 
 7. **Paritas UI & Fitur dengan Metrolist:**
    - **Gaya pemutar** Klasik / Modern / Ekspresif (dock pill besar dengan aksen warna cover).
@@ -37,7 +37,7 @@ Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh *
    - **Dock ringkas (miniplayer)** — pil kecil berisi sampul, judul, dan tombol putar; klik untuk membuka.
    - **Motion Expressive**: transisi halaman berpegas, kartu masuk berurutan, umpan balik tekan, dan modal pop; otomatis nonaktif saat "Kurangi Animasi" atau `prefers-reduced-motion`.
    - **Halaman Statistik Mendengar** dari riwayat SQLite nyata: total putar, lagu/artis unik, hari aktif, artis teratas, distribusi jam, hari favorit, dan artis baru per bulan.
-   - **Rushtify Rewind** (raport tahunan): empat bab dengan transisi arah + stagger, angka count-up, grafik bulan yang tumbuh, geser kiri/kanan, pintasan ←/→/Home/End/1–4, putar otomatis 9 detik dengan garis progres, klik lagu untuk memutar, tombol Profil artis, serta bagikan sebagai poster PNG (fallback salin ringkasan). Semua animasi nonaktif saat "Kurangi Animasi" atau `prefers-reduced-motion`.
+   - **RushTune Rewind** (raport tahunan): empat bab dengan transisi arah + stagger, angka count-up, grafik bulan yang tumbuh, geser kiri/kanan, pintasan ←/→/Home/End/1–4, putar otomatis 9 detik dengan garis progres, klik lagu untuk memutar, tombol Profil artis, serta bagikan sebagai poster PNG (fallback salin ringkasan). Semua animasi nonaktif saat "Kurangi Animasi" atau `prefers-reduced-motion`.
 
    Fitur Metrolist yang sudah setara: equalizer, sleep timer, crossfade/gapless, kecepatan & transpose, lirik tersinkron dengan terjemahan/romanisasi, video MV, impor playlist, Last.fm, dan Canvas Spotify.
 
@@ -68,8 +68,8 @@ rushtify/
 ├── Cargo.toml                  # Konfigurasi dependensi Rust & SQLite
 ├── rushtify.exe                # Binary engine rilis Rust mandiri (~18 MB, aset web embedded)
 ├── rushtify.db                 # Database SQLite lokal (auto-created)
-├── Buka-Rushtify.vbs           # 1-klik desktop launcher (shell Tauri)
-├── Buka-Rushtify.bat           # 1-klik batch launcher
+├── Buka-RushTune.vbs           # 1-klik desktop launcher (shell Tauri)
+├── Buka-RushTune.bat           # 1-klik batch launcher
 ├── desktop-tauri/              # Shell desktop Tauri 2 (WebView2) pengganti jendela Chrome/Edge --app
 │   ├── tauri.conf.json         # Jendela utama + splash lokal (tanpa jaringan)
 │   ├── splash/index.html       # Halaman "Menyiapkan mesin musik lokal…"
@@ -85,20 +85,20 @@ rushtify/
 │   └── translation/            # Terjemahan & transliterasi
 ├── web-ui/                     # Antarmuka web modern responsif
 │   ├── index.html
-│   ├── styles.css              # Rushtify Obsidian + Emerald design
+│   ├── styles.css              # RushTune Obsidian + Emerald design
 │   ├── player-core.js          # Player engine + SQLite sync hooks
 │   └── amll-lyrics.js          # Synchronized lyrics renderer
 ├── android-app/                # Proyek Android (WebView + jembatan ke engine Rust JNI)
 │   └── app/src/main/assets/web/  # Salinan web-ui untuk Android (wajib disinkronkan ulang)
 └── dist/
-    ├── Rushtify.exe            # Shell desktop Tauri 2 (~9 MB)
+    ├── RushTune.exe            # Shell desktop Tauri 2 (~9 MB)
     ├── rushtify-engine.exe     # Engine Rust + SQLite (~18 MB)
-    ├── Buka-Rushtify.vbs
-    ├── Buka-Rushtify.bat
+    ├── Buka-RushTune.vbs
+    ├── Buka-RushTune.bat
     ├── web-ui/
-    ├── Rushtify-Android-64bit.apk   # APK 64-bit (arm64-v8a)
-    │   ├── Rushtify-Android-32bit.apk   # APK 32-bit (armeabi-v7a)
-    └── Rushtify-Windows-Portable.zip   # Paket siap pakai 1-klik (shell + engine + web-ui)
+    ├── RushTune-Android-64bit.apk   # APK 64-bit (arm64-v8a)
+    │   ├── RushTune-Android-32bit.apk   # APK 32-bit (armeabi-v7a)
+    └── RushTune-Windows-Portable.zip   # Paket siap pakai 1-klik (shell + engine + web-ui)
 ```
 
 ---
@@ -108,9 +108,9 @@ rushtify/
 ### Cara 1: Menggunakan 1-Klik Launcher (Direkomendasikan)
 Cukup klik ganda file:
 ```text
-Buka-Rushtify.vbs
+Buka-RushTune.vbs
 ```
-Aplikasi akan langsung membuka Rushtify sebagai jendela desktop mandiri (shell Tauri 2 di atas WebView2, tanpa jendela terminal hitam). Shell menyalakan `rushtify-engine.exe` di latar belakang bila perlu, menampilkan splash sebentar, lalu membuka UI; menutup jendela ikut mematikan engine yang dinyalakan shell.
+Aplikasi akan langsung membuka RushTune sebagai jendela desktop mandiri (shell Tauri 2 di atas WebView2, tanpa jendela terminal hitam). Shell menyalakan `rushtify-engine.exe` di latar belakang bila perlu, menampilkan splash sebentar, lalu membuka UI; menutup jendela ikut mematikan engine yang dinyalakan shell.
 
 ### Cara 2: Menjalankan Binary Langsung
 ```bash
@@ -120,7 +120,7 @@ rushtify.exe
 Buka browser dan akses: `http://127.0.0.1:7180`
 
 ### Mode Hemat di HP
-Di Android mode hemat aktif otomatis (atau kapan saja lewat **Pengaturan → Tampilan → Mode Hemat (HP Lambat)**). Mode ini mematikan efek kaca blur, bayangan berat, dan animasi latar, serta meringankan lirik karaoke; fitur tetap berfungsi. Mode hemat juga bisa dipaksa di desktop dengan `Rushtify.exe` dari shell Tauri setelah mengaturnya di Pengaturan, atau lewat `RUSHTIFY_QUERY=perf=1`.
+Di Android mode hemat aktif otomatis (atau kapan saja lewat **Pengaturan → Tampilan → Mode Hemat (HP Lambat)**). Mode ini mematikan efek kaca blur, bayangan berat, dan animasi latar, serta meringankan lirik karaoke; fitur tetap berfungsi. Mode hemat juga bisa dipaksa di desktop dengan `RushTune.exe` dari shell Tauri setelah mengaturnya di Pengaturan, atau lewat `RUSHTIFY_QUERY=perf=1`.
 
 ---
 
@@ -189,8 +189,8 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 
 ## Shell desktop (Tauri)
 
-- Aplikasi desktop Windows memakai shell **Tauri 2 + WebView2** (`desktop-tauri/`, crate `rushtify-desktop` v2.0.0; binary `dist\Rushtify.exe` ~9,2 MB). Shell Madify tetap ada di `desktop-madify/` hanya sebagai arsip dan tidak lagi dikirim di paket.
-- `Rushtify.exe` menampilkan halaman splash lokal, menyalakan `rushtify-engine.exe` bila port 7180 belum mendengarkan (dengan `RUSHTIFY_SHELL=1`), lalu berpindah ke `http://127.0.0.1:7180` begitu server siap. Engine yang dinyalakan shell ikut dihentikan saat jendela ditutup. Env `RUSHTIFY_URL` / `RUSHTIFY_QUERY` tetap didukung.
+- Aplikasi desktop Windows memakai shell **Tauri 2 + WebView2** (`desktop-tauri/`, crate `rushtify-desktop` v2.0.0; binary `dist\RushTune.exe` ~9,2 MB). Shell Madify tetap ada di `desktop-madify/` hanya sebagai arsip dan tidak lagi dikirim di paket.
+- `RushTune.exe` menampilkan halaman splash lokal, menyalakan `rushtify-engine.exe` bila port 7180 belum mendengarkan (dengan `RUSHTIFY_SHELL=1`), lalu berpindah ke `http://127.0.0.1:7180` begitu server siap. Engine yang dinyalakan shell ikut dihentikan saat jendela ditutup. Env `RUSHTIFY_URL` / `RUSHTIFY_QUERY` tetap didukung.
 - Data WebView2 tersimpan di `%LOCALAPPDATA%\app.rushtify.desktop\EBWebView`, terpisah dari data aplikasi lain.
 - **Popup login berfungsi di shell Tauri:** `window.open` untuk login (Google/YouTube Music, Spotify, Last.fm) dibuka sebagai jendela popup Tauri yang berbagi cookie WebView2 dengan jendela utama; tautan eksternal biasa dibuka di browser sistem. Setelah login YouTube Music mencapai `music.youtube.com`, shell membaca cookie sesi (termasuk SAPISID) dari popup, mengirimkannya ke jendela utama, menutup popup, dan UI otomatis menyimpan akun, mengambil profil, serta sinkron.
 
@@ -241,7 +241,7 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 - **Android: pencarian kosong saat cold start** — timeout search 6 dtk dinaikkan menjadi 12/15 dtk dengan satu kali ulang, readTimeout `/api/search` di jembatan Android 30 dtk.
 - **Android: POST/PUT/DELETE dari WebView kehilangan body** — ditambah `AndroidApp.apiFetch` dan shim `window.fetch` di `index.html` (hanya aktif di Android; desktop tidak berubah). Header `content-length`/`transfer-encoding`/`expect` tidak lagi disalin, dan engine tidak menggantung saat body kosong.
 - **Android: engine gagal mulai / port 7180 bentrok** — bind sinkron dengan status jujur, `startRushtifyEngine` statis lewat `@JvmStatic`, coba ulang 5x, dan `retryEngineIfNeeded()` dipanggil UI saat engine terdeteksi mati. Perintah putar yang dikirim sebelum controller siap disimpan di `HybridBridge.pendingPlay`.
-- **Dukungan HP 32-bit & APK terpisah per arsitektur** — ditambah `jniLibs/armeabi-v7a/librushtify.so`; Gradle kini memakai ABI splits sehingga tidak ada lagi APK universal: `dist/Rushtify-Android-64bit.apk` (arm64-v8a, 19,2 MB) untuk HP 64-bit dan `dist/Rushtify-Android-32bit.apk` (armeabi-v7a, 15,0 MB) untuk HP 32-bit. Keduanya memakai applicationId `com.rushtify.musik`, jadi pasang yang sesuai arsitektur HP. x86_64 (emulator) tidak lagi disertakan di build ini.
+- **Dukungan HP 32-bit & APK terpisah per arsitektur** — ditambah `jniLibs/armeabi-v7a/librushtify.so`; Gradle kini memakai ABI splits sehingga tidak ada lagi APK universal: `dist/RushTune-Android-64bit.apk` (arm64-v8a, 19,2 MB) untuk HP 64-bit dan `dist/RushTune-Android-32bit.apk` (armeabi-v7a, 15,0 MB) untuk HP 32-bit. Keduanya memakai applicationId `com.rushtify.musik`, jadi pasang yang sesuai arsitektur HP. x86_64 (emulator) tidak lagi disertakan di build ini.
 - **Bug tambahan dari uji di HP (27 Des 2026)**: (1) `applyTrackThumbnail` di `web-ui/index.html` memaksa `id`/`thumbnail`/`avatar` menjadi string sehingga antrean lama berisi id non-string tidak lagi membuat `playTrack` melempar `TypeError ... .trim is not a function`; (2) `_hybridQueuePayload` di `player-core.js` memakai lagu aktif sebagai satu-satunya item native bila lagu aktif tidak ada di antrean — sebelumnya `playTrack(track, false)` (mis. sinkron remote) membuat ExoPlayer memutar lagu antrean lama di indeks 0 sementara UI menampilkan lagu baru.
 - **Status uji**: engine desktop & unit test (32 passed) terverifikasi. Di HP utama CPH2591 (arm64-v8a, Android 15) APK debug 64-bit terverifikasi: engine jalan di port 7180 (`/api/diagnostics` 195 ms), `/api/search` 20 hasil, `/api/artist` Budi Doremi 12 lagu semuanya cocok, `/api/lyrics` "Melukis Senja" cocok per kata, shim `fetch`/`AndroidApp.apiFetch` terbukti (POST playlist 201, DELETE 200), dan ExoPlayer berstatus PLAYING lewat `dumpsys media_session` dengan metadata sesuai lagu. Di HP Samsung SM-G390Y (armv7, Android 9), sebelum pemisahan APK: engine 32-bit jalan dengan search/artis/lirik benar; APK split 32-bit belum diuji di HP itu karena koneksi ADB putus-nyambung. Tombol "Berikutnya" pada login Google belum diperbaiki.
 - **Antrean tidak sesuai daftar asli (27 Des 2026)** – "Tambah ke antrean" kini memasukkan lagu ke **Daftar Musik Fix** (bukan Calon Daftar Musik), dan lagu yang sedang diputar tidak bisa ditambahkan lagi. Urutan putar native ExoPlayer selalu `[lagu aktif, ...Daftar Musik Fix, ...sisa Calon setelah lagu aktif]`; auto-advance dan tombol next/previous dari notifikasi, lockscreen, atau earphone mengonsumsi Fix dulu lalu memajukan Calon (`_onNativeTrackChanged` di `web-ui/player-core.js`). Setiap perubahan antrean (tambah/hapus/pindah/ulang, shuffle, muat calon tambahan) disinkronkan ke ExoPlayer lewat `AndroidApp.hybridSyncQueue` → `HybridBridge.syncQueue` tanpa menghentikan lagu. Toggle shuffle hanya mengacak Calon; tidak lagi memutar atau menggeser Daftar Musik Fix. Rekomendasi Radio diikat ke lagu yang sedang diputar: respons lagu lama yang datang terlambat diabaikan, daftar dikosongkan lalu menampilkan "Memuat rekomendasi untuk lagu ini..." saat berganti lagu. Sinkronisasi `queueIndex` di UI kini berbasis id lagu, bukan judul saja.
@@ -253,4 +253,4 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 - **Disimpan di perangkat** (`localStorage`): `rushtify_taste_profile_v1` (nama, genre, musisi, `skipped`) dan `rushtify_taste_tracks_v1` (cache lagu, berlaku 14 hari, maks 60). Setelah disimpan, beranda memakai daftar ini untuk **Quick Picks** ("Dipilih dari genre & musisi favoritmu") dan rak **"Karena kamu suka X"** tetap muncul meski riwayat masih kosong. Saat mulai, cache yang kedaluwarsa disegarkan di latar belakang.
 - **Buka ulang kapan saja**: tombol **Atur Selera Musik** di halaman Pengaturan dan di modal akun. Tombol Esc / X saat wizard dibuka manual hanya menutup; saat muncul otomatis, menutup berarti melewati (profil `skipped: true`) sehingga tidak ditanya terus. Bila semua genre & musisi dilewati, langkah 4 menampilkan "Belum ada pilihan" dan beranda kembali memakai lagu populer.
 - **Tampilan**: desktop berupa panel tengah; layar HP (≤640px) menjadi bottom-sheet dengan grid genre 2 kolom, tombol utama lebar penuh, dan dukungan safe-area. Animasi mati bila pengguna memilih kurangi gerakan.
-- **Verifikasi**: 30 pemeriksaan UI di Chrome headless terhadap engine lokal lulus tanpa error console (alur lengkap, filter genre, cari musisi, progresif 60 lagu, simpan ke beranda, buka ulang, Esc, mobile 390×844, lewati, Putar Semua, tombol X = lewati). **Batas**: belum diuji di HP Android (ADB tidak tersambung); uji dilakukan di desktop headless dan engine salinan (bukan `dist/Rushtify.exe`).
+- **Verifikasi**: 30 pemeriksaan UI di Chrome headless terhadap engine lokal lulus tanpa error console (alur lengkap, filter genre, cari musisi, progresif 60 lagu, simpan ke beranda, buka ulang, Esc, mobile 390×844, lewati, Putar Semua, tombol X = lewati). **Batas**: belum diuji di HP Android (ADB tidak tersambung); uji dilakukan di desktop headless dan engine salinan (bukan `dist/RushTune.exe`).

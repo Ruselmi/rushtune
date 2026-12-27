@@ -247,7 +247,7 @@ object RushtifyApi {
 
     suspend fun fetchAiModels(): List<AiModelItem> = withContext(Dispatchers.IO) {
         val fallback = listOf(
-            AiModelItem("auto", "Rushtify AI Auto (Cepat)"),
+            AiModelItem("auto", "RushTune AI Auto (Cepat)"),
             AiModelItem("ovhcloud::DeepSeek-V4.1-Flash-1017", "DeepSeek V4.1 Flash · OVHcloud", "ovhcloud"),
             AiModelItem("apiaifree::free-ai", "APIAIFree Router", "apiaifree"),
             AiModelItem("jarvisclaw::auto/free", "Nemotron 3 Ultra 550B · JarvisClaw", "jarvisclaw"),
@@ -261,7 +261,7 @@ object RushtifyApi {
         if (raw.isBlank()) return@withContext fallback
         try {
             val arr = JSONObject(raw).optJSONArray("models") ?: return@withContext fallback
-            val out = mutableListOf(AiModelItem("auto", "Rushtify AI Auto (Cepat)"))
+            val out = mutableListOf(AiModelItem("auto", "RushTune AI Auto (Cepat)"))
             for (i in 0 until arr.length()) {
                 val m = arr.optJSONObject(i) ?: continue
                 val id = m.optString("id", "")
@@ -307,7 +307,7 @@ object RushtifyApi {
                 val body = JSONObject().apply {
                     put("model", defModel)
                     put("messages", JSONArray().apply {
-                        put(JSONObject().put("role", "system").put("content", "Anda adalah Rushtify AI, asisten musik berbahasa Indonesia. Jawab langsung dan ringkas dengan Markdown."))
+                        put(JSONObject().put("role", "system").put("content", "Anda adalah RushTune AI, asisten musik berbahasa Indonesia. Jawab langsung dan ringkas dengan Markdown."))
                         put(JSONObject().put("role", "user").put("content", prompt))
                     })
                     put("temperature", 0.7)
@@ -320,7 +320,7 @@ object RushtifyApi {
                     readTimeout = 25000
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Accept", "application/json")
-                    setRequestProperty("User-Agent", "Rushtify/2.0 (Android Compose)")
+                    setRequestProperty("User-Agent", "RushTune/2.0 (Android Compose)")
                 }
                 conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 if (conn.responseCode in 200..299) {

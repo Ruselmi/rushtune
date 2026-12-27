@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * Clean vector icons (viewBox 24x24, round stroke) matching Rushtify web-ui/icons.js.
+ * Clean vector icons (viewBox 24x24, round stroke) matching RushTune web-ui/icons.js.
  */
 object RushtifyIcons {
     private data class P(val d: String, val fill: Boolean, val stroke: Boolean, val w: Float)

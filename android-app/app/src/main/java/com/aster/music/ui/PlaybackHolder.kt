@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 class PlaybackHolder(private val context: Context) {
 
     companion object {
-        private const val TAG = "Rushtify"
+        private const val TAG = "RushTune"
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -515,7 +515,7 @@ class PlaybackHolder(private val context: Context) {
         return Track(
             id = ex?.getString("id")?.takeIf { it.isNotBlank() } ?: item.mediaId,
             title = md.title?.toString().orEmpty().ifBlank { "Tanpa Judul" },
-            artist = md.artist?.toString().orEmpty().ifBlank { "Rushtify" },
+            artist = md.artist?.toString().orEmpty().ifBlank { "RushTune" },
             thumbnail = ex?.getString("thumbnail") ?: md.artworkUri?.toString().orEmpty(),
             duration = ex?.getString("duration") ?: ""
         )

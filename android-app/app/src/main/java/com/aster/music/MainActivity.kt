@@ -48,9 +48,9 @@ class MainActivity : AppCompatActivity() {
         init {
             try {
                 System.loadLibrary("rushtify")
-                android.util.Log.i("Rushtify", "Native Rust library (librushtify.so) loaded successfully")
+                android.util.Log.i("RushTune", "Native Rust library (librushtify.so) loaded successfully")
             } catch (e: Throwable) {
-                android.util.Log.w("Rushtify", "Native Rust load notice: ${e.message}")
+                android.util.Log.w("RushTune", "Native Rust load notice: ${e.message}")
             }
         }
     }
@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var partyRoomCode: String = "RUSH88"
     @Volatile
-    private var partyHostName: String = "Rushtify User"
+    private var partyHostName: String = "RushTune User"
     private val partyMembers = java.util.concurrent.CopyOnWriteArrayList<JSONObject>()
     @Volatile
     private var partyPlaybackState = JSONObject().apply {
@@ -141,7 +141,7 @@ class MainActivity : AppCompatActivity() {
             }
             notificationReceiverRegistered = true
         } catch (e: Exception) {
-            android.util.Log.w("Rushtify", "Notification receiver registration failed: ${e.message}")
+            android.util.Log.w("RushTune", "Notification receiver registration failed: ${e.message}")
         }
     }
 
@@ -149,10 +149,10 @@ class MainActivity : AppCompatActivity() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             val channel = android.app.NotificationChannel(
                 CHANNEL_ID,
-                "Rushtify Playback",
+                "RushTune Playback",
                 android.app.NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Pemutaran Musik Latar Belakang Rushtify"
+                description = "Pemutaran Musik Latar Belakang RushTune"
                 setShowBadge(false)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
@@ -205,7 +205,7 @@ class MainActivity : AppCompatActivity() {
         )
         val builder = androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(if (title.isNotBlank()) title else "Rushtify")
+            .setContentTitle(if (title.isNotBlank()) title else "RushTune")
             .setContentText(if (artist.isNotBlank()) artist else "Memutar di latar belakang")
             .setContentIntent(pendingIntent)
             .setOngoing(isPlaying)
@@ -226,7 +226,7 @@ class MainActivity : AppCompatActivity() {
         try {
             manager.notify(NOTIFICATION_ID, builder.build())
         } catch (e: Exception) {
-            android.util.Log.w("Rushtify", "Notification update error: ${e.message}")
+            android.util.Log.w("RushTune", "Notification update error: ${e.message}")
         }
     }
 
@@ -281,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val systemMsg = buildString {
-            append("Anda adalah Rushtify AI, asisten musik berbahasa Indonesia. ")
+            append("Anda adalah RushTune AI, asisten musik berbahasa Indonesia. ")
             if (title.isNotBlank() || artist.isNotBlank()) {
                 append("Konteks lagu aktif: judul '").append(if (title.isNotBlank()) title else "(tidak ada)")
                 append("', artis '").append(if (artist.isNotBlank()) artist else "(tidak ada)").append("'. ")
@@ -342,7 +342,7 @@ class MainActivity : AppCompatActivity() {
                     readTimeout = 30000
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("Accept", "application/json")
-                    setRequestProperty("User-Agent", "Rushtify/2.1 (Android AI Assistant)")
+                    setRequestProperty("User-Agent", "RushTune/2.1 (Android AI Assistant)")
                 }
                 conn.outputStream.use { os ->
                     os.write(reqBody.toString().toByteArray(Charsets.UTF_8))
@@ -578,7 +578,7 @@ class MainActivity : AppCompatActivity() {
             wv.removeAllViews()
             wv.destroy()
         } catch (e: Exception) {
-            android.util.Log.w("Rushtify", "destroyWebView: ${e.message}")
+            android.util.Log.w("RushTune", "destroyWebView: ${e.message}")
         }
         try { Runtime.getRuntime().gc() } catch (_: Exception) {}
     }
@@ -588,7 +588,7 @@ class MainActivity : AppCompatActivity() {
         val r = Runnable {
             webViewDestroyRunnable = null
             if (!isFinishing && !isDestroyed) {
-                android.util.Log.i("Rushtify", "WebView dihancurkan (background) — audio tetap di proses :audio")
+                android.util.Log.i("RushTune", "WebView dihancurkan (background) — audio tetap di proses :audio")
                 destroyWebViewNow()
             }
         }
@@ -763,7 +763,7 @@ class MainActivity : AppCompatActivity() {
                 androidx.core.app.ActivityCompat.requestPermissions(this, missing.toTypedArray(), 9001)
             }
         } catch (t: Throwable) {
-            android.util.Log.w("Rushtify", "requestStartupPermissionsIfNeeded: ${t.message}")
+            android.util.Log.w("RushTune", "requestStartupPermissionsIfNeeded: ${t.message}")
         }
     }
 
@@ -836,7 +836,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 1. Forward directly to Native Rushtify Rust Server on 127.0.0.1:7180
+        // 1. Forward directly to Native RushTune Rust Server on 127.0.0.1:7180
         try {
             val query = if (!url.query.isNullOrEmpty()) "?${url.query}" else ""
             val targetUrl = URL("http://127.0.0.1:7180$path$query")
@@ -1303,7 +1303,7 @@ class MainActivity : AppCompatActivity() {
 
             // --- ANDROID ROOM PARTY IN-MEMORY P2P API ---
             path.startsWith("/api/party/create") -> {
-                val qHost = url.getQueryParameter("host") ?: "Rushtify Host"
+                val qHost = url.getQueryParameter("host") ?: "RushTune Host"
                 partyHostName = qHost
                 val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
                 partyRoomCode = (1..6).map { chars.random() }.joinToString("")
@@ -1933,7 +1933,7 @@ class MainActivity : AppCompatActivity() {
             val conn = u.openConnection() as HttpURLConnection
             conn.connectTimeout = 3500
             conn.readTimeout = 4500
-            conn.setRequestProperty("User-Agent", "Rushtify/2.0 (Android)")
+            conn.setRequestProperty("User-Agent", "RushTune/2.0 (Android)")
 
             if (conn.responseCode == 200) {
                 val raw = conn.inputStream.bufferedReader().readText()
@@ -1966,7 +1966,7 @@ class MainActivity : AppCompatActivity() {
                 val conn = u.openConnection() as HttpURLConnection
                 conn.connectTimeout = 3500
                 conn.readTimeout = 4500
-                conn.setRequestProperty("User-Agent", "Rushtify/2.0 (Android)")
+                conn.setRequestProperty("User-Agent", "RushTune/2.0 (Android)")
 
                 if (conn.responseCode == 200) {
                     val raw = conn.inputStream.bufferedReader().readText()
@@ -2485,7 +2485,7 @@ class MainActivity : AppCompatActivity() {
                         if (wakeLock == null) {
                             wakeLock = powerManager?.newWakeLock(
                                 android.os.PowerManager.PARTIAL_WAKE_LOCK,
-                                "Rushtify::BackgroundAudio"
+                                "RushTune::BackgroundAudio"
                             )
                         }
                         if (wakeLock?.isHeld == false) {
@@ -2501,7 +2501,7 @@ class MainActivity : AppCompatActivity() {
                         RushtifyWidgetHelper.saveState(this@MainActivity, false, title, artist)
                     }
                 } catch (e: Exception) {
-                    android.util.Log.w("Rushtify", "WakeLock/Notification notice: ${e.message}")
+                    android.util.Log.w("RushTune", "WakeLock/Notification notice: ${e.message}")
                 }
             }
         }

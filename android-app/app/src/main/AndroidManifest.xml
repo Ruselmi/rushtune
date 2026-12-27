@@ -98,31 +98,31 @@
             android:theme="@style/Theme.AsterMusic" />
 
         <!-- 7 Built-in Rushtify Home-Screen Widgets -->
-        <receiver android:name=".MiniPlayerWidgetProvider" android:exported="true" android:label="Rushtify Mini (3x1)">
+        <receiver android:name=".MiniPlayerWidgetProvider" android:exported="true" android:label="RushTune Mini (3x1)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_mini" />
         </receiver>
-        <receiver android:name=".ClassicPlayerWidgetProvider" android:exported="true" android:label="Rushtify Klasik (4x1)">
+        <receiver android:name=".ClassicPlayerWidgetProvider" android:exported="true" android:label="RushTune Klasik (4x1)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_classic" />
         </receiver>
-        <receiver android:name=".ArtLargeWidgetProvider" android:exported="true" android:label="Rushtify Pemutar Besar (4x2)">
+        <receiver android:name=".ArtLargeWidgetProvider" android:exported="true" android:label="RushTune Pemutar Besar (4x2)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_art_large" />
         </receiver>
-        <receiver android:name=".LyricsCardWidgetProvider" android:exported="true" android:label="Rushtify Lirik AMLL (4x2)">
+        <receiver android:name=".LyricsCardWidgetProvider" android:exported="true" android:label="RushTune Lirik AMLL (4x2)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_lyrics" />
         </receiver>
-        <receiver android:name=".QuickSearchWidgetProvider" android:exported="true" android:label="Rushtify Cari Cepat (4x1)">
+        <receiver android:name=".QuickSearchWidgetProvider" android:exported="true" android:label="RushTune Cari Cepat (4x1)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_search" />
         </receiver>
-        <receiver android:name=".ShortcutsGridWidgetProvider" android:exported="true" android:label="Rushtify Pintasan (4x2)">
+        <receiver android:name=".ShortcutsGridWidgetProvider" android:exported="true" android:label="RushTune Pintasan (4x2)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_shortcuts" />
         </receiver>
-        <receiver android:name=".VerticalCardWidgetProvider" android:exported="true" android:label="Rushtify Kartu (2x2)">
+        <receiver android:name=".VerticalCardWidgetProvider" android:exported="true" android:label="RushTune Kartu (2x2)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_vertical" />
         </receiver>

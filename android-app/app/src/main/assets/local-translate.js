@@ -1,5 +1,5 @@
 /**
- * Rushtify Local Offline Translator (Apertium-inspired phrase + morphology rules)
+ * RushTune Local Offline Translator (Apertium-inspired phrase + morphology rules)
  * Zero network, zero API key, 0ms latency fallback when all online APIs hit 429/offline.
  * Exposes: window.RushtifyLocalTranslate = { supportedPairs, translateLine, translateBatch }
  */

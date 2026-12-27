@@ -130,7 +130,7 @@ fun AiChatScreen(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var models by remember { mutableStateOf(listOf(AiModelItem("auto", "Rushtify AI Auto (Cepat)"))) }
+    var models by remember { mutableStateOf(listOf(AiModelItem("auto", "RushTune AI Auto (Cepat)"))) }
     var selectedModel by remember { mutableStateOf("auto") }
     var effort by remember { mutableStateOf("Medium") }
     var input by remember { mutableStateOf("") }
@@ -208,7 +208,7 @@ fun AiChatScreen(
         ) {
             Icon(RushtifyIcons.Sparkles, null, tint = RushColors.Green, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Rushtify AI", color = RushColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("RushTune AI", color = RushColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             PillChip(text = "Riwayat", selected = showHistory, onClick = {
                 historyList = loadAiHistoryTitles(ctx)
                 showHistory = !showHistory
@@ -276,7 +276,7 @@ fun AiChatScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (historyList.isEmpty()) {
-                    item { EmptyState("Belum ada riwayat chat", "Mulai obrolan musik dengan Rushtify AI") }
+                    item { EmptyState("Belum ada riwayat chat", "Mulai obrolan musik dengan RushTune AI") }
                 } else {
                     items(historyList) { (title, arr) ->
                         Row(
@@ -399,7 +399,7 @@ fun AiChatScreen(
                                     icon = RushtifyIcons.Plus,
                                     onClick = {
                                         scope.launch {
-                                            val pid = RushtifyApi.createPlaylist(pl.first, "Dibuat oleh Rushtify AI")
+                                            val pid = RushtifyApi.createPlaylist(pl.first, "Dibuat oleh RushTune AI")
                                             if (pid.isNotBlank()) {
                                                 pl.second.forEachIndexed { idx, line ->
                                                     val parts = line.split(" - ", limit = 2)
@@ -489,7 +489,7 @@ fun SettingsScreen(
         Column {
             Text("Pengaturan & Fitur", color = RushColors.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
             Spacer(Modifier.height(4.dp))
-            Text("Semua studio, audio, lirik, tema & akun Rushtify", color = RushColors.Muted, fontSize = 12.sp)
+            Text("Semua studio, audio, lirik, tema & akun RushTune", color = RushColors.Muted, fontSize = 12.sp)
         }
 
         // Akun Card
@@ -762,7 +762,7 @@ fun SettingsScreen(
         // Tentang
         SettingsCard("Tentang") {
             Text(
-                text = "Rushtify Native v2.0.0 · 1-Proses Media3 ExoPlayer + Rust SQLite",
+                text = "RushTune Native v2.0.0 · 1-Proses Media3 ExoPlayer + Rust SQLite",
                 color = RushColors.Muted,
                 fontSize = 12.sp
             )

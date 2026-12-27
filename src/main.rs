@@ -494,7 +494,7 @@ fn launch_windows_desktop_app(url: &str) {
         if let Ok(cwd) = std::env::current_dir() {
             dirs.push(cwd.join("dist"));
         }
-        let shell_names = ["Rushtify.exe", "rushtify-desktop.exe"];
+        let shell_names = ["RushTune.exe", "rushtify-desktop.exe"];
         for dir in &dirs {
             for name in shell_names {
                 let cand = dir.join(name);
@@ -515,7 +515,7 @@ fn launch_windows_desktop_app(url: &str) {
                 }
                 let res = std::process::Command::new(&cand).arg("--engine-ready").spawn();
                 if res.is_ok() {
-                    println!("[Desktop-Window] Launched Rushtify Tauri shell: {}", cand.display());
+                    println!("[Desktop-Window] Launched RushTune Tauri shell: {}", cand.display());
                     return;
                 }
             }
@@ -543,7 +543,7 @@ fn launch_windows_desktop_app(url: &str) {
             if res.is_ok() {
                 launched = true;
                 println!(
-                    "[Desktop-Window] Launched native Rushtify app window via: {}",
+                    "[Desktop-Window] Launched native RushTune app window via: {}",
                     exe
                 );
                 break;
@@ -716,7 +716,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // saat aplikasi dipasang di tempat/perangkat lain.
     let (install_id, install_created_at, install_fresh) = ensure_install_identity(&db_path);
     println!(
-        "[Rushtify] Install id {} ({}), db {}",
+        "[RushTune] Install id {} ({}), db {}",
         install_id,
         if install_fresh { "baru" } else { "lanjutan" },
         db_path.display()
@@ -747,22 +747,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = match TcpListener::bind(addr).await {
         Ok(l) => l,
         Err(_) => {
-            println!("[Rushtify] Server already running on http://127.0.0.1:7180. Launching UI window...");
+            println!("[RushTune] Server already running on http://127.0.0.1:7180. Launching UI window...");
             launch_windows_desktop_app("http://127.0.0.1:7180");
             return Ok(());
         }
     };
     println!("========================================================");
-    println!("   RUSHTIFY: NEXT-GEN MULTI-PLATFORM MUSIC CORE (v2.0.0)");
+    println!("   RUSHTUNE: NEXT-GEN MULTI-PLATFORM MUSIC CORE (v2.0.0)");
     println!("   Combining: Metrolist + InterTune + InnerTubeX + Nuvx ");
     println!("   Material 3 Expressive | 100% Rust Core | Android TV  ");
     println!("========================================================");
     println!(
-        "[Rushtify] Server listening on http://0.0.0.0:7180 (LAN: http://{}:7180)",
+        "[RushTune] Server listening on http://0.0.0.0:7180 (LAN: http://{}:7180)",
         get_local_ip()
     );
-    println!("[Rushtify] Web assets path: {:?}", state.web_dir);
-    println!("[Rushtify] SQLite DB path: {:?}", db_path);
+    println!("[RushTune] Web assets path: {:?}", state.web_dir);
+    println!("[RushTune] SQLite DB path: {:?}", db_path);
 
     // Pemanasan cache grafik resmi di latar belakang: begitu beranda meminta
     // /api/trending atau /api/charts, datanya sudah tersedia (dan tersimpan ke SQLite).
@@ -787,7 +787,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         loop {
             tokio::time::sleep(tokio::time::Duration::from_secs(15)).await;
             tick += 1;
-            println!("[Rushtify] heartbeat #{tick} ({})", chrono_like_stamp());
+            println!("[RushTune] heartbeat #{tick} ({})", chrono_like_stamp());
         }
     });
 
@@ -795,12 +795,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let startup_client = client.clone();
     tokio::spawn(async move {
         tokio::time::sleep(tokio::time::Duration::from_millis(1000)).await;
-        println!("[Rushtify] Probing AI providers on startup...");
+        println!("[RushTune] Probing AI providers on startup...");
         let providers = ai_providers::probe_all(&startup_client).await;
         for p in &providers {
             let status = if p.online { "ONLINE" } else { "OFFLINE" };
             println!(
-                "[Rushtify] AI Provider: {} - {} ({}ms) - {}",
+                "[RushTune] AI Provider: {} - {} ({}ms) - {}",
                 p.label, status, p.latency_ms, p.note
             );
         }
@@ -813,7 +813,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (socket, _) = match listener.accept().await {
             Ok(pair) => pair,
             Err(e) => {
-                eprintln!("[Rushtify] accept() gagal: {e} - server tetap berjalan");
+                eprintln!("[RushTune] accept() gagal: {e} - server tetap berjalan");
                 // Hindari busy-loop bila error-nya persisten (mis. kehabisan FD).
                 tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
                 continue;
@@ -827,7 +827,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
         tokio::spawn(async move {
             if let Err(e) = handle.await {
-                eprintln!("[Rushtify] handler koneksi berhenti: {e}");
+                eprintln!("[RushTune] handler koneksi berhenti: {e}");
             }
         });
     }
@@ -974,9 +974,9 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 200,
                 &serde_json::json!({
                     "status": "ok",
-                    "app": "Rushtify",
+                    "app": "RushTune",
                     "version": "2.0.0",
-                    "engine": "Rushtify Core (100% Rust + SQLite)",
+                    "engine": "RushTune Core (100% Rust + SQLite)",
                     "blueprint": "Metrolist + InterTune + InnerTubeX + Nuvx",
                     "features": [
                         "dual_provider_failover",
@@ -2652,7 +2652,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
 
         "/api/artist-thumbnail" => {
             let name = params.get("name").cloned().unwrap_or_default();
-            if name.is_empty() || name.contains("Rushtify") {
+            if name.is_empty() || name.contains("RushTune") {
                 send_json(
                     socket,
                     200,

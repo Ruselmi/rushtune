@@ -25,7 +25,7 @@ import com.aster.music.ui.RushtifyNativeApp
 import com.aster.music.ui.RushtifyTheme
 
 /**
- * Launcher utama Rushtify: UI Jetpack Compose native + ExoPlayer (proses :audio).
+ * Launcher utama RushTune: UI Jetpack Compose native + ExoPlayer (proses :audio).
  * Layar lanjutan (Studio, Room Party, Video/MV, Cast, dll.) tetap tersedia lewat
  * tombol "UI Lengkap" yang membuka MainActivity (WebView).
  */

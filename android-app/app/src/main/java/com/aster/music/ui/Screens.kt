@@ -395,7 +395,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.width(9.dp))
                 Text(
-                    "Rushtify",
+                    "RushTune",
                     color = RushColors.Text,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,

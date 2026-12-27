@@ -108,7 +108,7 @@ object EngineApi {
         return Track(
             id = id,
             title = title,
-            artist = str(o, "artist").ifBlank { str(o, "subtitle") }.trim().ifBlank { "Rushtify" },
+            artist = str(o, "artist").ifBlank { str(o, "subtitle") }.trim().ifBlank { "RushTune" },
             thumbnail = str(o, "thumbnail").ifBlank { str(o, "cover_url") },
             duration = str(o, "duration"),
             fileName = str(o, "file_name").ifBlank { str(o, "filename") }

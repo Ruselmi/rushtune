@@ -528,7 +528,7 @@ fun ImportPlaylistScreen(holder: PlaybackHolder, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf("spotify") }
     var inputText by remember { mutableStateOf("") }
-    var playlistName by remember { mutableStateOf("Impor Rushtify") }
+    var playlistName by remember { mutableStateOf("Impor RushTune") }
     var preview by remember { mutableStateOf<List<Track>>(emptyList()) }
     var status by remember { mutableStateOf<String?>(null) }
 
@@ -588,7 +588,7 @@ fun ImportPlaylistScreen(holder: PlaybackHolder, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Simpan ke Koleksi", onClick = {
                         scope.launch {
-                            val pid = EngineApi.createPlaylist(playlistName.ifBlank { "Impor Rushtify" })
+                            val pid = EngineApi.createPlaylist(playlistName.ifBlank { "Impor RushTune" })
                             if (pid.isNotBlank()) {
                                 preview.forEach { EngineApi.addTrackToPlaylist(pid, it) }
                                 status = "Playlist \"$playlistName\" berhasil disimpan!"
@@ -695,11 +695,11 @@ fun SpotifyAccountScreen(onBack: () -> Unit, onOpenYtLogin: () -> Unit, onOpenIm
     ) {
         FeatureHeader("Akun & Login Spotify", "Sinkronisasi profil, YouTube Music & Spotify", onBack)
 
-        FeatureCard("Profil Rushtify") {
+        FeatureCard("Profil RushTune") {
             FeatureInput(name, { name = it }, "Nama tampilan Anda...")
             Spacer(Modifier.height(10.dp))
             PrimaryButton("Simpan Profil", onClick = {
-                val n = name.trim().ifBlank { "Pengguna Rushtify" }
+                val n = name.trim().ifBlank { "Pengguna RushTune" }
                 RushThemeState.update(ctx, profileName = n)
                 scope.launch { EngineApi.saveProfile(n) }
                 status = "Profil disimpan sebagai \"$n\"."

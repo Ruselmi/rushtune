@@ -1,5 +1,5 @@
 /**
- * Rushtify Hybrid Audio — elemen <audio> virtual untuk Android WebView.
+ * RushTune Hybrid Audio — elemen <audio> virtual untuk Android WebView.
  *
  * Saat berjalan di MainActivity (UI Lengkap Web), audio TIDAK diputar oleh
  * elemen <audio> Chromium, melainkan oleh Media3 ExoPlayer di proses :audio.

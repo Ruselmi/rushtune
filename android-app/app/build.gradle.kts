@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.rushtify.musik"
+        applicationId = "com.rushtune.musik"
         minSdk = 24
         targetSdk = 35
         versionCode = 3

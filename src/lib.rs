@@ -342,7 +342,7 @@ pub async fn run_rushtify_server(port: u16, db_dir: PathBuf) {
     let addr = format!("127.0.0.1:{}", port);
     match TcpListener::bind(&addr).await {
         Ok(listener) => run_rushtify_server_on(listener, db_dir).await,
-        Err(e) => eprintln!("[Rushtify-Native-Android] Engine gagal bind {}: {}", addr, e),
+        Err(e) => eprintln!("[RushTune-Native-Android] Engine gagal bind {}: {}", addr, e),
     }
 }
 
@@ -358,7 +358,7 @@ async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
     {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("[Rushtify-Native-Android] HTTP client gagal dibuat: {}", e);
+            eprintln!("[RushTune-Native-Android] HTTP client gagal dibuat: {}", e);
             return;
         }
     };
@@ -368,7 +368,7 @@ async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
     {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("[Rushtify-Native-Android] Stream client gagal dibuat: {}", e);
+            eprintln!("[RushTune-Native-Android] Stream client gagal dibuat: {}", e);
             return;
         }
     };
@@ -378,7 +378,7 @@ async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
         Ok(d) => d,
         Err(e) => {
             eprintln!(
-                "[Rushtify-Native-Android] DB gagal dibuka {}: {}",
+                "[RushTune-Native-Android] DB gagal dibuka {}: {}",
                 db_path.display(),
                 e
             );
@@ -398,7 +398,7 @@ async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
         party: party::PartyManager::new(),
     });
 
-    println!("[Rushtify-Native-Android] Rust Engine running on {}", addr);
+    println!("[RushTune-Native-Android] Rust Engine running on {}", addr);
 
     // Pemanasan cache grafik resmi di latar belakang (tersimpan ke SQLite).
     {
@@ -580,7 +580,7 @@ async fn handle_request(
                 200,
                 &serde_json::json!({
                     "status": "ok",
-                    "app": "Rushtify",
+                    "app": "RushTune",
                     "platform": "Android Native Rust",
                     "version": env!("CARGO_PKG_VERSION")
                 }),
@@ -1351,7 +1351,7 @@ async fn handle_request(
 
         "/api/artist-thumbnail" => {
             let name = params.get("name").cloned().unwrap_or_default();
-            if name.is_empty() || name.contains("Rushtify") {
+            if name.is_empty() || name.contains("RushTune") {
                 send_json(
                     socket,
                     200,
@@ -2944,7 +2944,7 @@ fn start_engine_impl(port: i32) -> i32 {
     let std_listener = match std::net::TcpListener::bind(&addr) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("[Rushtify-Native-Android] Engine gagal bind {}: {}", addr, e);
+            eprintln!("[RushTune-Native-Android] Engine gagal bind {}: {}", addr, e);
             SERVER_RUNNING.store(false, Ordering::SeqCst);
             return 0;
         }
@@ -2970,7 +2970,7 @@ fn start_engine_impl(port: i32) -> i32 {
         {
             Ok(r) => r,
             Err(e) => {
-                eprintln!("[Rushtify-Native-Android] Tokio runtime gagal: {}", e);
+                eprintln!("[RushTune-Native-Android] Tokio runtime gagal: {}", e);
                 return;
             }
         };
@@ -2981,7 +2981,7 @@ fn start_engine_impl(port: i32) -> i32 {
         rt.block_on(async move {
             match TcpListener::from_std(std_listener) {
                 Ok(listener) => run_rushtify_server_on(listener, db_dir).await,
-                Err(e) => eprintln!("[Rushtify-Native-Android] Listener tokio gagal: {}", e),
+                Err(e) => eprintln!("[RushTune-Native-Android] Listener tokio gagal: {}", e),
             }
         });
     });

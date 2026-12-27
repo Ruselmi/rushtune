@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 enum class NativeTab { Home, Search, Ai, Library, Settings }
 
 /**
- * Aplikasi Compose native "Rushtify Native":
+ * Aplikasi Compose native "RushTune Native":
  * Beranda · Cari · Chat AI · Koleksi · Setelan · Mini dock · Pemutar penuh · Lirik sinkron · Antrean.
  */
 @Composable

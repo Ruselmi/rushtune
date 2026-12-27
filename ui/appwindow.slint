@@ -10,7 +10,7 @@ import { AiChatView, ChatMessageData } from "ai_chat_view.slint";
 import { SettingsView } from "settings_view.slint";
 
 export component AppWindow inherits Window {
-    title: "Rushtify | Native Rust Music Player";
+    title: "RushTune | Native Rust Music Player";
     min-width: 800px;
     min-height: 550px;
     preferred-width: 1180px;
@@ -25,7 +25,7 @@ export component AppWindow inherits Window {
     // Track Data
     in-out property <image> current-cover;
     in-out property <string> current-title: "Pilih lagu untuk memutar";
-    in-out property <string> current-artist: "Rushtify Native Engine";
+    in-out property <string> current-artist: "RushTune Native Engine";
     in-out property <float> playback-progress: 0.0;
     in-out property <string> time-current: "0:00";
     in-out property <string> time-total: "0:00";
@@ -100,7 +100,7 @@ export component AppWindow inherits Window {
                 // View Switcher (Home, Charts, Favorites, Downloads)
                 if (root.current-view == "home" || root.current-view == "charts" || root.current-view == "favorites" || root.current-view == "downloads") && !root.is-lyrics-open : HomeView {
                     section-title: root.current-view == "downloads" ? "Koleksi Unduhan Offline" : (root.current-view == "favorites" ? "Koleksi Lagu Disukai" : (root.current-view == "charts" ? "Tangga Lagu Terpopuler" : "Rekomendasi Hari Ini"));
-                    section-subtitle: root.current-view == "downloads" ? "Audio dan lirik tersimpan lokal" : (root.current-view == "favorites" ? "Tersimpan di database SQLite" : (root.current-view == "charts" ? "Lagu terpopuler minggu ini" : "Data langsung dari engine Rushtify"));
+                    section-subtitle: root.current-view == "downloads" ? "Audio dan lirik tersimpan lokal" : (root.current-view == "favorites" ? "Tersimpan di database SQLite" : (root.current-view == "charts" ? "Lagu terpopuler minggu ini" : "Data langsung dari engine RushTune"));
                     tracks: root.current-view == "downloads" ? root.downloaded-tracks : (root.current-view == "favorites" ? root.favorite-tracks : (root.current-view == "charts" ? root.chart-tracks : root.trending-tracks));
                     mood-selected(mood) => { root.filter-mood(mood); }
                     play-track(track) => { root.play-track(track); }

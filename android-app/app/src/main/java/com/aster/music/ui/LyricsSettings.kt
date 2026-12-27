@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Pengaturan lirik native Rushtify (disimpan di SharedPreferences).
+ * Pengaturan lirik native RushTune (disimpan di SharedPreferences).
  * Opsi & istilah mengikuti panel "Pengaturan Animasi, Gaya & Latar Lirik" di UI web.
  */
 object LyricSettings {

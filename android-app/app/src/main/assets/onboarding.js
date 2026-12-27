@@ -1,5 +1,5 @@
 /* ============================================================================
- * RUSHTIFY ONBOARDING WIZARD (selera musik awal)
+ * RUSHTUNE ONBOARDING WIZARD (selera musik awal)
  * ----------------------------------------------------------------------------
  * Wizard 4 langkah: nama -> genre -> musisi -> daftar lagu untukmu.
  * - Overlay sendiri (#rushtifyOnboarding) di luar .pro-modal, z-index 6985
@@ -86,7 +86,7 @@
     try {
       if (typeof window.showToast === 'function') { window.showToast(msg); return; }
     } catch (_) {}
-    try { console.log('[Rushtify] ' + msg); } catch (_) {}
+    try { console.log('[RushTune] ' + msg); } catch (_) {}
   }
 
   function normalizeTrack(t) {
@@ -306,7 +306,7 @@
       + '  <header class="onb-head">'
       + '    <div class="onb-brand">'
       + '      <span class="onb-logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>'
-      + '      <div><div class="onb-brand-name">Rushtify</div><div class="onb-brand-sub" id="onbStepLabel">Langkah 1 dari ' + TOTAL_STEPS + '</div></div>'
+      + '      <div><div class="onb-brand-name">RushTune</div><div class="onb-brand-sub" id="onbStepLabel">Langkah 1 dari ' + TOTAL_STEPS + '</div></div>'
       + '    </div>'
       + '    <div class="onb-dots" id="onbDots" aria-hidden="true">' + dots + '</div>'
       + '    <button type="button" class="onb-close" id="onbClose" aria-label="Tutup wizard selera musik" title="Tutup">&times;</button>'

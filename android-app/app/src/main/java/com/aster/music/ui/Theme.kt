@@ -50,7 +50,7 @@ object RushThemeState {
         private set
     var crossfadeSec by mutableStateOf(0)
         private set
-    var profileName by mutableStateOf("Pengguna Rushtify")
+    var profileName by mutableStateOf("Pengguna RushTune")
         private set
     var pinLockEnabled by mutableStateOf(false)
         private set
@@ -69,7 +69,7 @@ object RushThemeState {
         sponsorBlock = sp.getBoolean("sponsor_block", true)
         spotifyCanvas = sp.getBoolean("spotify_canvas", true)
         crossfadeSec = sp.getInt("crossfade_sec", 0)
-        profileName = sp.getString("profile_name", "Pengguna Rushtify") ?: "Pengguna Rushtify"
+        profileName = sp.getString("profile_name", "Pengguna RushTune") ?: "Pengguna RushTune"
         pinLockEnabled = sp.getBoolean("pin_lock", false)
         if (powerSave) RushMotion.reduced = true
     }

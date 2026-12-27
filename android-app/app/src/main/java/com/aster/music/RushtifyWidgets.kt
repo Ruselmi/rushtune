@@ -9,7 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 
 /**
- * Shared state and update helper for all 7 Rushtify Android home-screen widgets.
+ * Shared state and update helper for all 7 RushTune Android home-screen widgets.
  */
 object RushtifyWidgetHelper {
     private const val PREFS_NAME = "rushtify_widget_state"
@@ -53,7 +53,7 @@ object RushtifyWidgetHelper {
     fun buildViews(context: Context, layoutId: Int): RemoteViews {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val isPlaying = prefs.getBoolean(KEY_PLAYING, false)
-        val title = prefs.getString(KEY_TITLE, "Rushtify") ?: "Rushtify"
+        val title = prefs.getString(KEY_TITLE, "RushTune") ?: "RushTune"
         val artist = prefs.getString(KEY_ARTIST, "Siap Memutar") ?: "Siap Memutar"
         val lyric = prefs.getString(KEY_LYRIC, "Putar lagu untuk melihat lirik sinkron") ?: ""
 
@@ -84,7 +84,7 @@ object RushtifyWidgetHelper {
                 if (layoutId == R.layout.widget_art_large) {
                     views.setTextViewText(
                         R.id.widget_status,
-                        if (isPlaying) "RUSHTIFY • SEDANG DIPUTAR" else "RUSHTIFY • DIJEDA"
+                        if (isPlaying) "RUSHTUNE • SEDANG DIPUTAR" else "RUSHTUNE • DIJEDA"
                     )
                 }
             }

@@ -29,7 +29,7 @@ export component AiChatView inherits Rectangle {
             VerticalLayout {
                 spacing: 2px;
                 Text {
-                    text: "Rushtify AI";
+                    text: "RushTune AI";
                     color: Theme.text-primary;
                     font-size: 22px;
                     font-weight: 800;
@@ -161,7 +161,7 @@ export component AiChatView inherits Rectangle {
                         padding: 12px;
                         spacing: 4px;
                         Text {
-                            text: msg.is-user ? "Anda" : "Rushtify AI";
+                            text: msg.is-user ? "Anda" : "RushTune AI";
                             color: msg.is-user ? Theme.primary : Theme.text-muted;
                             font-size: 10.5px;
                             font-weight: 700;
@@ -181,7 +181,7 @@ export component AiChatView inherits Rectangle {
                 }
 
                 if root.is-loading : Text {
-                    text: "Rushtify AI sedang berpikir...";
+                    text: "RushTune AI sedang berpikir...";
                     color: Theme.text-muted;
                     font-size: 12px;
                 }

@@ -74,7 +74,7 @@ fn parse_tracks(val: &Value) -> Vec<TrackDto> {
                 .get("artist")
                 .or_else(|| o.get("subtitle"))
                 .and_then(|v| v.as_str())
-                .unwrap_or("Rushtify");
+                .unwrap_or("RushTune");
             let duration = o.get("duration").and_then(|v| v.as_str()).unwrap_or("");
             Some(TrackDto {
                 id: id.to_string(),

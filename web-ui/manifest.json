@@ -1,6 +1,6 @@
 {
-  "name": "Rushtify",
-  "short_name": "Rushtify",
+  "name": "RushTune",
+  "short_name": "RushTune",
   "description": "Next-Gen Multi-Platform Music Core (Material 3 Expressive & Dual-Provider)",
   "start_url": "/",
   "display": "standalone",

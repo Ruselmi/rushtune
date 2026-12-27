@@ -33,7 +33,7 @@ class HybridBridge(
     private val onEvent: (String) -> Unit
 ) {
     companion object {
-        private const val TAG = "Rushtify"
+        private const val TAG = "RushTune"
         const val BASE = "http://127.0.0.1:7180"
     }
 
@@ -352,7 +352,7 @@ class HybridBridge(
 
     private fun buildItem(t: JSONObject): MediaItem {
         val id = t.optString("id", "")
-        val title = t.optString("title", "Rushtify")
+        val title = t.optString("title", "RushTune")
         val artist = t.optString("artist", "")
         val thumb = t.optString("thumbnail", "")
         val durationMs = t.optLong("durationMs", 0L)

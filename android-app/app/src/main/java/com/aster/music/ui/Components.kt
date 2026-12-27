@@ -321,7 +321,7 @@ fun InlineError(message: String, onRetry: () -> Unit, modifier: Modifier = Modif
         modifier = modifier.fillMaxWidth().padding(vertical = 30.dp, horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Tidak dapat terhubung ke mesin Rushtify", color = RushColors.Text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Tidak dapat terhubung ke mesin RushTune", color = RushColors.Text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(message, color = RushColors.Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(14.dp))

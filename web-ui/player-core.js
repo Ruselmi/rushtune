@@ -1,8 +1,8 @@
 /**
- * Rushtify Player Core v0.3.1 (High-Performance Streaming & Web Audio Engine)
+ * RushTune Player Core v0.3.1 (High-Performance Streaming & Web Audio Engine)
  * Integrates:
  * - Web Audio API 5-Band Graphic Equalizer (60Hz, 250Hz, 1kHz, 4kHz, 14kHz)
- * - Rushtify DynamicsCompressorNode (DSP Loudness Normalizer)
+ * - RushTune DynamicsCompressorNode (DSP Loudness Normalizer)
  * - Custom User Playlists Management (CRUD saved in localStorage)
  * - Auto-Radio (Continuous YouTube Automix recommendation engine)
  * - Shuffle & Repeat modes
@@ -449,8 +449,8 @@ export class PlayerCore {
               artist_name: track.artist || 'Unknown Artist',
               track_name: track.title,
               additional_info: {
-                media_player: 'Rushtify',
-                submission_client: 'Rushtify',
+                media_player: 'RushTune',
+                submission_client: 'RushTune',
                 duration_ms: track.duration ? Math.round(Number(track.duration) * 1000) : undefined
               }
             }
@@ -1216,7 +1216,7 @@ export class PlayerCore {
 
   loadLibraryData() {
     try {
-      const isClean = t => t && t.id && !t.id.includes('test') && !t.id.includes('sore-sssst') && !t.id.includes('Rushtify') && (!t.title || !t.title.toLowerCase().includes('pilih lagu'));
+      const isClean = t => t && t.id && !t.id.includes('test') && !t.id.includes('sore-sssst') && !t.id.includes('RushTune') && (!t.title || !t.title.toLowerCase().includes('pilih lagu'));
       this.history = (JSON.parse(localStorage.getItem('rushtify_history') || localStorage.getItem('aster_history') || '[]')).filter(isClean);
       this.favorites = (JSON.parse(localStorage.getItem('rushtify_favorites') || localStorage.getItem('aster_favorites') || '[]')).filter(isClean);
       this.playlists = JSON.parse(localStorage.getItem('rushtify_playlists') || localStorage.getItem('aster_playlists') || '[]');
@@ -1234,7 +1234,7 @@ export class PlayerCore {
       this.trackSpeeds = {};
     }
 
-    // Connect and synchronize with Rushtify SQLite Engine
+    // Connect and synchronize with RushTune SQLite Engine
     setTimeout(() => {
       this.syncWithSqliteDb();
     }, 100);
@@ -1482,9 +1482,9 @@ export class PlayerCore {
           this.saveLibraryData();
         }
       }
-      console.log('[Rushtify] Synchronized with SQLite database (rushtify.db)');
+      console.log('[RushTune] Synchronized with SQLite database (rushtify.db)');
     } catch (err) {
-      console.warn('[Rushtify] SQLite sync notice:', err);
+      console.warn('[RushTune] SQLite sync notice:', err);
     }
 
     // Beri tahu UI bahwa data perpustakaan berubah, supaya beranda/Wrapped
@@ -1610,7 +1610,7 @@ export class PlayerCore {
   // --- FAVORITES & STATS (SQLITE PERSISTED) ---
   recordTrackPlay(track) {
     if (!track || !track.id) return;
-    if (track.id.includes('test') || track.id.includes('sore-sssst') || track.id.includes('Rushtify') || (track.title && track.title.toLowerCase().includes('pilih lagu'))) return;
+    if (track.id.includes('test') || track.id.includes('sore-sssst') || track.id.includes('RushTune') || (track.title && track.title.toLowerCase().includes('pilih lagu'))) return;
     this.history = this.history.filter(t => t.id !== track.id);
     this.history.unshift(track);
     this.playCounts[track.id] = (this.playCounts[track.id] || 0) + 1;
@@ -1623,7 +1623,7 @@ export class PlayerCore {
       this.cacheTrack(track, { tier: 'fixed' });
     }
 
-    // Simpan jejak putar bertanggal untuk Rushtify Rewind (laporan tahunan)
+    // Simpan jejak putar bertanggal untuk RushTune Rewind (laporan tahunan)
     try {
       const events = JSON.parse(localStorage.getItem('rushtify_listening_events') || '[]');
       events.push({
@@ -1739,7 +1739,7 @@ export class PlayerCore {
       }
       this.eqEndNode = lastNode;
 
-      // Rushtify Dynamics Compressor (Loudness Normalizer)
+      // RushTune Dynamics Compressor (Loudness Normalizer)
       this.compressor = this.ctx.createDynamicsCompressor();
       this.compressor.threshold.setValueAtTime(-24, this.ctx.currentTime);
       this.compressor.knee.setValueAtTime(30, this.ctx.currentTime);
@@ -2651,9 +2651,9 @@ export class PlayerCore {
       artwork.push({ src: '/icon-192.png', sizes: '192x192', type: 'image/png' });
 
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title || 'Rushtify',
+        title: track.title || 'RushTune',
         artist: track.artist || 'Aster Hi-Fi',
-        album: track.album || 'Rushtify Player',
+        album: track.album || 'RushTune Player',
         artwork: artwork
       });
       navigator.mediaSession.playbackState = this.audio && !this.audio.paused ? 'playing' : 'paused';
