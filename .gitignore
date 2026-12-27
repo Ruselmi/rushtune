@@ -60,3 +60,5 @@ target/
 /_build_log*.txt
 /_fmt.txt
 /*.png
+
+dist/release-v2.0.0/
