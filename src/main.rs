@@ -474,6 +474,10 @@ const EMBEDDED_AMLL_LYRICS_JS: &str = include_str!("../web-ui/amll-lyrics.js");
 const EMBEDDED_FLUID_BG_JS: &str = include_str!("../web-ui/fluid-background.js");
 const EMBEDDED_FAVICON_SVG: &str = include_str!("../web-ui/favicon.svg");
 const EMBEDDED_STANDALONE_ADAPTER_JS: &str = include_str!("../web-ui/standalone-adapter.js");
+const EMBEDDED_LOCAL_TRANSLATE_JS: &str = include_str!("../web-ui/local-translate.js");
+const EMBEDDED_ONBOARDING_JS: &str = include_str!("../web-ui/onboarding.js");
+const EMBEDDED_HYBRID_AUDIO_JS: &str = include_str!("../web-ui/hybrid-audio.js");
+const EMBEDDED_MINIMAL_CSS: &str = include_str!("../web-ui/minimal.css");
 
 fn launch_windows_desktop_app(url: &str) {
     // Kalau engine dinyalakan oleh shell desktop Tauri (RUSHTIFY_SHELL=1),
@@ -3594,6 +3598,42 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "application/javascript; charset=utf-8",
                         EMBEDDED_STANDALONE_ADAPTER_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "local-translate.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_LOCAL_TRANSLATE_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "onboarding.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_ONBOARDING_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "hybrid-audio.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_HYBRID_AUDIO_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "minimal.css" => {
+                    send_response(
+                        socket,
+                        200,
+                        "text/css; charset=utf-8",
+                        EMBEDDED_MINIMAL_CSS.as_bytes(),
                     )
                     .await
                 }
