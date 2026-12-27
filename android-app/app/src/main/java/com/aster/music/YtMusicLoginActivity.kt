@@ -121,14 +121,9 @@ class YtMusicLoginActivity : AppCompatActivity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
-                javaScriptCanOpenWindowsAutomatically = true
-                setSupportMultipleWindows(false)
-                allowContentAccess = true
-                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                useWideViewPort = true
-                loadWithOverviewMode = true
-                userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                setSupportZoom(true)
+                builtInZoomControls = true
+                displayZoomControls = false
             }
         }
 
@@ -139,11 +134,22 @@ class YtMusicLoginActivity : AppCompatActivity() {
         webView.webChromeClient = WebChromeClient()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val scheme = request?.url?.scheme?.lowercase() ?: return false
-                return when (scheme) {
-                    "https", "http", "about", "javascript", "data" -> false
-                    else -> true
+                val url = request?.url ?: return false
+                val scheme = url.scheme?.lowercase() ?: return false
+                if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "javascript" || scheme == "data") {
+                    return false
                 }
+                if (scheme == "intent") {
+                    runCatching {
+                        Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME)
+                            .apply {
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                                component = null
+                                selector = null
+                            }.let { startActivity(it) }
+                    }
+                }
+                return true
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -176,7 +182,7 @@ class YtMusicLoginActivity : AppCompatActivity() {
             }
         })
 
-        val loginUrl = "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+        val loginUrl = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
         webView.loadUrl(loginUrl)
     }
 
