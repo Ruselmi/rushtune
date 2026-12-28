@@ -4,6 +4,7 @@
   function loadStylePrefs() {
     try { return JSON.parse(localStorage.getItem(STYLE_PREFS_KEY) || '{}'); } catch (e) { return {}; }
   }
+  window.saveStylePrefs = saveStylePrefs; // bridge untuk app.js (IIFE tidak mengekspos fungsi lokal)
   function saveStylePrefs(patch) {
     const next = Object.assign({
       liquidGlass: false,
@@ -25,6 +26,16 @@
   function applyStylePrefs(p) {
     const r = document.documentElement;
     r.classList.toggle('liquid-glass-ui', !!p.liquidGlass);
+    r.classList.toggle('liquid-glass', !!p.liquidGlass);
+    try {
+      const themeKey = 'rushtify_ui_theme';
+      const theme = JSON.parse(localStorage.getItem(themeKey) || '{}');
+      if (theme.liquidGlass !== !!p.liquidGlass) {
+        theme.liquidGlass = !!p.liquidGlass;
+        if (p.liquidGlass) theme.materialYouSystem = false;
+        localStorage.setItem(themeKey, JSON.stringify(theme));
+      }
+    } catch (e) {}
     r.dataset.miniPlayer = p.miniPlayerStyle || 'default';
     r.dataset.sliderStyle = p.sliderStyle || 'default';
     r.classList.toggle('crop-album-art', !!p.cropAlbumArt);
@@ -37,6 +48,8 @@
 
     const bindChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
     bindChk('settingLiquidGlass', p.liquidGlass);
+    const myEl = document.getElementById('settingMaterialYouSystem');
+    /* eksklusif dikelola klik toggle: jangan disabled-kan toggle lawan */ void myEl;
     bindChk('settingCropAlbumArt', p.cropAlbumArt);
     bindChk('settingHidePlayerThumb', p.hidePlayerThumb);
     bindChk('settingSwipeThumb', p.swipeThumb !== false);
@@ -70,6 +83,22 @@
     });
   }
 
+  // Sinkron dua arah dengan tema utama (app.js): Liquid Glass dicerminkan ke state tema,
+  // dan Material You yang masih aktif menonaktifkan kaca (saling eksklusif).
+  try {
+    const themeKey = 'rushtify_ui_theme';
+    const theme = JSON.parse(localStorage.getItem(themeKey) || '{}');
+    const prefsNow = loadStylePrefs();
+    if (theme.liquidGlass === true && prefsNow.liquidGlass !== true) {
+      localStorage.setItem(STYLE_PREFS_KEY, JSON.stringify(Object.assign({}, prefsNow, { liquidGlass: true })));
+    }
+    if (theme.materialYouSystem === true && theme.liquidGlass === true) {
+      // konflik lama: paksa pilih satu (Material You menang di sini agar tidak bentrok dengan handler app.js)
+      theme.liquidGlass = false;
+      try { localStorage.setItem(STYLE_PREFS_KEY, JSON.stringify(Object.assign({}, prefsNow, { liquidGlass: false }))); } catch (e) {}
+      localStorage.setItem(themeKey, JSON.stringify(theme));
+    }
+  } catch (e) {}
   const initPrefs = Object.assign({
     liquidGlass: false, miniPlayerStyle: 'default', sliderStyle: 'default',
     cropAlbumArt: false, hidePlayerThumb: false, swipeThumb: true,
@@ -86,7 +115,10 @@
       if (typeof showToast === 'function' && msgOn) showToast(e.target.checked ? msgOn : (msgOff || msgOn));
     });
   };
-  wireChk('settingLiquidGlass', 'liquidGlass', 'Efek Liquid Glass aktif', 'Efek Liquid Glass nonaktif');
+  // Listener Liquid Glass dimiliki app.js (eksklusif dengan Material You).
+  // JANGAN pasang listener tambahan di sini: applyStylePrefs(loadStylePrefs()) saat change akan
+  // mengembalikan checkbox ke nilai lama SEBELUM handler app.js membaca e.target.checked (race).
+  void 0;
   wireChk('settingCropAlbumArt', 'cropAlbumArt', 'Pangkas sampul aktif', 'Pangkas sampul nonaktif');
   wireChk('settingHidePlayerThumb', 'hidePlayerThumb', 'Sampul pemutar disembunyikan', 'Sampul pemutar ditampilkan');
   wireChk('settingSwipeThumb', 'swipeThumb', 'Geser sampul aktif', 'Geser sampul nonaktif');

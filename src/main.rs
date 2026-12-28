@@ -248,7 +248,10 @@ const SECURITY_HEADERS: &str = concat!(
     "X-Content-Type-Options: nosniff\r\n",
     "X-Frame-Options: SAMEORIGIN\r\n",
     "Referrer-Policy: no-referrer\r\n",
-    "Permissions-Policy: geolocation=(), microphone=(), camera=()\r\n",
+    // Mikrofon diizinkan untuk origin aplikasi sendiri (deteksi lagu via getUserMedia);
+    // Speech-to-text memang tidak terkena directive ini, sehingga sebelumnya hanya
+    // deteksi musik yang gagal. Kamera & lokasi tetap diblokir.
+    "Permissions-Policy: geolocation=(), microphone=(self), camera=()\r\n",
     "Connection: close\r\n",
 );
 
@@ -487,6 +490,7 @@ const EMBEDDED_CORE_STYLE_PREFS_JS: &str = include_str!("../web-ui/core/style-pr
 const EMBEDDED_CORE_DOM_HELPERS_JS: &str = include_str!("../web-ui/core/dom-helpers.js");
 const EMBEDDED_CORE_QUICK_MENU_JS: &str = include_str!("../web-ui/core/quick-menu.js");
 const EMBEDDED_CORE_ROMBAK_JS: &str = include_str!("../web-ui/core/rombak-enhancements.js");
+const EMBEDDED_CORE_REWIND_STORY_JS: &str = include_str!("../web-ui/core/rewind-story.js");
 const EMBEDDED_LAZY_EQ_WIZARD_JS: &str = include_str!("../web-ui/lazy/eq-wizard.js");
 const EMBEDDED_LAZY_RECOGNITION_JS: &str = include_str!("../web-ui/lazy/recognition.js");
 
@@ -4059,6 +4063,15 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "application/javascript; charset=utf-8",
                         EMBEDDED_CORE_ROMBAK_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/rewind-story.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_REWIND_STORY_JS.as_bytes(),
                     )
                     .await
                 }

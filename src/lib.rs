@@ -395,7 +395,9 @@ async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
     let private_downloads_dir = db_dir.join("downloads");
     let _ = std::fs::create_dir_all(&private_downloads_dir);
     let downloads_dir = match downloader::public_downloads_dir() {
-        Some(pub_dir) if std::fs::create_dir_all(&pub_dir).is_ok() => {
+        Some(pub_dir)
+            if std::fs::create_dir_all(&pub_dir).is_ok() && downloader::dir_is_writable(&pub_dir) =>
+        {
             let moved = downloader::migrate_downloads(&private_downloads_dir, &pub_dir);
             if moved > 0 {
                 eprintln!("[RushTune] Migrasi {} file unduhan lama ke folder publik {:?}", moved, pub_dir);
@@ -2215,7 +2217,22 @@ async fn handle_request(
                     if crate::downloads_api::should_mirror(&params) {
                         if let Some(tdl) = &temp_dl { let _ = state.downloader.mirror_from(tdl, &track.id); }
                     }
-                    send_json(socket, 200, &track).await
+                    // rel_path = lokasi file relatif terhadap folder unduhan utama
+                    // (termasuk subfolder Favorit/Lokal). Dipakai Android untuk
+                    // mem-publish salinan ke Music/RushTune/<subfolder> lewat MediaStore.
+                    let sub_norm = params.get("subfolder").map(|s| s.trim().to_lowercase()).unwrap_or_default();
+                    let rel_path = if sub_norm == "favorites" {
+                        format!("{}/{}", crate::downloader::FAVORITES_SUBDIR, track.file_name)
+                    } else if sub_norm == "local" {
+                        format!("{}/{}", crate::downloader::LOCAL_SUBDIR, track.file_name)
+                    } else {
+                        track.file_name.clone()
+                    };
+                    let mut val = serde_json::to_value(&track).unwrap_or_else(|_| serde_json::json!({}));
+                    if let Some(obj) = val.as_object_mut() {
+                        obj.insert("rel_path".to_string(), serde_json::Value::String(rel_path));
+                    }
+                    send_json(socket, 200, &val).await
                 }
                 Err(e) => { send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await }
             }

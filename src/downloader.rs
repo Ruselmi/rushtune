@@ -5,27 +5,46 @@ pub const FAVORITES_SUBDIR: &str = "Favorit";
 /// Nama subfolder untuk lagu dari folder Musik Lokal pengguna (cache offline).
 pub const LOCAL_SUBDIR: &str = "Lokal";
 
-/// Folder unduhan publik yang terlihat pengguna di pengelola file HP/desktop.
-/// Android: /storage/emulated/0/Music/RushTune (tanpa izin ditolak scoped
-/// storage; bila gagal, pemanggil tetap memakai folder privat + migrasi).
-/// Desktop: ~/Music/RushTune.
+/// Folder unduhan publik yang terlihat pengguna di pengelola file desktop.
+/// Desktop: ~/Music/RushTune (atau %USERPROFILE%\Music\RushTune).
+///
+/// Android: SELALU `None`. Proses engine (Rust, berjalan di proses `:audio`)
+/// tidak boleh menulis langsung ke /storage/emulated/0 karena scoped storage
+/// menolak tulis native (dan HOME bisa saja menunjuk folder aplikasi). Engine
+/// menulis ke folder privat `files/downloads`, lalu MainActivity mem-publish
+/// salinannya ke `Music/RushTune[/Favorit|/Lokal]` lewat MediaStore.
 pub fn public_downloads_dir() -> Option<PathBuf> {
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            return Some(Path::new(&home).join("Music").join("RushTune"));
+    #[cfg(target_os = "android")]
+    {
+        return None;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            if !home.trim().is_empty() {
+                return Some(Path::new(&home).join("Music").join("RushTune"));
+            }
         }
-    }
-    if let Ok(userprofile) = std::env::var("USERPROFILE") {
-        if !userprofile.trim().is_empty() {
-            return Some(Path::new(&userprofile).join("Music").join("RushTune"));
+        if let Ok(userprofile) = std::env::var("USERPROFILE") {
+            if !userprofile.trim().is_empty() {
+                return Some(Path::new(&userprofile).join("Music").join("RushTune"));
+            }
         }
+        None
     }
-    // Android: HOME/USERPROFILE biasanya kosong; pakai /storage/emulated/0.
-    let storage = Path::new("/storage/emulated/0");
-    if storage.exists() {
-        return Some(storage.join("Music").join("RushTune"));
+}
+
+/// Cek nyata apakah folder bisa ditulis (create_dir_all saja bisa sukses untuk
+/// folder yang sudah ada meski read-only / milik user lain).
+pub fn dir_is_writable(dir: &Path) -> bool {
+    let probe = dir.join(".rushtune_write_test");
+    match fs::write(&probe, b"ok") {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
     }
-    None
 }
 
 /// Pindahkan file unduhan lama dari folder privat ke folder publik (sekali,

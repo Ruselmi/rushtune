@@ -139,7 +139,17 @@ export function initDownloads(deps) {
           if (typeof window.rushtifyInvalidateDownloads === 'function') window.rushtifyInvalidateDownloads();
           if (window.player && typeof player.refreshDownloadedIndex === 'function') player.refreshDownloadedIndex();
           setLibItemsNull();
-          showToast(`Berhasil diunduh: "${track.title}" (${mb} MB)${lrcNotice} — tersimpan di Unduhan & Koleksi`);
+          // Android: Kotlin mem-publish salinan ke folder Musik publik via MediaStore
+          // dan mengembalikan lokasinya (public_path) / alasan bila gagal (publish_error).
+          const pubPath = data.public_path || '';
+          if (data.public_ok === false && data.publish_error) {
+            console.warn('[Download] Gagal menyalin ke folder Musik:', data.publish_error);
+            showToast(`Berhasil diunduh: "${track.title}" (${mb} MB)${lrcNotice} — tersimpan di Unduhan & Koleksi, tapi gagal menyalin ke folder Musik (${data.publish_error})`, 5000);
+          } else if (pubPath) {
+            showToast(`Berhasil diunduh: "${track.title}" (${mb} MB)${lrcNotice} — tersimpan di 🎵 ${pubPath}`, 4500);
+          } else {
+            showToast(`Berhasil diunduh: "${track.title}" (${mb} MB)${lrcNotice} — tersimpan di Unduhan & Koleksi`);
+          }
           await loadDownloads(true);
           if (typeof renderLibrary === 'function') renderLibrary();
           if (typeof window.renderFavoritesCollageHub === 'function') window.renderFavoritesCollageHub();

@@ -608,6 +608,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } catch (_: Exception) {}
+        // Sinkronkan unduhan lama (di folder privat engine) ke Music/RushTune setelah app siap.
+        try {
+            Thread {
+                try { Thread.sleep(6000) } catch (_: InterruptedException) {}
+                try { syncAllDownloadsToMusic() } catch (_: Throwable) {}
+            }.start()
+        } catch (_: Throwable) {}
         if (!intent.getBooleanExtra("force_web_ui", false) &&
             startPrefs.getString("preferred_start_ui", "full") == "lite") {
             try {
@@ -1036,6 +1043,217 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { false }
     }
 
+    // ---------- Publish unduhan engine ke folder Musik publik (MediaStore) ----------
+    // Engine Rust (proses :audio) menulis unduhan ke files/downloads (privat).
+    // Fungsi di bawah menyalin file itu ke Music/RushTune[/Favorit|/Lokal] agar
+    // terlihat di aplikasi Musik & pengelola file. API 29+: MediaStore (tanpa izin);
+    // API < 29: tulis langsung ke folder Music publik + MediaScanner.
+
+    private fun downloadsPrivateDir(): java.io.File = java.io.File(filesDir, "downloads")
+
+    private fun publishedPrefs(): SharedPreferences =
+        getSharedPreferences("rushtune_published_downloads", Context.MODE_PRIVATE)
+
+    private fun publishedKey(cleanRel: String): String =
+        "pub_" + cleanRel.lowercase().hashCode().toUInt().toString(16)
+
+    private fun publishedRowAlive(uri: Uri): Boolean {
+        return try {
+            val cur = contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns._ID), null, null, null)
+            cur?.use { it.moveToFirst() } ?: false
+        } catch (_: Exception) { false }
+    }
+
+    private fun publishDownloadedToMusic(relPath: String, skipIfUnchanged: Boolean = false): JSONObject {
+        val res = JSONObject()
+        val clean = relPath.replace('\\', '/').trim().trimStart('/')
+        try {
+            if (clean.isEmpty() || clean.contains("..")) { res.put("error", "Nama file unduhan tidak valid"); return res }
+            val parts = clean.split('/').filter { it.isNotBlank() }
+            if (parts.isEmpty()) { res.put("error", "Nama file unduhan kosong"); return res }
+            val fileName = parts.last()
+            val subRaw = if (parts.size >= 2) parts[parts.size - 2] else ""
+            val subDir = when {
+                subRaw.equals("Favorit", true) -> "Favorit"
+                subRaw.equals("Lokal", true) -> "Lokal"
+                else -> ""
+            }
+            val src = java.io.File(downloadsPrivateDir(), clean)
+            if (!src.isFile || src.length() <= 0L) { res.put("error", "File unduhan tidak ditemukan di penyimpanan aplikasi"); return res }
+            val ext = src.extension.lowercase()
+            val mime = when (ext) {
+                "mp3" -> "audio/mpeg"
+                "m4a" -> "audio/mp4"
+                "flac" -> "audio/flac"
+                "ogg", "opus" -> "audio/ogg"
+                "wav" -> "audio/wav"
+                else -> "audio/webm"
+            }
+            val relFolder = if (subDir.isEmpty()) "Music/RushTune" else "Music/RushTune/$subDir"
+            val prefs = publishedPrefs()
+            val key = publishedKey(clean)
+            if (skipIfUnchanged) {
+                val prevUri = prefs.getString(key, null)
+                val prevSize = prefs.getLong(key + "_size", -1L)
+                val prevMtime = prefs.getLong(key + "_mtime", -1L)
+                if (!prevUri.isNullOrBlank() && prevSize == src.length() && prevMtime == src.lastModified() && publishedRowAlive(Uri.parse(prevUri))) {
+                    res.put("ok", true); res.put("skipped", true)
+                    res.put("uri", prevUri)
+                    res.put("path", prefs.getString(key + "_path", null) ?: "$relFolder/$fileName")
+                    return res
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val resolver = contentResolver
+                val collection = android.provider.MediaStore.Audio.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, relFolder)
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(collection, values) ?: throw RuntimeException("MediaStore menolak menyimpan file")
+                try {
+                    val out = resolver.openOutputStream(uri) ?: throw RuntimeException("Tidak bisa membuka tujuan MediaStore")
+                    out.use { o -> src.inputStream().use { i -> i.copyTo(o, 64 * 1024) } }
+                    val done = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }
+                    resolver.update(uri, done, null, null)
+                } catch (e: Exception) {
+                    try { resolver.delete(uri, null, null) } catch (_: Exception) {}
+                    throw e
+                }
+                // Hapus baris lama buatan aplikasi untuk file yang sama (hindari duplikat saat unduh ulang)
+                val old = prefs.getString(key, null)
+                if (!old.isNullOrBlank() && old != uri.toString()) {
+                    try { resolver.delete(Uri.parse(old), null, null) } catch (_: Exception) {}
+                }
+                var finalDisplay = fileName
+                try {
+                    val cur = resolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
+                    cur?.use { if (it.moveToFirst()) finalDisplay = it.getString(0) ?: fileName }
+                } catch (_: Exception) {}
+                val finalPath = "$relFolder/$finalDisplay"
+                prefs.edit().putString(key, uri.toString()).putString(key + "_path", finalPath)
+                    .putLong(key + "_size", src.length()).putLong(key + "_mtime", src.lastModified()).apply()
+                res.put("ok", true); res.put("uri", uri.toString()); res.put("path", finalPath)
+            } else {
+                @Suppress("DEPRECATION")
+                val musicRoot = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC)
+                val destDir = if (subDir.isEmpty()) java.io.File(musicRoot, "RushTune") else java.io.File(java.io.File(musicRoot, "RushTune"), subDir)
+                if (!destDir.exists() && !destDir.mkdirs()) throw RuntimeException("Tidak bisa membuat folder Musik/RushTune")
+                val dest = java.io.File(destDir, fileName)
+                src.inputStream().use { i -> dest.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
+                try { android.media.MediaScannerConnection.scanFile(this, arrayOf(dest.absolutePath), arrayOf(mime), null) } catch (_: Exception) {}
+                prefs.edit().putString(key + "_path", dest.absolutePath)
+                    .putLong(key + "_size", src.length()).putLong(key + "_mtime", src.lastModified()).apply()
+                res.put("ok", true); res.put("path", dest.absolutePath)
+            }
+        } catch (e: Throwable) {
+            try { res.put("error", e.message ?: "Gagal menyalin ke folder Musik") } catch (_: Exception) {}
+        }
+        return res
+    }
+
+    private fun deletePublishedDownloadFiles(relName: String): JSONObject {
+        val out = JSONObject()
+        var deleted = 0
+        try {
+            val clean = relName.replace('\\', '/').trim().trimStart('/')
+            if (clean.isEmpty()) { out.put("deleted", 0); return out }
+            val candidates = mutableListOf(clean)
+            if (!clean.contains('/')) {
+                candidates.add("Favorit/$clean")
+                candidates.add("Lokal/$clean")
+            }
+            val prefs = publishedPrefs()
+            val ed = prefs.edit()
+            for (c in candidates) {
+                val key = publishedKey(c)
+                val uriStr = prefs.getString(key, null)
+                val pathStr = prefs.getString(key + "_path", null)
+                if (!uriStr.isNullOrBlank()) {
+                    try { if (contentResolver.delete(Uri.parse(uriStr), null, null) > 0) deleted++ } catch (_: Exception) {}
+                }
+                if (!pathStr.isNullOrBlank() && (pathStr.startsWith("/") || pathStr.contains(":"))) {
+                    try {
+                        val f = java.io.File(pathStr)
+                        if (f.isFile && f.delete()) deleted++
+                    } catch (_: Exception) {}
+                }
+                ed.remove(key).remove(key + "_path").remove(key + "_size").remove(key + "_mtime")
+            }
+            ed.apply()
+            out.put("deleted", deleted)
+        } catch (_: Throwable) {}
+        return out
+    }
+
+    /** Respons /api/download: baca JSON engine, publish salinan ke Music, kembalikan JSON + lokasi publik. */
+    private fun finalizeDownloadResponse(conn: HttpURLConnection): WebResourceResponse {
+        val headers = mapOf(
+            "Access-Control-Allow-Origin" to "*",
+            "Content-Type" to "application/json; charset=utf-8",
+            "Cache-Control" to "no-store"
+        )
+        val bodyText = try { conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } } catch (_: Exception) { "" }
+        try { conn.disconnect() } catch (_: Exception) {}
+        val out = try { JSONObject(bodyText) } catch (_: Exception) { null }
+        if (out == null) {
+            val err = JSONObject().put("error", "Respons unduhan dari engine tidak valid").toString().toByteArray(Charsets.UTF_8)
+            return WebResourceResponse("application/json", "UTF-8", 502, "Bad Gateway", headers, ByteArrayInputStream(err))
+        }
+        val fileOk = out.has("file_name") && out.optString("file_name", "").isNotBlank() && !out.has("error")
+        if (fileOk) {
+            val rel = out.optString("rel_path", "").ifBlank { out.optString("file_name", "") }
+            val pub = publishDownloadedToMusic(rel)
+            if (pub.optBoolean("ok", false)) {
+                out.put("public_ok", true)
+                out.put("public_path", pub.optString("path", ""))
+                if (pub.optString("uri", "").isNotBlank()) out.put("public_uri", pub.optString("uri", ""))
+            } else {
+                out.put("public_ok", false)
+                out.put("publish_error", pub.optString("error", "Gagal menyalin ke folder Musik"))
+            }
+        }
+        return WebResourceResponse("application/json", "UTF-8", 200, "OK", headers, ByteArrayInputStream(out.toString().toByteArray(Charsets.UTF_8)))
+    }
+
+    /** Salin semua unduhan di folder privat engine (root + Favorit + Lokal) ke Music/RushTune. */
+    private fun syncAllDownloadsToMusic(): String {
+            var scanned = 0
+            var published = 0
+            var failed = 0
+            try {
+                val root = downloadsPrivateDir()
+                val audioExt = setOf("webm", "mp3", "m4a", "flac", "ogg", "wav", "opus")
+                val files = mutableListOf<java.io.File>()
+                root.listFiles()?.forEach { f -> if (f.isFile) files.add(f) }
+                for (sub in listOf("Favorit", "Lokal")) {
+                    java.io.File(root, sub).listFiles()?.forEach { f -> if (f.isFile) files.add(f) }
+                }
+                for (f in files) {
+                    if (f.extension.lowercase() !in audioExt || f.length() <= 0L) continue
+                    scanned++
+                    val parentName = f.parentFile?.name ?: ""
+                    val sub = when {
+                        parentName.equals("Favorit", true) -> "Favorit"
+                        parentName.equals("Lokal", true) -> "Lokal"
+                        else -> ""
+                    }
+                    val rel = if (sub.isEmpty()) f.name else "$sub/${f.name}"
+                    val r = publishDownloadedToMusic(rel, true)
+                    if (r.optBoolean("ok", false)) {
+                        if (!r.optBoolean("skipped", false)) published++
+                    } else {
+                        failed++
+                    }
+                }
+            } catch (_: Throwable) {}
+            return JSONObject().apply {
+                put("scanned", scanned); put("published", published); put("failed", failed)
+            }.toString()
+    }
+
     private fun handleApiRequest(url: Uri, request: WebResourceRequest): WebResourceResponse? {
         val path = url.path ?: ""
         val prefs = getSharedPreferences("aster_music_prefs", Context.MODE_PRIVATE)
@@ -1130,6 +1348,11 @@ class MainActivity : AppCompatActivity() {
 
                 val code = conn.responseCode
                 if (code in 200..299 || code == 206) {
+                    // Unduhan offline: setelah engine menyimpan file di folder privat,
+                    // salin ke Music/RushTune lewat MediaStore lalu kembalikan JSON + lokasi publik.
+                    if (path == "/api/download" && code in 200..299) {
+                        return finalizeDownloadResponse(conn)
+                    }
                     val mime = conn.contentType?.split(";")?.get(0)?.trim() ?: "application/json"
                     val respHeaders = mutableMapOf<String, String>()
                     respHeaders["Access-Control-Allow-Origin"] = "*"
@@ -2960,14 +3183,14 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "0.4.4.4.2"
-        } catch (_: Exception) { "0.4.4.4.2" }
+            pi.versionName ?: "0.4.4.4.4"
+        } catch (_: Exception) { "0.4.4.4.4" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode
             else @Suppress("DEPRECATION") pi.versionCode.toLong()
-        } catch (_: Exception) { 16L }
+        } catch (_: Exception) { 18L }
 
         private fun currentArchLabel(): String {
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty().lowercase()
@@ -3082,13 +3305,27 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                if (!forceRefresh && cachedJson.isNotBlank() && (now - lastCheck) < cacheInterval) {
-                    dispatch(cachedJson)
-                    return@Thread
-                }
-                val out = JSONObject()
                 val currentVer = currentVersionName()
                 val arch = currentArchLabel()
+                // Cache hanya sah bila dibuat untuk versi terpasang, kanal, dan arsitektur
+                // yang sama. Setelah pembaruan terpasang cache lama (hasUpdate=true,
+                // currentVersion lama) tidak boleh dipakai lagi.
+                if (!forceRefresh && cachedJson.isNotBlank() && (now - lastCheck) < cacheInterval) {
+                    try {
+                        val cj = JSONObject(cachedJson)
+                        val sameVersion = cj.optString("currentVersion", "") == currentVer
+                        val sameChannel = cj.optString("channel", "") == effectiveApkChannel()
+                        val sameArch = cj.optString("arch", "") == arch
+                        val cachedLatest = cj.optString("latestVersion", "")
+                        if (sameVersion && sameChannel && sameArch && cachedLatest.isNotBlank()) {
+                            // Hitung ulang hasUpdate terhadap versi terpasang saat ini.
+                            cj.put("hasUpdate", cj.optBoolean("ok", false) && compareSemver(cachedLatest, currentVer) > 0)
+                            dispatch(cj.toString())
+                            return@Thread
+                        }
+                    } catch (_: Exception) {}
+                }
+                val out = JSONObject()
                 try {
                     val conn = (URL("https://api.github.com/repos/Ruselmi/rushtune/releases/latest").openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
@@ -3113,45 +3350,38 @@ class MainActivity : AppCompatActivity() {
                     var matchedUrl = ""
                     var matchedName = ""
                     var matchedSize = 0L
-                    var archFallbackUrl = ""
-                    var archFallbackName = ""
-                    var archFallbackSize = 0L
-                    var fallbackUrl = ""
-                    var fallbackName = ""
-                    var fallbackSize = 0L
+                    var chanFallbackUrl = ""
+                    var chanFallbackName = ""
+                    var chanFallbackSize = 0L
                     for (i in 0 until assets.length()) {
                         val a = assets.optJSONObject(i) ?: continue
                         val name = a.optString("name", "")
                         val lower = name.lowercase()
                         if (!lower.endsWith(".apk")) continue
+                        if (!lower.contains(arch.lowercase())) continue
+                        val isUnsigned = lower.contains("unsigned")
+                        val isSigned = lower.contains("signed") && !isUnsigned
+                        // Kanal harus cocok persis: APK kanal lain (tanda tangan beda)
+                        // tidak akan pernah bisa dipasang di atas app ini.
+                        val channelOk = if (channel == "unsigned") isUnsigned else isSigned
+                        if (!channelOk) continue
                         val dl = a.optString("browser_download_url", "")
                         val sz = a.optLong("size", 0L)
-                        if (fallbackUrl.isEmpty()) {
-                            fallbackUrl = dl; fallbackName = name; fallbackSize = sz
+                        val isPrimaryName = if (channel == "unsigned") {
+                            lower.endsWith("-unsigned-releaseunsigned.apk")
+                        } else {
+                            lower.endsWith("-signed-release.apk")
                         }
-                        if (!lower.contains(arch.lowercase())) continue
-                        val isUnsigned = lower.contains("-unsigned")
-                        val isSigned = lower.contains("-signed")
-                        if (channel == "unsigned" && isUnsigned) {
+                        if (isPrimaryName) {
                             matchedUrl = dl; matchedName = name; matchedSize = sz
                             break
                         }
-                        if (channel == "signed" && isSigned) {
-                            matchedUrl = dl; matchedName = name; matchedSize = sz
-                            break
-                        }
-                        if (channel == "signed" && !isUnsigned && archFallbackUrl.isEmpty()) {
-                            archFallbackUrl = dl; archFallbackName = name; archFallbackSize = sz
-                        } else if (archFallbackUrl.isEmpty()) {
-                            archFallbackUrl = dl; archFallbackName = name; archFallbackSize = sz
+                        if (chanFallbackUrl.isEmpty()) {
+                            chanFallbackUrl = dl; chanFallbackName = name; chanFallbackSize = sz
                         }
                     }
-                    if (matchedUrl.isEmpty()) {
-                        if (archFallbackUrl.isNotEmpty()) {
-                            matchedUrl = archFallbackUrl; matchedName = archFallbackName; matchedSize = archFallbackSize
-                        } else {
-                            matchedUrl = fallbackUrl; matchedName = fallbackName; matchedSize = fallbackSize
-                        }
+                    if (matchedUrl.isEmpty() && chanFallbackUrl.isNotEmpty()) {
+                        matchedUrl = chanFallbackUrl; matchedName = chanFallbackName; matchedSize = chanFallbackSize
                     }
                     val hasUpdate = compareSemver(latestVer, currentVer) > 0
                     out.put("ok", true)
@@ -3168,6 +3398,9 @@ class MainActivity : AppCompatActivity() {
                     out.put("downloadUrl", matchedUrl)
                     out.put("assetName", matchedName)
                     out.put("assetSize", matchedSize)
+                    if (matchedUrl.isEmpty()) {
+                        out.put("assetError", "APK kanal " + (if (channel == "signed") "Signed" else "Unsigned") + " untuk " + arch + " tidak ditemukan di rilis v" + latestVer + ".")
+                    }
                     val jsonStr = out.toString()
                     prefs.edit()
                         .putLong("gh_update_last_check", now)
@@ -3193,10 +3426,25 @@ class MainActivity : AppCompatActivity() {
                         if (tag.isNotBlank()) {
                             val detectedChannel = detectedApkChannel()
                             val channel = effectiveApkChannel()
-                            val suffix = if (channel == "unsigned") "-unsigned" else "-signed"
                             val latestVer = tag.removePrefix("v").removePrefix("V")
-                            val assetName = if (arch == "arm64-v8a") "RushTune-Android-64bit-arm64-v8a${suffix}.apk" else "RushTune-Android-32bit-armeabi-v7a${suffix}.apk"
-                            val dlUrl = "https://github.com/Ruselmi/rushtune/releases/download/$tag/$assetName"
+                            val bitLabel = if (arch == "arm64-v8a") "64bit" else "32bit"
+                            val candidates = if (channel == "unsigned") listOf(
+                                "rushtune-$arch-unsigned-releaseUnsigned.apk",
+                                "RushTune-Android-$bitLabel-$arch-unsigned.apk"
+                            ) else listOf(
+                                "rushtune-$arch-signed-release.apk",
+                                "RushTune-Android-$bitLabel-$arch-signed.apk"
+                            )
+                            var assetName = candidates.first()
+                            var assetUrl = "https://github.com/Ruselmi/rushtune/releases/download/$tag/$assetName"
+                            for (cand in candidates) {
+                                val candUrl = "https://github.com/Ruselmi/rushtune/releases/download/$tag/$cand"
+                                if (probeReleaseAsset(candUrl)) {
+                                    assetName = cand; assetUrl = candUrl
+                                    break
+                                }
+                            }
+                            val dlUrl = assetUrl
                             out.put("ok", true)
                             out.put("hasUpdate", compareSemver(latestVer, currentVer) > 0)
                             out.put("currentVersion", currentVer)
@@ -3225,34 +3473,197 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
 
-        @JavascriptInterface
-        fun downloadAndInstallUpdate(downloadUrl: String, fileName: String) {
-            if (downloadUrl.isBlank() || !downloadUrl.startsWith("https://")) return
-            val safeName = fileName.ifBlank { "RushTune-update.apk" }.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val postProgress: (Int, String, String) -> Unit = { pct, status, msg ->
-                if (::webView.isInitialized && webViewAlive) {
-                    val m = JSONObject.quote(msg)
-                    val s = JSONObject.quote(status)
-                    webView.post {
-                        webView.evaluateJavascript("window.onUpdateDownloadProgress && window.onUpdateDownloadProgress($pct, $s, $m);", null)
-                    }
+        /** Cek cepat (HEAD) apakah aset rilis ada; false bila ditolak/tidak ditemukan. */
+        private fun probeReleaseAsset(url: String): Boolean {
+            return try {
+                val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    instanceFollowRedirects = true
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                    setRequestProperty("User-Agent", "RushTune-Updater/" + currentVersionName())
+                }
+                val code = c.responseCode
+                c.disconnect()
+                code in 200..299
+            } catch (_: Exception) { false }
+        }
+
+        // --- Pembaruan APK: validasi, reuse, dan status jujur ---
+        @Volatile private var updateBusy = false
+        @Volatile private var updateLastPct = -1
+        @Volatile private var updateLastStatus = ""
+        @Volatile private var updateLastMsg = ""
+
+        private fun postUpdateProgress(pct: Int, status: String, msg: String) {
+            updateLastPct = pct
+            updateLastStatus = status
+            updateLastMsg = msg
+            if (::webView.isInitialized && webViewAlive) {
+                val m = JSONObject.quote(msg)
+                val st = JSONObject.quote(status)
+                webView.post {
+                    webView.evaluateJavascript("window.onUpdateDownloadProgress && window.onUpdateDownloadProgress($pct, $st, $m);", null)
                 }
             }
+        }
+
+        private fun archivePackageInfo(file: java.io.File): android.content.pm.PackageInfo? {
+            return try {
+                val flags = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+                }
+                packageManager.getPackageArchiveInfo(file.absolutePath, flags)
+            } catch (_: Throwable) { null }
+        }
+
+        private fun archiveSigningSha256(file: java.io.File, pi: android.content.pm.PackageInfo?): String {
+            try {
+                var sigBytes: ByteArray? = null
+                if (android.os.Build.VERSION.SDK_INT >= 28 && pi != null) {
+                    val si = pi.signingInfo
+                    if (si != null) {
+                        val certs = if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+                        sigBytes = certs?.firstOrNull()?.toByteArray()
+                    }
+                }
+                if (sigBytes == null || sigBytes.isEmpty()) {
+                    // Fallback ROM lama / signingInfo kosong: coba sertifikat klasik.
+                    @Suppress("DEPRECATION")
+                    val legacy = packageManager.getPackageArchiveInfo(file.absolutePath, android.content.pm.PackageManager.GET_SIGNATURES)
+                    @Suppress("DEPRECATION")
+                    sigBytes = legacy?.signatures?.firstOrNull()?.toByteArray()
+                }
+                if (sigBytes == null || sigBytes.isEmpty()) return ""
+                return java.security.MessageDigest.getInstance("SHA-256").digest(sigBytes).joinToString("") { "%02x".format(it) }
+            } catch (_: Throwable) { return "" }
+        }
+
+        private fun archiveVersionName(file: java.io.File): String = try {
+            archivePackageInfo(file)?.versionName ?: ""
+        } catch (_: Throwable) { "" }
+
+        /** null = APK layak dipasang; selain itu pesan alasan penolakan. */
+        private fun validateUpdateApk(file: java.io.File, expectedChannel: String, targetVersion: String): String? {
+            return try {
+                if (!file.isFile || file.length() < 1024L * 1024L) return "File APK kosong atau terlalu kecil"
+                val pi = archivePackageInfo(file) ?: return "File bukan APK yang valid"
+                if (pi.packageName != packageName) return "Paket APK tidak cocok (${pi.packageName})"
+                val ver = pi.versionName ?: ""
+                if (ver.isBlank()) return "Versi APK tidak terbaca"
+                val cur = currentVersionName()
+                if (compareSemver(ver, cur) <= 0) return "APK v$ver bukan versi yang lebih baru dari v$cur"
+                if (targetVersion.isNotBlank() && compareSemver(ver, targetVersion) != 0) return "Versi APK (v$ver) tidak sesuai rilis (v$targetVersion)"
+                val archiveSha = archiveSigningSha256(file, pi)
+                if (archiveSha.isEmpty()) return "APK tidak bertanda tangan"
+                val official = archiveSha.equals(OFFICIAL_SIGNING_SHA256, ignoreCase = true)
+                if (expectedChannel == "signed" && !official) return "APK bukan Signed Resmi RushTune"
+                val installedSha = installedSigningSha256()
+                if (installedSha.isNotEmpty() && !archiveSha.equals(installedSha, ignoreCase = true)) {
+                    return "Tanda tangan APK berbeda dengan aplikasi terpasang. Pilih kanal yang sesuai atau uninstall dulu."
+                }
+                null
+            } catch (t: Throwable) { t.message ?: "Gagal membaca APK" }
+        }
+
+        private fun launchUpdateInstaller(apkFile: java.io.File, targetVer: String) {
+            runOnUiThread {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                        !packageManager.canRequestPackageInstalls()
+                    ) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Izinkan pemasangan dari sumber ini, lalu ketuk Pasang lagi.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        val permIntent = Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(permIntent)
+                        // APK sudah tersimpan & valid; klik Pasang berikutnya memakai ulang tanpa unduh ulang.
+                        postUpdateProgress(100, "permission", "Aktifkan izin 'Install unknown apps' lalu ketuk Pasang.")
+                        return@runOnUiThread
+                    }
+                    val err = validateUpdateApk(apkFile, effectiveApkChannel(), targetVer)
+                    if (err != null) {
+                        try { apkFile.delete() } catch (_: Exception) {}
+                        postUpdateProgress(0, "error", "APK tidak valid: $err")
+                        return@runOnUiThread
+                    }
+                    val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${packageName}.fileprovider",
+                        apkFile
+                    )
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                        clipData = android.content.ClipData.newRawUri("apk", apkUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(installIntent)
+                    // Jujur: pemasang baru terbuka, pengguna masih harus menekan Instal.
+                    postUpdateProgress(100, "install_prompt", "Pemasang Android terbuka. Ketuk Instal untuk menyelesaikan.")
+                } catch (anf: android.content.ActivityNotFoundException) {
+                    postUpdateProgress(100, "error", "Tidak ada aplikasi pemasang paket di perangkat ini.")
+                } catch (ie: Exception) {
+                    postUpdateProgress(0, "error", "Gagal membuka pemasang: ${ie.message}")
+                    Toast.makeText(this@MainActivity, "Gagal membuka pemasang: ${ie.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallUpdate(downloadUrl: String, fileName: String) {
+            if (downloadUrl.isBlank() || !downloadUrl.startsWith("https://")) {
+                postUpdateProgress(0, "error", "Tautan pembaruan tidak valid.")
+                return
+            }
+            if (updateBusy) {
+                // Cegah unduhan ganda (auto-download + klik manual); tampilkan status terakhir.
+                if (updateLastStatus.isNotEmpty()) postUpdateProgress(updateLastPct, updateLastStatus, updateLastMsg)
+                return
+            }
+            updateBusy = true
+            val safeName = fileName.ifBlank { "RushTune-update.apk" }.replace(Regex("[^a-zA-Z0-9._-]"), "_")
             Thread {
                 try {
                     // Ekstrak versi dari URL rilis (/releases/download/vX.Y.Z/...), bukan nama file APK
                     val urlVerMatch = Regex("/releases/download/v?([0-9]+(?:\\.[0-9]+)+)/").find(downloadUrl)
                     val targetVer = urlVerMatch?.groupValues?.getOrNull(1) ?: ""
                     val curVerNow = currentVersionName()
+                    val channel = effectiveApkChannel()
                     if (targetVer.isNotBlank() && compareSemver(targetVer, curVerNow) <= 0) {
-                        postProgress(100, "ready", "Versi terbaru (v$curVerNow) sudah terpasang.")
+                        postUpdateProgress(100, "uptodate", "Versi terbaru (v$curVerNow) sudah terpasang, tidak perlu memasang ulang.")
                         return@Thread
                     }
-                    postProgress(0, "downloading", "Menghubungkan ke server GitHub...")
                     val dir = java.io.File(cacheDir, "updates").apply { mkdirs() }
-                    // Simpan hanya 1 file update: hapus semua file APK lama sebelum mengunduh yang baru
-                    dir.listFiles()?.forEach { f -> try { f.delete() } catch (_: Exception) {} }
+                    // 1) Pakai ulang APK pending yang sudah valid (mis. setelah memberi izin install).
+                    val existing = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) } ?: emptyArray()
+                    val reusable = existing.filter { f -> validateUpdateApk(f, channel, targetVer) == null }
+                        .maxByOrNull { it.lastModified() }
+                    if (reusable != null) {
+                        existing.forEach { f -> if (f != reusable) try { f.delete() } catch (_: Exception) {} }
+                        dir.listFiles { f -> f.name.endsWith(".part", ignoreCase = true) }?.forEach { f -> try { f.delete() } catch (_: Exception) {} }
+                        try {
+                            getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE).edit()
+                                .putString("pending_update_version", targetVer.ifBlank { archiveVersionName(reusable) })
+                                .apply()
+                        } catch (_: Exception) {}
+                        postUpdateProgress(100, "ready", "APK v${archiveVersionName(reusable)} sudah siap. Membuka pemasang...")
+                        launchUpdateInstaller(reusable, targetVer)
+                        return@Thread
+                    }
+                    // Bersihkan sisa APK/part yang tidak valid sebelum mengunduh baru.
+                    existing.forEach { f -> try { f.delete() } catch (_: Exception) {} }
+                    dir.listFiles { f -> f.name.endsWith(".part", ignoreCase = true) }?.forEach { f -> try { f.delete() } catch (_: Exception) {} }
+
+                    postUpdateProgress(0, "downloading", "Menghubungkan ke server GitHub...")
                     val apkFile = java.io.File(dir, safeName)
+                    val partFile = java.io.File(dir, "$safeName.part")
                     val conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         instanceFollowRedirects = true
@@ -3265,76 +3676,97 @@ class MainActivity : AppCompatActivity() {
                         conn.disconnect()
                         throw RuntimeException("Gagal mengunduh (HTTP $code)")
                     }
-                    val total = conn.contentLengthLong.coerceAtLeast(1L)
+                    val total = conn.contentLengthLong
                     var readTotal = 0L
                     var lastPct = -1
                     conn.inputStream.use { input ->
-                        java.io.FileOutputStream(apkFile).use { output ->
-                            val buf = ByteArray(16 * 1024)
+                        java.io.FileOutputStream(partFile).use { output ->
+                            val buf = ByteArray(32 * 1024)
                             while (true) {
                                 val n = input.read(buf)
                                 if (n <= 0) break
                                 output.write(buf, 0, n)
                                 readTotal += n
-                                val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
-                                if (pct != lastPct && (pct % 2 == 0 || pct == 100)) {
-                                    lastPct = pct
+                                if (total > 0L) {
+                                    val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
+                                    if (pct != lastPct && (pct % 2 == 0 || pct == 100)) {
+                                        lastPct = pct
+                                        val dlMb = String.format(java.util.Locale.US, "%.1f", readTotal / 1048576.0)
+                                        val totMb = String.format(java.util.Locale.US, "%.1f", total / 1048576.0)
+                                        postUpdateProgress(pct, "downloading", "Mengunduh pembaruan... $pct% ($dlMb/$totMb MB)")
+                                    }
+                                } else if (readTotal % (1024L * 1024L) < buf.size) {
                                     val dlMb = String.format(java.util.Locale.US, "%.1f", readTotal / 1048576.0)
-                                    val totMb = String.format(java.util.Locale.US, "%.1f", total / 1048576.0)
-                                    postProgress(pct, "downloading", "Mengunduh pembaruan... $pct% ($dlMb/$totMb MB)")
+                                    postUpdateProgress(0, "downloading", "Mengunduh pembaruan... ${dlMb} MB")
                                 }
                             }
                             output.flush()
+                            try { output.fd.sync() } catch (_: Exception) {}
                         }
                     }
                     conn.disconnect()
-                    // Catat versi update dari URL rilis agar APK otomatis dihapus saat aplikasi selesai diperbarui
+                    if (total > 0L && readTotal != total) {
+                        try { partFile.delete() } catch (_: Exception) {}
+                        throw RuntimeException("Unduhan terputus ($readTotal dari $total byte). Ketuk Pasang untuk mencoba lagi.")
+                    }
+                    if (readTotal < 1024L * 1024L) {
+                        try { partFile.delete() } catch (_: Exception) {}
+                        throw RuntimeException("File unduhan tidak valid (terlalu kecil). Coba lagi.")
+                    }
+                    if (apkFile.exists()) apkFile.delete()
+                    if (!partFile.renameTo(apkFile)) {
+                        partFile.copyTo(apkFile, overwrite = true)
+                        partFile.delete()
+                    }
+                    // 2) Validasi paket, versi, dan tanda tangan sebelum pemasang dibuka.
+                    val invalidReason = validateUpdateApk(apkFile, channel, targetVer)
+                    if (invalidReason != null) {
+                        try { apkFile.delete() } catch (_: Exception) {}
+                        throw RuntimeException("APK ditolak: $invalidReason")
+                    }
+                    // Catat versi update dari APK/URL agar file otomatis dihapus setelah pembaruan terpasang.
                     try {
-                        val pendingVer = urlVerMatch?.groupValues?.getOrNull(1) ?: ""
+                        val pendingVer = targetVer.ifBlank { archiveVersionName(apkFile) }
                         getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
                             .edit()
                             .putString("pending_update_version", pendingVer.ifBlank { "pending" })
                             .apply()
                     } catch (_: Exception) {}
-                    postProgress(100, "ready", "Unduhan selesai. Membuka pemasang...")
-                    runOnUiThread {
-                        try {
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
-                                !packageManager.canRequestPackageInstalls()
-                            ) {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "Izinkan pemasangan dari sumber ini, lalu ketuk Pasang lagi.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                                val permIntent = Intent(
-                                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:$packageName")
-                                )
-                                startActivity(permIntent)
-                                postProgress(100, "permission", "Aktifkan izin 'Install unknown apps' lalu ketuk Pasang.")
-                                return@runOnUiThread
-                            }
-                            val apkUri = androidx.core.content.FileProvider.getUriForFile(
-                                this@MainActivity,
-                                "${packageName}.fileprovider",
-                                apkFile
-                            )
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(installIntent)
-                            postProgress(100, "installed_prompt", "Pemasang Android dibuka.")
-                        } catch (ie: Exception) {
-                            postProgress(0, "error", "Gagal membuka pemasang: ${ie.message}")
-                            Toast.makeText(this@MainActivity, "Gagal membuka pemasang: ${ie.message}", Toast.LENGTH_LONG).show()
-                        }
-                    }
+                    postUpdateProgress(100, "ready", "Unduhan selesai & APK valid. Membuka pemasang...")
+                    launchUpdateInstaller(apkFile, targetVer)
                 } catch (e: Exception) {
-                    postProgress(0, "error", e.message ?: "Gagal mengunduh pembaruan")
+                    postUpdateProgress(0, "error", e.message ?: "Gagal mengunduh pembaruan")
+                } finally {
+                    updateBusy = false
                 }
             }.start()
+        }
+
+        /** Salin semua unduhan lama di folder privat ke Music/RushTune (dipanggil saat startup). */
+        @JavascriptInterface
+        fun syncDownloadsToMusic(): String = syncAllDownloadsToMusic()
+
+        /** Info perangkat untuk skor performa di JS (WebView tak punya navigator.deviceMemory). */
+        @JavascriptInterface
+        fun getDevicePerfInfo(): String {
+            return try {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                val mi = android.app.ActivityManager.MemoryInfo()
+                am?.getMemoryInfo(mi)
+                JSONObject().apply {
+                    put("totalMemMb", (mi.totalMem / 1048576L).toInt())
+                    put("availMemMb", (mi.availMem / 1048576L).toInt())
+                    put("lowRam", am?.isLowRamDevice ?: false)
+                    put("cores", Runtime.getRuntime().availableProcessors())
+                    put("sdk", android.os.Build.VERSION.SDK_INT)
+                }.toString()
+            } catch (_: Throwable) { "{}" }
+        }
+
+        /** Hapus salinan publik di Music/RushTune saat unduhan dihapus dari aplikasi. */
+        @JavascriptInterface
+        fun deletePublishedDownload(relName: String) {
+            try { deletePublishedDownloadFiles(relName) } catch (_: Throwable) {}
         }
 
         @JavascriptInterface

@@ -170,6 +170,9 @@ async function recordAndRecognize(mode) {
     }
     if (!_stream) {
       const msg = (micErr && micErr.message) || 'Could not start audio source';
+      if (micErr && (micErr.name === 'NotAllowedError' || /not allowed|denied|permission|policy/i.test(msg))) {
+        throw new Error('Izin mikrofon ditolak atau diblokir. Aktifkan izin mikrofon untuk aplikasi/situs ini di pengaturan browser/perangkat, lalu coba lagi.');
+      }
       if (/audio source|notreadable/i.test(msg)) {
         throw new Error('Mikrofon sedang dipakai aplikasi lain atau belum dilepas. Tutup aplikasi perekam/panggilan lalu coba lagi.');
       }

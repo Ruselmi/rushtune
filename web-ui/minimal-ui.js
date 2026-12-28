@@ -70,9 +70,9 @@
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', 'mMoreNav');
     toggle.innerHTML =
-      '<span class="nav-item-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>' +
+      '<span class="nav-item-icon"><span class="msr" style="font-size:18px;" aria-hidden="true">&#xe5d3;</span></span>' +
       '<span>Lainnya</span>' +
-      '<span class="m-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>';
+      '<span class="m-chev"><span class="msr" style="font-size:14px;" aria-hidden="true">&#xe5cf;</span></span>';
 
     var more = document.createElement('div');
     more.id = 'mMoreNav';
@@ -94,9 +94,19 @@
       setOpen(!more.classList.contains('open'));
     });
     // Bila pengguna membuka salah satu tampilan di grup ini (dari mana pun), buka grupnya.
+    // RT LOOP GUARD: setOpen mengubah class di dalam grup yang sama -> observer terpanggil lagi.
+    // Guard harus bertahan sampai callback observer berikutnya selesai (bukan try/finally sinkron),
+    // kalau tidak microtask observer berputar tanpa ujung dan thread utama macet (semua klik mati).
     try {
+      var moBusy = false;
       var mo = new MutationObserver(function () {
-        if (more.querySelector('.nav-item.active')) setOpen(true);
+        if (moBusy) return;
+        if (!more.querySelector('.nav-item.active')) return;
+        moBusy = true;
+        try { setOpen(true); } catch (e) {}
+        // Lepas guard di microtask SETELAH callback observer ini, supaya mutasi dari setOpen
+        // terabsorb oleh guard ini dan tidak memicu putaran baru.
+        Promise.resolve().then(function () { moBusy = false; });
       });
       mo.observe(more, { subtree: true, attributes: true, attributeFilter: ['class'] });
     } catch (e) {}
@@ -105,6 +115,8 @@
   /* ---------------------------------------------------------------------
      3. Avatar akun bulat di top bar (mengikuti avatar sidebar)
      --------------------------------------------------------------------- */
+  var _lastTopAvatarUrl = null;
+  var _lastTopAvatarText = null;
   function syncTopAvatar() {
     var pill = document.getElementById('btnTopAccountPill');
     if (!pill) return;
@@ -119,6 +131,13 @@
     var name = document.getElementById('sidebarAccountName');
     var img = src ? src.querySelector('img') : null;
     var url = img && img.src ? img.src : '';
+    // RT PERF: jangan rebuild <img> bila URL/nama tidak berubah. Interval 4 dtk
+    // sebelumnya memuat ulang avatar terus-menerus (network + layout churn).
+    var nameTxt = name && name.textContent ? name.textContent : '';
+    if (url && url === _lastTopAvatarUrl && slot.querySelector('img')) return;
+    if (!url && nameTxt === _lastTopAvatarText && slot.textContent) return;
+    _lastTopAvatarUrl = url || null;
+    _lastTopAvatarText = nameTxt;
     slot.style.backgroundImage = '';
     slot.style.background = '';
     if (url) {
@@ -143,8 +162,15 @@
     syncTopAvatar();
     var src = document.getElementById('sidebarAccountAvatar');
     var nameEl = document.getElementById('sidebarAccountName');
+    var avBusy = false;
+    var guardedAvatarSync = function () {
+      if (avBusy) return;
+      avBusy = true;
+      try { syncTopAvatar(); } catch (e) {}
+      Promise.resolve().then(function () { avBusy = false; });
+    };
     try {
-      var mo = new MutationObserver(syncTopAvatar);
+      var mo = new MutationObserver(guardedAvatarSync);
       if (src) mo.observe(src, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src', 'style'] });
       if (nameEl) mo.observe(nameEl, { childList: true, characterData: true, subtree: true });
     } catch (e) {}

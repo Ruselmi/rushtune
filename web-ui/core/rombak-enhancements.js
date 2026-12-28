@@ -144,8 +144,11 @@
 
     const heroTitleObsTarget = document.getElementById('lyricsHeroTitle');
     if (heroTitleObsTarget && typeof MutationObserver !== 'undefined') {
+      let __rtHeroBusy = false;
       new MutationObserver(() => {
-        if (!musicStage.hidden) syncMusicStage();
+        if (__rtHeroBusy || musicStage.hidden) return;
+        __rtHeroBusy = true;
+        try { syncMusicStage(); } finally { Promise.resolve().then(() => { __rtHeroBusy = false; }); }
       }).observe(heroTitleObsTarget, { childList: true, characterData: true, subtree: true });
     }
 
@@ -220,7 +223,7 @@
         const fromEl = document.getElementById(prevMode === 'music' ? 'npMusicCover' : 'lyricsHeroCover');
         if (!fromEl) return null;
         const r = fromEl.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) return { rect: r, nextId: nextMode === 'music' ? 'npMusicCover' : 'lyricsHeroCover' };
+        if (r.width > 0 && r.height > 0) return { rect: r, fromId: fromEl.id, nextId: nextMode === 'music' ? 'npMusicCover' : 'lyricsHeroCover' };
       }
       return null;
     }
@@ -229,22 +232,44 @@
       const toEl = document.getElementById(flipData.nextId);
       if (!toEl) return;
       const toRect = toEl.getBoundingClientRect();
-      if (toRect.width <= 0 || toRect.height <= 0) return;
+      // RT FLIP FALLBACK: di mobile cover lirik (lyricsHeroCover) tersembunyi sehingga
+      // rect tujuan 0 -> animasikan cover asal menyusut halus sebagai gantinya,
+      // supaya transisi Musik <-> Lirik tetap terasa hidup di HP.
+      if (toRect.width <= 0 || toRect.height <= 0) {
+        const fromEl = flipData.fromId ? document.getElementById(flipData.fromId) : null;
+        if (fromEl && !document.documentElement.classList.contains('perf-potato')) {
+          fromEl.style.transition = 'transform 380ms cubic-bezier(0.2, 0, 0, 1), opacity 380ms cubic-bezier(0.2, 0, 0, 1)';
+          fromEl.style.transformOrigin = 'center center';
+          fromEl.style.transform = 'scale(0.92)';
+          fromEl.style.opacity = '0.55';
+          setTimeout(() => {
+            fromEl.style.transition = 'transform 380ms cubic-bezier(0.2, 0, 0, 1), opacity 380ms cubic-bezier(0.2, 0, 0, 1)';
+            fromEl.style.transform = 'scale(1)';
+            fromEl.style.opacity = '';
+            setTimeout(() => { fromEl.style.transition = ''; fromEl.style.transformOrigin = ''; fromEl.style.transform = ''; }, 400);
+          }, 40);
+        }
+        return;
+      }
       const dx = flipData.rect.left - toRect.left;
       const dy = flipData.rect.top - toRect.top;
       const sx = flipData.rect.width / toRect.width;
       const sy = flipData.rect.height / toRect.height;
       toEl.style.transition = 'none';
       toEl.style.transformOrigin = 'top left';
+      toEl.style.filter = 'brightness(1.18)';
       toEl.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')';
       void toEl.offsetWidth;
-      toEl.style.transition = 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)';
+      // M3 emphasized easing + radius morph halus (cover foto album <-> stage Musik)
+      toEl.style.transition = 'transform 470ms cubic-bezier(0.2, 0, 0, 1), filter 470ms cubic-bezier(0.2, 0, 0, 1)';
       toEl.style.transform = 'translate3d(0,0,0) scale(1,1)';
+      toEl.style.filter = 'brightness(1)';
       setTimeout(() => {
         toEl.style.transition = '';
         toEl.style.transformOrigin = '';
         toEl.style.transform = '';
-      }, 420);
+        toEl.style.filter = '';
+      }, 500);
     }
 
     function setNpMode(mode) {
@@ -1741,7 +1766,8 @@
       const src = (t && (t.thumbnail || t.cover)) || (hero && hero.getAttribute('src')) || '/icon-512.png';
       if (img.getAttribute('src') !== src) img.setAttribute('src', src);
       const playing = !!(window.player && window.player.isPlaying);
-      overlay.classList.toggle('lbg-playing', playing);
+      // RT LOOP GUARD: toggle hanya bila berubah (observer heroTitle ikut membaca class overlay)
+      if (overlay.classList.contains('lbg-playing') !== playing) overlay.classList.toggle('lbg-playing', playing);
     }
 
     function applyBg(mode, color, blurPx, dimPct) {
@@ -1780,7 +1806,9 @@
     }
     setInterval(() => {
       if (overlay.classList.contains('visible') && overlay.getAttribute('data-lyrics-bg') === 'vinyl') {
-        overlay.classList.toggle('lbg-playing', !!(window.player && window.player.isPlaying));
+        // RT LOOP GUARD: hanya menulis class bila benar-benar berubah.
+        const __p = !!(window.player && window.player.isPlaying);
+        if (overlay.classList.contains('lbg-playing') !== __p) overlay.classList.toggle('lbg-playing', __p);
       }
     }, 1000);
 

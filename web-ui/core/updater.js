@@ -1,6 +1,6 @@
 
 (function () {
-  const CURRENT_APP_VERSION = '0.4.4.4.3';
+  const CURRENT_APP_VERSION = '0.4.4.4.4';
   const GH_REPO = 'Ruselmi/rushtune';
   const GH_LATEST_URL = 'https://api.github.com/repos/' + GH_REPO + '/releases/latest';
   const GH_CACHE_KEY = 'rushtune_gh_update_cache';
@@ -120,8 +120,21 @@
   }
 
   let latestUpdateInfo = null;
+  // Versi yang benar-benar terpasang (Android: baca ulang dari PackageManager via bridge,
+  // jangan andalkan cache/konstanta yang bisa basi setelah update terpasang).
+  function getLiveAppVersion() {
+    if (window.AndroidApp && typeof window.AndroidApp.getAppVersionInfo === 'function') {
+      try {
+        const v = JSON.parse(window.AndroidApp.getAppVersionInfo());
+        if (v && v.versionName) return String(v.versionName).replace(/^v/i, '');
+      } catch (_) {}
+    }
+    return CURRENT_APP_VERSION;
+  }
+  window.getLiveAppVersion = getLiveAppVersion;
   function renderUpdateResult(info) {
     latestUpdateInfo = info;
+    const liveVer = getLiveAppVersion();
     const statusTitle = document.getElementById('updaterStatusTitle');
     const statusDesc = document.getElementById('updaterStatusDesc');
     const installBtn = document.getElementById('btnInstallGitHubUpdate');
@@ -146,12 +159,21 @@
       return;
     }
     if (installBtn) installBtn.textContent = 'Unduh & Pasang Pembaruan';
-    const isActuallyNewer = !!(info.hasUpdate && info.latestVersion && compareSemver(info.latestVersion, info.currentVersion || CURRENT_APP_VERSION) > 0);
+    // Bandingkan rilis terhadap versi terpasang saat ini (liveVer), bukan currentVersion dari cache.
+    const isActuallyNewer = !!(info.latestVersion && compareSemver(info.latestVersion, liveVer) > 0);
+    const assetReady = !!info.downloadUrl;
     if (isActuallyNewer) {
       const sizeMb = info.assetSize ? (' · ' + (info.assetSize / (1024 * 1024)).toFixed(1) + ' MB') : '';
       if (statusTitle) statusTitle.textContent = 'Versi baru tersedia: v' + info.latestVersion;
-      if (statusDesc) statusDesc.textContent = 'Asset: ' + (info.assetName || info.tagName) + sizeMb;
-      if (installBtn) installBtn.style.display = '';
+      if (statusDesc) {
+        statusDesc.textContent = info.assetError
+          ? info.assetError
+          : ('Asset: ' + (info.assetName || info.tagName) + sizeMb + ' · Terpasang: v' + liveVer);
+      }
+      if (installBtn) {
+        installBtn.style.display = assetReady ? '' : 'none';
+        installBtn.textContent = info.assetError ? 'Aset APK Tidak Tersedia' : 'Unduh & Pasang Pembaruan';
+      }
       if (changelogBtn && info.releaseNotes) changelogBtn.style.display = '';
       if (changelogBox) changelogBox.textContent = info.releaseNotes || '';
       if (dot) dot.classList.add('visible');
@@ -168,6 +190,8 @@
       // Auto-download update (sekali per versi) jika opsi pembaruan otomatis aktif
       if (
         localStorage.getItem(AUTO_UPDATE_KEY) !== '0' &&
+        assetReady &&
+        !info.assetError &&
         info.downloadUrl &&
         !window._updateDownloading &&
         window.AndroidApp &&
@@ -180,16 +204,20 @@
         }
       }
     } else {
-      if (statusTitle) statusTitle.textContent = 'Aplikasi sudah versi terbaru (v' + (info.currentVersion || CURRENT_APP_VERSION) + ')';
-      if (statusDesc) statusDesc.textContent = 'Rilis terbaru di GitHub: v' + (info.latestVersion || CURRENT_APP_VERSION);
+      if (statusTitle) statusTitle.textContent = 'Aplikasi sudah versi terbaru (v' + liveVer + ')';
+      if (statusDesc) statusDesc.textContent = 'Rilis terbaru di GitHub: v' + (info.latestVersion || liveVer) + '. Tidak ada yang perlu dipasang.';
       if (installBtn) installBtn.style.display = 'none';
+      // Bersihkan kunci auto-download usang agar tidak memicu unduhan ulang versi yang sudah terpasang.
+      try {
+        Object.keys(sessionStorage).forEach(k => { if (k.indexOf('rushtune_auto_dl_') === 0) sessionStorage.removeItem(k); });
+      } catch (_) {}
       if (changelogBtn && info.releaseNotes) changelogBtn.style.display = '';
       if (changelogBox) changelogBox.textContent = info.releaseNotes || '';
       if (dot) dot.classList.remove('visible');
       if (banner) banner.classList.remove('visible');
       const topPill = document.getElementById('btnTopUpdatePill');
       if (topPill && !window._updateDownloading) topPill.style.display = 'none';
-      if (hubDesc) hubDesc.textContent = 'Versi terbaru terpasang (v' + (info.currentVersion || CURRENT_APP_VERSION) + ')';
+      if (hubDesc) hubDesc.textContent = 'Versi terbaru terpasang (v' + liveVer + ')';
     }
   }
 
@@ -199,7 +227,8 @@
 
   window.onUpdateDownloadProgress = function (pct, status, msg) {
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
-    window._updateDownloading = status === 'downloading';
+    const st = String(status || '');
+    window._updateDownloading = st === 'downloading';
     const wrap = document.getElementById('updaterProgressWrap');
     const fill = document.getElementById('updaterProgressFill');
     const text = document.getElementById('updaterProgressText');
@@ -211,13 +240,25 @@
     const topRing = document.getElementById('topUpdateRingCircle');
     const topBar = document.getElementById('topUpdateLinearFill');
     const topTxt = document.getElementById('topUpdatePillText');
+    const pillLabels = { ready: 'Pasang', install_prompt: 'Pasang', permission: 'Izin', error: 'Gagal', uptodate: 'Terbaru' };
     if (topPill) {
-      topPill.style.display = 'inline-flex';
-      topPill.classList.toggle('is-downloading', status === 'downloading');
+      topPill.style.display = (st === 'uptodate') ? 'none' : 'inline-flex';
+      topPill.classList.toggle('is-downloading', st === 'downloading');
+      topPill.classList.toggle('is-error', st === 'error');
     }
     if (topRing) topRing.setAttribute('stroke-dashoffset', String(44 - (44 * p / 100)));
     if (topBar) topBar.style.width = p + '%';
-    if (topTxt) topTxt.textContent = status === 'ready' ? 'Pasang' : (status === 'error' ? 'Gagal' : (p + '%'));
+    if (topTxt) topTxt.textContent = pillLabels[st] || (p + '%');
+
+    // Error atau ternyata sudah versi terbaru: izinkan percobaan berikutnya (jangan terkunci sesi).
+    if (st === 'error' || st === 'uptodate') {
+      try {
+        Object.keys(sessionStorage).forEach(k => { if (k.indexOf('rushtune_auto_dl_') === 0) sessionStorage.removeItem(k); });
+      } catch (_) {}
+    }
+    if (st === 'uptodate') {
+      try { RushTuneUpdater.check(true); } catch (_) {}
+    }
   };
 
   const RushTuneUpdater = {
@@ -295,11 +336,23 @@
         window.open((latestUpdateInfo && latestUpdateInfo.htmlUrl) || ('https://github.com/' + GH_REPO + '/releases/latest'), '_blank');
         return;
       }
+      if (!latestUpdateInfo.downloadUrl && latestUpdateInfo.assetError) {
+        if (typeof showToast === 'function') showToast(latestUpdateInfo.assetError, 4000);
+        return;
+      }
       if (window.AndroidApp && typeof window.AndroidApp.downloadAndInstallUpdate === 'function') {
         window.AndroidApp.downloadAndInstallUpdate(latestUpdateInfo.downloadUrl, latestUpdateInfo.assetName || 'RushTune-update.apk');
       } else {
         window.open(latestUpdateInfo.downloadUrl, '_blank');
         if (typeof showToast === 'function') showToast('Mengunduh ' + (latestUpdateInfo.assetName || 'pembaruan') + '...');
+      }
+    },
+    /** Ditekan dari pill atas saat APK sudah siap diunduh / izin sudah diberikan. */
+    installReady() {
+      if (latestUpdateInfo && latestUpdateInfo.downloadUrl) {
+        RushTuneUpdater.install();
+      } else {
+        RushTuneUpdater.check(true);
       }
     }
   };
@@ -347,222 +400,102 @@
     if (localStorage.getItem(AUTO_UPDATE_KEY) !== '0') RushTuneUpdater.check(false);
   }, 4500);
 
-  // ---------------- WRAPPED STORY MODE (METROLIST 10-SLIDE) ----------------
-  function gatherWrappedData() {
-    const stats = (typeof currentRewindStats !== 'undefined' && currentRewindStats) ? currentRewindStats : null;
-    if (stats) return stats;
-    const hist = JSON.parse(localStorage.getItem('rushtify_history') || localStorage.getItem('rush_history') || '[]');
-    const counts = {};
-    const artistCounts = {};
-    hist.forEach(t => {
-      if (!t || !t.title) return;
-      const k = (t.id || t.title) + '|' + (t.artist || '');
-      counts[k] = counts[k] || { track: t, plays: 0 };
-      counts[k].plays++;
-      const a = t.artist || 'Tidak diketahui';
-      artistCounts[a] = (artistCounts[a] || 0) + 1;
-    });
-    const topTracks = Object.values(counts).sort((a, b) => b.plays - a.plays).slice(0, 10).map(x => ({
-      id: x.track.id, title: x.track.title, artist: x.track.artist || 'RushTune',
-      thumbnail: x.track.thumbnail || x.track.cover || '/icon-512.png', plays: x.plays
-    }));
-    const topArtists = Object.entries(artistCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, plays]) => ({ name, plays }));
-    return {
-      year: new Date().getFullYear(),
-      totalPlays: hist.length,
-      totalMinutes: Math.round(hist.length * 3.5),
-      uniqueSongs: Object.keys(counts).length,
-      uniqueArtists: Object.keys(artistCounts).length,
-      topTrack: topTracks[0] || { title: 'Putar lebih banyak lagu', artist: 'RushTune', thumbnail: '/icon-512.png', plays: 0 },
-      topTracks,
-      topArtist: topArtists[0] || { name: 'RushTune', plays: 0 },
-      topArtists
-    };
-  }
-
-  function escapeHtmlStory(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  const RushTuneWrappedStory = {
-    slides: [],
-    topTracks: [],
-    idx: 0,
-    muted: false,
-    playTrack(idx) {
-      const t = this.topTracks[idx];
-      if (!t) return;
-      if (window.player && typeof window.player.playQueue === 'function') window.player.playQueue(this.topTracks, idx);
-      else if (typeof window.handleTrackClick === 'function') window.handleTrackClick(t, this.topTracks, idx, true);
-    },
-    playAll() {
-      if (!this.topTracks.length) return;
-      if (window.player && typeof window.player.playQueue === 'function') window.player.playQueue(this.topTracks, 0);
-      else if (typeof window.handleTrackClick === 'function') window.handleTrackClick(this.topTracks[0], this.topTracks, 0, true);
-      this.close();
-    },
-    copySummary() {
-      const data = gatherWrappedData();
-      const top = (data.topTracks && data.topTracks[0]) ? data.topTracks[0].title + ' — ' + data.topTracks[0].artist : '-';
-      const txt = 'RushTune Wrapped ' + data.year + '\n• Total: ' + (data.totalMinutes || 0) + ' menit (' + (data.totalPlays || 0) + ' putar)\n• Lagu #1: ' + top + '\n• Artis #1: ' + ((data.topArtist && data.topArtist.name) || '-');
-      try { navigator.clipboard.writeText(txt); } catch (_) {}
-      if (typeof window.showToast === 'function') window.showToast('Ringkasan Wrapped disalin!');
-    },
-    open() {
-      const data = gatherWrappedData();
-      const tracks = (data.topTracks || []).slice(0, 10);
-      this.topTracks = tracks;
-      const artists = (data.topArtists || []).slice(0, 5);
-      const topTrack = data.topTrack || tracks[0] || { title: 'RushTune', artist: '-', thumbnail: '/icon-512.png' };
-      const topArtist = data.topArtist || artists[0] || { name: '-', plays: 0 };
-      const esc = escapeHtmlStory;
-      const totalPlays = Math.max(1, Number(data.totalPlays) || tracks.reduce((s, x) => s + (x.plays || 1), 0) || 1);
-      const mins = Number(data.totalMinutes) || 0;
-      const aura = mins > 1500 ? 'Sonic Explorer' : mins > 500 ? 'Midnight Dreamer' : mins > 120 ? 'Daily Melodist' : 'Fresh Listener';
-
-      // Build 7-day SVG activity column chart from history timestamps
-      let rawHist = [];
-      try { rawHist = JSON.parse(localStorage.getItem('rushtify_history') || localStorage.getItem('rush_history') || '[]'); } catch (_) {}
-      const dayLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-      const dayCounts = [0, 0, 0, 0, 0, 0, 0];
-      rawHist.forEach(h => {
-        const d = h && (h.playedAt || h.timestamp || h.date) ? new Date(h.playedAt || h.timestamp || h.date) : null;
-        if (d && !isNaN(d.getDay())) dayCounts[d.getDay()]++;
+  // ---------------- WRAPPED STORY MODE: bridge ke core/rewind-story.js ----------------
+  // Mesin story baru (slide dinamis dari data Rewind asli, animasi, grafik, suara
+  // WebAudio) ada di core/rewind-story.js. Di sini hanya fitur pendampingnya:
+  // data cadangan, putar lagu top, buat playlist, dan salin ringkasan.
+  (function () {
+    function gatherWrappedData() {
+      const stats = window.__rtRewindStats || null;
+      if (stats && Array.isArray(stats.topTracks)) return stats;
+      let hist = [];
+      try { hist = JSON.parse(localStorage.getItem('rushtify_history') || localStorage.getItem('rush_history') || '[]'); } catch (_) { hist = []; }
+      if (!Array.isArray(hist)) hist = [];
+      const counts = {};
+      const artistCounts = {};
+      hist.forEach(t => {
+        if (!t || !t.title) return;
+        const k = (t.id || t.title) + '|' + (t.artist || '');
+        counts[k] = counts[k] || { track: t, plays: 0 };
+        counts[k].plays++;
+        const a = t.artist || 'Tidak diketahui';
+        artistCounts[a] = (artistCounts[a] || 0) + 1;
       });
-      if (dayCounts.every(c => c === 0)) {
-        tracks.slice(0, 7).forEach((t, i) => { dayCounts[i] = Math.max(1, t.plays || 1); });
-      }
-      const maxDay = Math.max(1, ...dayCounts);
-      const svgBars = dayCounts.map((c, i) => {
-        const h = Math.max(10, Math.round((c / maxDay) * 108));
-        const x = 16 + i * 40;
-        const y = 128 - h;
-        return '<rect x="' + x + '" y="' + y + '" width="24" height="' + h + '" rx="7" fill="url(#wsGrad)" opacity="' + (c === maxDay ? '1' : '0.72') + '"/>' +
-               '<text x="' + (x + 12) + '" y="146" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">' + dayLabels[i] + '</text>' +
-               '<text x="' + (x + 12) + '" y="' + (y - 5) + '" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">' + c + '</text>';
-      }).join('');
-      const chartSvg = '<svg class="ws-svg-chart" viewBox="0 0 304 160" aria-label="Grafik aktivitas mingguan">' +
-        '<defs><linearGradient id="wsGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#55f293"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>' +
-        svgBars + '</svg>';
-
-      // Build SVG Donut chart for top 5 artists share
-      const palette = ['#55f293', '#38bdf8', '#a78bfa', '#f472b6', '#fbbf24'];
-      const donutTotal = Math.max(1, artists.reduce((s, a) => s + Math.max(1, a.plays || 1), 0));
-      let offset = 0;
-      const r = 42, circ = 2 * Math.PI * r;
-      const segs = artists.slice(0, 5).map((a, i) => {
-        const val = Math.max(1, a.plays || 1);
-        const len = (val / donutTotal) * circ;
-        const seg = '<circle cx="58" cy="58" r="' + r + '" fill="none" stroke="' + palette[i % palette.length] + '" stroke-width="16" stroke-dasharray="' + len.toFixed(1) + ' ' + circ.toFixed(1) + '" stroke-dashoffset="' + (-offset).toFixed(1) + '" transform="rotate(-90 58 58)"/>';
-        offset += len;
-        return seg;
-      }).join('');
-      const donutLegend = artists.slice(0, 5).map((a, i) => {
-        const pct = Math.round((Math.max(1, a.plays || 1) / donutTotal) * 100);
-        return '<div class="ws-legend-item"><span class="ws-legend-dot" style="background:' + palette[i % palette.length] + '"></span><span>' + esc(a.name) + ' · <b>' + pct + '%</b></span></div>';
-      }).join('');
-      const donutHtml = '<div class="ws-donut-wrap"><svg width="116" height="116" viewBox="0 0 116 116"><circle cx="58" cy="58" r="' + r + '" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="16"/>' + segs + '<text x="58" y="62" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="900">' + (data.uniqueArtists || artists.length) + ' Artis</text></svg><div class="ws-donut-legend">' + (donutLegend || '<div class="ws-legend-item">Belum ada data artis</div>') + '</div></div>';
-
-      // Top 5 animated horizontal bars
-      const maxT = Math.max(1, ...tracks.slice(0, 5).map(t => t.plays || 1));
-      const top5Bars = tracks.slice(0, 5).map((t, i) => {
-        const w = Math.max(18, Math.round(((t.plays || 1) / maxT) * 100));
-        return '<button type="button" class="ws-bar-item" onclick="event.stopPropagation();window.RushTuneWrappedStory.playTrack(' + i + ')">' +
-          '<img src="' + esc(t.thumbnail || '/icon-512.png') + '" alt="">' +
-          '<span class="ws-bar-meta"><span class="ws-bar-label"><span>' + (i + 1) + '. ' + esc(t.title) + '</span><span>' + (t.plays || 1) + 'x</span></span>' +
-          '<span class="ws-bar-track"><span class="ws-bar-fill" style="width:' + w + '%"></span></span></span></button>';
-      }).join('');
-
-      // Top 3 Artist Podium (#2 - #1 - #3)
-      const a1 = artists[0] || { name: '-', plays: 0 };
-      const a2 = artists[1] || { name: '-', plays: 0 };
-      const a3 = artists[2] || { name: '-', plays: 0 };
-      const podiumHtml = '<div class="ws-podium">' +
-        '<div class="ws-pod-col ws-pod-2"><span class="ws-pod-avatar">' + esc((a2.name || '?')[0]) + '</span><span class="ws-pod-name">#2 ' + esc(a2.name) + '</span><span class="ws-pod-sub">' + (a2.plays || 0) + ' putar</span></div>' +
-        '<div class="ws-pod-col ws-pod-1"><span class="ws-pod-avatar">' + esc((a1.name || '?')[0]) + '</span><span class="ws-pod-name">#1 ' + esc(a1.name) + '</span><span class="ws-pod-sub">' + (a1.plays || 0) + ' putar</span></div>' +
-        '<div class="ws-pod-col ws-pod-3"><span class="ws-pod-avatar">' + esc((a3.name || '?')[0]) + '</span><span class="ws-pod-name">#3 ' + esc(a3.name) + '</span><span class="ws-pod-sub">' + (a3.plays || 0) + ' putar</span></div>' +
-      '</div>';
-
-      // Playable Top 10 list
-      const top10Html = '<div class="ws-top10-scroll">' + tracks.map((t, i) =>
-        '<button type="button" class="ws-top10-row" onclick="event.stopPropagation();window.RushTuneWrappedStory.playTrack(' + i + ')">' +
-          '<span class="ws-top10-rank">' + (i + 1) + '</span>' +
-          '<img src="' + esc(t.thumbnail || '/icon-512.png') + '" alt="">' +
-          '<span class="ws-top10-meta"><strong>' + esc(t.title) + '</strong><small>' + esc(t.artist || '') + ' · ' + (t.plays || 1) + 'x</small></span>' +
-        '</button>'
-      ).join('') + '</div>' +
-      '<button type="button" class="action-btn highlight" style="margin-top:8px;" onclick="event.stopPropagation();window.RushTuneWrappedStory.playAll()">Putar Semua Top Lagu</button>';
-
-      this.slides = [
-        { kicker: 'Kilas Balik ' + data.year, html: '<div class="ws-pro-shell"><div class="ws-sparkles"><span></span><span></span><span></span><span></span></div><span class="ws-aura-badge">Aura: ' + aura + '</span><h2 class="wrapped-story-big" style="font-size:34px;margin:4px 0;">Wrapped ' + data.year + '</h2><div class="ws-stat-grid"><div class="ws-stat-box"><strong>' + mins.toLocaleString('id-ID') + '</strong><small>Menit</small></div><div class="ws-stat-box"><strong>' + totalPlays + '</strong><small>Putaran</small></div><div class="ws-stat-box"><strong>' + (data.uniqueArtists || artists.length) + '</strong><small>Artis</small></div></div><p class="wrapped-story-sub">Ketuk kanan untuk lanjut • kiri untuk kembali</p></div>' },
-        { kicker: 'Top 5 Lagu • Grafik Putaran', html: '<div class="ws-pro-shell"><img class="wrapped-story-cover" style="width:92px;height:92px;margin:0 auto;" src="' + esc(topTrack.thumbnail || '/icon-512.png') + '" alt=""><div class="ws-bar-list">' + (top5Bars || '<p class="wrapped-story-sub">Belum ada data lagu.</p>') + '</div></div>' },
-        { kicker: 'Podium Top 3 Artis', html: '<div class="ws-pro-shell"><h2 class="wrapped-story-big" style="font-size:28px;margin:0;">' + esc(topArtist.name) + '</h2><p class="wrapped-story-sub" style="margin:0;">Paling sering menemanimu tahun ini</p>' + podiumHtml + '</div>' },
-        { kicker: 'Grafik Aktivitas 7 Hari', html: '<div class="ws-pro-shell"><p class="wrapped-story-sub" style="margin:0;">Distribusi frekuensi putar musikmu</p>' + chartSvg + '</div>' },
-        { kicker: 'Distribusi Artis • Donut Chart', html: '<div class="ws-pro-shell"><p class="wrapped-story-sub" style="margin:0;">Porsi mendengarkan dari artis favoritmu</p>' + donutHtml + '</div>' },
-        { kicker: 'Daftar Top 10 Lagu Terbaikmu', html: '<div class="ws-pro-shell">' + top10Html + '</div>' },
-        { kicker: 'Ringkasan & Simpan', html: '<div class="ws-pro-shell"><span class="ws-aura-badge">' + aura + ' • ' + data.year + '</span><h2 class="wrapped-story-big" style="font-size:28px;margin:2px 0;">Simpan Kenangan?</h2><p class="wrapped-story-sub" style="margin:0;">Lagu #1: <b>' + esc(topTrack.title) + '</b><br>Artis #1: <b>' + esc(topArtist.name) + '</b></p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;"><button type="button" class="action-btn highlight" onclick="event.stopPropagation();window.RushTuneWrappedStory.createPlaylist()">Buat Playlist</button><button type="button" class="action-btn" onclick="event.stopPropagation();window.RushTuneWrappedStory.copySummary()">Salin Ringkasan</button><button type="button" class="action-btn" onclick="event.stopPropagation();window.RushTuneWrappedStory.close();window.openRushtifyWrapped && window.openRushtifyWrapped(false)">Lihat Ringkasan</button></div></div>' }
-      ];
-      this.idx = 0;
-      const overlay = document.getElementById('wrappedStoryOverlay');
-      if (overlay) overlay.classList.add('open');
-      this.render();
-    },
-    render() {
-      const bars = document.getElementById('wrappedStoryBars');
-      const content = document.getElementById('wrappedStoryContent');
-      if (bars) {
-        bars.innerHTML = this.slides.map((_, i) => '<div class="wrapped-story-bar ' + (i < this.idx ? 'done' : (i === this.idx ? 'active' : '')) + '"><span></span></div>').join('');
-      }
-      const s = this.slides[this.idx];
-      if (content && s) {
-        content.innerHTML = '<div class="wrapped-story-kicker">' + s.kicker + '</div>' + s.html;
-      }
-    },
-    next() { if (this.idx < this.slides.length - 1) { this.idx++; this.render(); } else this.close(); },
-    prev() { if (this.idx > 0) { this.idx--; this.render(); } },
-    close() {
-      const overlay = document.getElementById('wrappedStoryOverlay');
-      if (overlay) overlay.classList.remove('open');
-    },
-    createPlaylist() {
-      const data = gatherWrappedData();
-      const tracks = (data.topTracks || []).slice(0, 30);
-      if (!tracks.length) {
-        if (typeof showToast === 'function') showToast('Putar beberapa lagu dulu untuk membuat playlist Wrapped.');
-        return;
-      }
-      try {
-        const key = 'rushtify_playlists';
-        const list = JSON.parse(localStorage.getItem(key) || '[]');
-        const name = 'RushTune Wrapped ' + data.year;
-        const filtered = list.filter(p => p && p.name !== name);
-        filtered.unshift({
-          id: 'wrapped_' + data.year,
-          name,
-          description: 'Lagu paling sering diputar tahun ' + data.year,
-          tracks,
-          createdAt: Date.now()
-        });
-        localStorage.setItem(key, JSON.stringify(filtered));
-        if (typeof showToast === 'function') showToast('Playlist "' + name + '" dibuat (' + tracks.length + ' lagu)!');
-      } catch (e) {
-        if (typeof showToast === 'function') showToast('Gagal menyimpan playlist Wrapped.');
-      }
+      const topTracks = Object.values(counts).sort((a, b) => b.plays - a.plays).slice(0, 10).map(x => ({
+        id: x.track.id, title: x.track.title, artist: x.track.artist || 'RushTune',
+        thumbnail: x.track.thumbnail || x.track.cover || '/icon-512.png', plays: x.plays
+      }));
+      const topArtists = Object.entries(artistCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, plays]) => ({ name, plays }));
+      return {
+        year: new Date().getFullYear(),
+        hasData: hist.length > 0,
+        totalPlays: hist.length,
+        totalMinutes: Math.round(hist.length * 3.5),
+        uniqueSongs: Object.keys(counts).length,
+        uniqueArtists: Object.keys(artistCounts).length,
+        topTrack: topTracks[0] || { title: 'Putar lebih banyak lagu', artist: 'RushTune', thumbnail: '/icon-512.png', plays: 0 },
+        topTracks,
+        topArtist: topArtists[0] || { name: 'RushTune', plays: 0 },
+        topArtists
+      };
     }
-  };
-  window.RushTuneWrappedStory = RushTuneWrappedStory;
-
-  const tapPrev = document.getElementById('storyTapPrev');
-  const tapNext = document.getElementById('storyTapNext');
-  const btnStoryClose = document.getElementById('btnStoryClose');
-  const btnStoryMute = document.getElementById('btnStoryMute');
-  if (tapPrev) tapPrev.addEventListener('click', () => RushTuneWrappedStory.prev());
-  if (tapNext) tapNext.addEventListener('click', () => RushTuneWrappedStory.next());
-  if (btnStoryClose) btnStoryClose.addEventListener('click', () => RushTuneWrappedStory.close());
-  if (btnStoryMute) btnStoryMute.addEventListener('click', () => {
-    RushTuneWrappedStory.muted = !RushTuneWrappedStory.muted;
-    btnStoryMute.textContent = RushTuneWrappedStory.muted ? 'Suara: Mati' : 'Suara: Hidup';
-  });
+    function topPlayable() {
+      const d = gatherWrappedData();
+      return (d.topTracks || []).slice(0, 10);
+    }
+    window.RushTuneWrappedStoryExtras = {
+      gatherWrappedData: gatherWrappedData,
+      playTrack: function (idx) {
+        const tracks = topPlayable();
+        const t = tracks[idx];
+        if (!t) return;
+        if (window.player && typeof window.player.playQueue === 'function') window.player.playQueue(tracks, idx);
+        else if (typeof window.handleTrackClick === 'function') window.handleTrackClick(t, tracks, idx, true);
+      },
+      playAll: function () {
+        const tracks = topPlayable();
+        if (!tracks.length) {
+          if (typeof window.showToast === 'function') window.showToast('Putar beberapa lagu dulu untuk memutar Top Lagu Wrapped.');
+          return;
+        }
+        if (window.player && typeof window.player.playQueue === 'function') window.player.playQueue(tracks, 0);
+        else if (typeof window.handleTrackClick === 'function') window.handleTrackClick(tracks[0], tracks, 0, true);
+        if (window.RushTuneWrappedStory && typeof window.RushTuneWrappedStory.close === 'function') window.RushTuneWrappedStory.close();
+      },
+      copySummary: function () {
+        const data = gatherWrappedData();
+        const top = (data.topTracks && data.topTracks[0]) ? data.topTracks[0].title + ' - ' + data.topTracks[0].artist : '-';
+        const txt = ['RushTune Wrapped ' + data.year, '- Total: ' + (data.totalMinutes || 0) + ' menit (' + (data.totalPlays || 0) + ' putar)', '- Lagu #1: ' + top, '- Artis #1: ' + ((data.topArtist && data.topArtist.name) || '-')].join(String.fromCharCode(10));
+        try { navigator.clipboard.writeText(txt); } catch (_) {}
+        if (typeof window.showToast === 'function') window.showToast('Ringkasan Wrapped disalin!');
+      },
+      createPlaylist: function () {
+        const data = gatherWrappedData();
+        const tracks = (data.topTracks || []).slice(0, 30);
+        if (!tracks.length) {
+          if (typeof window.showToast === 'function') window.showToast('Putar beberapa lagu dulu untuk membuat playlist Wrapped.');
+          return;
+        }
+        try {
+          const key = 'rushtify_playlists';
+          const list = JSON.parse(localStorage.getItem(key) || '[]');
+          const name = 'RushTune Wrapped ' + data.year;
+          const filtered = list.filter(p => p && p.name !== name);
+          filtered.unshift({
+            id: 'wrapped_' + data.year,
+            name: name,
+            description: 'Lagu paling sering diputar tahun ' + data.year,
+            tracks: tracks,
+            createdAt: Date.now()
+          });
+          localStorage.setItem(key, JSON.stringify(filtered));
+          if (typeof window.showToast === 'function') window.showToast('Playlist "' + name + '" dibuat (' + tracks.length + ' lagu)!');
+        } catch (e) {
+          if (typeof window.showToast === 'function') window.showToast('Gagal menyimpan playlist Wrapped.');
+        }
+      }
+    };
+  })();
 
   // ---------------- HOME: SPEED DIAL + FORGOTTEN + WRAPPED PROMO ----------------
   const RushTuneHomeEnhancer = {

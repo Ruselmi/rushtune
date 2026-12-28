@@ -229,14 +229,14 @@
 
       const cleanText = raw.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '').trim() || raw;
       const svgMap = {
-        check: '<svg class="toast-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-        error: '<svg class="toast-svg-icon" style="color:#f87171!important" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
-        warn: '<svg class="toast-svg-icon" style="color:#fbbf24!important" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
-        music: '<svg class="toast-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
-        zap: '<svg class="toast-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
-        download: '<svg class="toast-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
-        sparkle: '<svg class="toast-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg>',
-        info: '<svg class="toast-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+        check: '<span class="msr toast-svg-icon" style="font-size:15px;" aria-hidden="true">&#xe668;</span>',
+        error: '<span class="msr toast-svg-icon" style="font-size:15px;color:#f87171!important;" aria-hidden="true">&#xef4a;</span>',
+        warn: '<span class="msr toast-svg-icon" style="font-size:15px;color:#fbbf24!important;" aria-hidden="true">&#xf083;</span>',
+        music: '<span class="msr toast-svg-icon" style="font-size:15px;" aria-hidden="true">&#xe405;</span>',
+        zap: '<span class="msr toast-svg-icon" style="font-size:15px;" aria-hidden="true">&#xea0b;</span>',
+        download: '<span class="msr toast-svg-icon" style="font-size:15px;" aria-hidden="true">&#xf090;</span>',
+        sparkle: '<span class="msr toast-svg-icon" style="font-size:15px;" aria-hidden="true">&#xe65f;</span>',
+        info: '<span class="msr toast-svg-icon" style="font-size:15px;" aria-hidden="true">&#xe88e;</span>'
       };
 
       const div = document.createElement('div');
@@ -253,6 +253,117 @@
         setTimeout(() => div.remove(), 250);
       }, 2500);
     }
+
+    // RT MICRO MOTION 1: helper animasi mikro (like multi-klik, menu titik-tiga, lirik, antrean, tab).
+    // Semua otomatis mati di perf-lite / perf-potato / reduce-motion / prefers-reduced-motion.
+    window.__rtMotionOff = function () {
+      try {
+        const cl = document.documentElement.classList;
+        if (cl.contains('perf-lite') || cl.contains('perf-potato') || cl.contains('reduce-motion')) return true;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+      } catch (_) {}
+      return false;
+    };
+
+    window.__rtLikeFX = function (btn, liked) {
+      if (!btn || window.__rtMotionOff()) return;
+      try {
+        const combo = (btn.__rtCombo && Date.now() - btn.__rtComboAt < 1100) ? Math.min(4, btn.__rtCombo + 1) : 1;
+        btn.__rtCombo = combo; btn.__rtComboAt = Date.now();
+        btn.style.setProperty('--rt-combo', String(combo - 1));
+        const colors = liked ? ['#ff5c8a', '#ff8fab', '#ffd166', '#a8c7fa', '#ff4d6d'] : ['#94a3b8', '#cbd5e1', '#94a3b8'];
+        btn.style.setProperty('--rt-like-color', liked ? '#ff5c8a' : '#94a3b8');
+        const old = btn.querySelector(':scope > .rt-like-burst');
+        if (old) old.remove();
+        const burst = document.createElement('span');
+        burst.className = 'rt-like-burst';
+        burst.setAttribute('aria-hidden', 'true');
+        const ring = document.createElement('span');
+        ring.className = 'rt-like-ring';
+        burst.appendChild(ring);
+        if (liked) {
+          const heart = document.createElement('span');
+          heart.className = 'rt-like-heart';
+          heart.textContent = '\u2665';
+          burst.appendChild(heart);
+        }
+        const n = liked ? 8 + combo : 4;
+        for (let i = 0; i < n; i++) {
+          const p = document.createElement('span');
+          p.className = 'rt-like-p ' + (i % 3 === 2 ? 'is-spark' : 'is-dot');
+          const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
+          const dist = (liked ? 26 : 16) + Math.random() * (liked ? 22 : 8) + combo * 2;
+          p.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+          p.style.setProperty('--dy', (Math.sin(ang) * dist - (liked ? 6 : 0)).toFixed(1) + 'px');
+          p.style.setProperty('--s', (0.6 + Math.random() * 0.8).toFixed(2));
+          p.style.setProperty('--r', Math.round((Math.random() - 0.5) * 220) + 'deg');
+          p.style.setProperty('--c', colors[i % colors.length]);
+          p.style.setProperty('--d', Math.round(Math.random() * 40) + 'ms');
+          burst.appendChild(p);
+        }
+        btn.classList.remove('rt-like-pop');
+        void btn.offsetWidth;
+        btn.classList.add('rt-like-pop');
+        btn.appendChild(burst);
+        clearTimeout(btn.__rtLikeT);
+        btn.__rtLikeT = setTimeout(() => { try { btn.classList.remove('rt-like-pop'); burst.remove(); } catch (_) {} }, 720);
+      } catch (_) {}
+    };
+
+    window.__rtStageMore = function (open) {
+      const m = document.getElementById('stageMoreDropdownMenu');
+      const b = document.getElementById('btnStageMoreMenu');
+      if (!m) return;
+      try {
+        const off = window.__rtMotionOff();
+        if (open) {
+          clearTimeout(m.__rtCloseT); clearTimeout(m.__rtOpenT);
+          m.classList.remove('hidden', 'rt-menu-closing', 'rt-menu-open');
+          if (b) { b.classList.add('is-open'); b.setAttribute('aria-expanded', 'true'); }
+          if (!off) {
+            void m.offsetWidth;
+            m.classList.add('rt-menu-open');
+            m.__rtOpenT = setTimeout(() => { try { m.classList.remove('rt-menu-open'); } catch (_) {} }, 620);
+          }
+        } else {
+          clearTimeout(m.__rtOpenT);
+          if (b) { b.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); }
+          m.classList.remove('rt-menu-open');
+          // Sudah tertutup / sedang menutup: jangan hapus timer tutup yang sedang berjalan
+          // (dulu dua panggilan tutup beruntun membuat menu nyangkut di rt-menu-closing).
+          if (m.classList.contains('hidden') || m.classList.contains('rt-menu-closing')) return;
+          if (off) { m.classList.add('hidden'); return; }
+          m.classList.add('rt-menu-closing');
+          clearTimeout(m.__rtCloseT);
+          m.__rtCloseT = setTimeout(() => { try { m.classList.remove('rt-menu-closing'); m.classList.add('hidden'); } catch (_) {} }, 160);
+        }
+      } catch (_) { try { m.classList.add('hidden'); } catch (_) {} }
+    };
+    window.__rtStageMoreClose = function () { try { window.__rtStageMore(false); } catch (_) {} };
+    window.__rtStageMoreToggle = function () {
+      const m = document.getElementById('stageMoreDropdownMenu');
+      const isOpen = !!(m && !m.classList.contains('hidden') && !m.classList.contains('rt-menu-closing'));
+      window.__rtStageMore(!isOpen);
+    };
+
+    window.__rtTabPop = function (tab) {
+      if (!tab || window.__rtMotionOff()) return;
+      try {
+        tab.classList.remove('rt-tab-pop'); void tab.offsetWidth; tab.classList.add('rt-tab-pop');
+        setTimeout(() => { try { tab.classList.remove('rt-tab-pop'); } catch (_) {} }, 360);
+      } catch (_) {}
+    };
+
+    window.__rtQueueStagger = function () {
+      if (window.__rtMotionOff()) return;
+      try {
+        const list = document.getElementById('stageQueueList');
+        if (!list) return;
+        list.classList.remove('rt-queue-stagger'); void list.offsetWidth; list.classList.add('rt-queue-stagger');
+        clearTimeout(list.__rtStagT);
+        list.__rtStagT = setTimeout(() => { try { list.classList.remove('rt-queue-stagger'); } catch (_) {} }, 720);
+      } catch (_) {}
+    };
 
     // Simpan lirik koreksi manual ke localStorage + SQLite server. Hasil
     // tap-to-sync / pilih versi tidak hilang saat cache browser dibersihkan dan
@@ -1004,7 +1115,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
             <div class="similar-info">
 
-              <span class="similar-badge"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg> Ditemukan Judul Serupa:</span>
+              <span class="similar-badge"><span class="msr" style="font-size:13px;" aria-hidden="true">&#xe90f;</span> Ditemukan Judul Serupa:</span>
 
               <div class="similar-desc">Pilih versi lirik yang sesuai untuk lagu ini:</div>
 
@@ -1036,7 +1147,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         <div class="manual-lyrics-search-box">
 
-          <span class="similar-badge"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Cari Lirik Manual:</span>
+          <span class="similar-badge"><span class="msr" style="font-size:24px;" aria-hidden="true">&#xef7a;</span> Cari Lirik Manual:</span>
 
           <div class="similar-desc" style="margin-bottom: 8px;">Ketik judul lagu atau nama artis untuk mencari versi lirik:</div>
 
@@ -1512,21 +1623,25 @@ lyricsEngine.onNoLyrics = async (track) => {
 
           localStorage.setItem('aster_last_track', JSON.stringify(track));
 
-          localStorage.setItem('aster_last_queue', JSON.stringify(player.queue));
-
-          localStorage.setItem('aster_last_queue_idx', player.queueIndex);
+          persistQueueSoon();
 
         } catch (e) {}
 
         // Lagu pertama yang diputar mengisi beranda (sebelumnya kosong).
-        if (typeof window.refreshHomeAfterActivity === 'function') window.refreshHomeAfterActivity();
+        // Ditunda + idle agar perpindahan lagu tidak memblokir frame (HP RAM 2 GB).
+        scheduleNonCritical('home-refresh', () => {
+          if (typeof window.refreshHomeAfterActivity === 'function') window.refreshHomeAfterActivity();
+        }, 500);
 
         // Metadata notifikasi OS + animasi kecil saat lagu berganti.
         if (typeof mediaSessionUpdateMetadata === 'function') mediaSessionUpdateMetadata(track);
+        const __rtPerfLiteNow = document.documentElement.classList.contains('perf-lite')
+          || document.documentElement.classList.contains('perf-potato')
+          || document.documentElement.classList.contains('reduce-motion');
         const dockEl = document.querySelector('.player-dock');
         if (dockEl) {
           dockEl.classList.remove('track-change');
-          void dockEl.offsetWidth;
+          if (!__rtPerfLiteNow) void dockEl.offsetWidth;
           dockEl.classList.add('track-change');
           setTimeout(() => dockEl.classList.remove('track-change'), 700);
         }
@@ -1548,6 +1663,15 @@ lyricsEngine.onNoLyrics = async (track) => {
         if (lbTitle) lbTitle.textContent = track.title || 'Pilih Lagu';
         if (lbArtist) lbArtist.textContent = track.artist || 'RushTune';
         if (lbCover) applyTrackThumbnail(lbCover, track);
+        // Player mobile: sinkronkan tombol like/dislike di bar aksi bawah
+        try {
+          const favs = (player && player.favorites) || [];
+          const isFavNp = favs.some(f => f && (f.id === track.id || f.title === track.title));
+          const bLike = document.getElementById('npBtnLike');
+          if (bLike) { bLike.classList.toggle('is-fav', !!isFavNp); bLike.classList.toggle('is-fav', !!isFavNp); }
+          const bDis = document.getElementById('npBtnDislike');
+          if (bDis) { const dis = (() => { try { return JSON.parse(localStorage.getItem('rushtune_disliked') || '[]').includes(track.id); } catch(_){ return false; } })(); bDis.classList.toggle('is-dis', !!dis); bDis.classList.toggle('is-dis', !!dis); }
+        } catch (_) {}
 
         const lArtist = document.getElementById('lyricsHeroArtist');
 
@@ -1571,12 +1695,12 @@ lyricsEngine.onNoLyrics = async (track) => {
           const coverWrap = coverImg && coverImg.closest('.dock-cover-wrap, .lyrics-hero-cover-wrap');
           if (!coverWrap) return;
           coverWrap.classList.remove('cover-swap');
-          void coverWrap.offsetWidth;
+          if (!__rtPerfLiteNow) void coverWrap.offsetWidth; // paksa reflow hanya di perangkat kuat
           coverWrap.classList.add('cover-swap');
         });
 
-        if (typeof applyAutoAccentFromTrack === 'function') {
-          setTimeout(() => applyAutoAccentFromTrack(track), 80);
+        if (typeof applyAutoAccentFromTrack === 'function' && !__rtPerfLiteNow) {
+          setTimeout(() => { try { applyAutoAccentFromTrack(track); } catch (_) {} }, 260);
         }
 
         applyTrackThumbnail(lyricsHeroCover, track);
@@ -1647,11 +1771,11 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         loadLyricsForTrack(track);
 
-        loadRadioForTrack(track.id);
+        scheduleNonCritical('radio', () => loadRadioForTrack(track.id), 900);
 
         renderStageQueue();
 
-        refreshSidebars();
+        scheduleNonCritical('sidebars', () => refreshSidebars(), 350);
 
         if (window.partyController && window.partyController.isHost) {
 
@@ -1669,13 +1793,13 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       onQueueUpdate: (queue, queueIndex) => {
 
+        // Simpan antrean ditunda; pembacaan dilakukan saat flush dari player.queue terkini.
         try {
-          if (Array.isArray(queue) && queue.length > 0) {
-            localStorage.setItem('aster_last_queue', JSON.stringify(queue));
-            localStorage.setItem('aster_last_queue_idx', String(queueIndex ?? 0));
-          } else {
+          if (Array.isArray(queue) && queue.length === 0 && player.queue !== queue) {
             localStorage.removeItem('aster_last_queue');
             localStorage.setItem('aster_last_queue_idx', '-1');
+          } else {
+            persistQueueSoon();
           }
         } catch (e) {}
 
@@ -1701,6 +1825,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         if (mPlay) mPlay.innerHTML = isPlaying ? Icons.pause(14) : Icons.play(14);
 
         btnPlay.style.opacity = '1';
+        try { const ov2 = document.getElementById('lyricsOverlay'); if (ov2) ov2.classList.toggle('rt-is-playing', !!isPlaying); } catch(_){}
 
         if (window.partyController && window.partyController.isHost) {
 
@@ -1797,7 +1922,13 @@ lyricsEngine.onNoLyrics = async (track) => {
     });
     const _lyricsOverlayObs = document.getElementById('lyricsOverlay');
     if (_lyricsOverlayObs && typeof MutationObserver !== 'undefined') {
-      new MutationObserver(ensureLyricsRaf).observe(_lyricsOverlayObs, { attributes: true, attributeFilter: ['class'] });
+      // RT LOOP GUARD: ensureLyricsRaf hanya jalan bila status visible/open berubah,
+      // bukan pada setiap mutasi class (np-ui-hidden dsb. akan memicu putaran).
+      let __rtLastLyrVis = null;
+      new MutationObserver(() => {
+        const __v = _lyricsOverlayObs.classList.contains('visible') || _lyricsOverlayObs.classList.contains('open');
+        if (__v !== __rtLastLyrVis) { __rtLastLyrVis = __v; ensureLyricsRaf(); }
+      }).observe(_lyricsOverlayObs, { attributes: true, attributeFilter: ['class'] });
     }
     const _fullVideoObs = document.getElementById('fullVideoOverlay');
     if (_fullVideoObs && typeof MutationObserver !== 'undefined') {
@@ -1814,12 +1945,22 @@ lyricsEngine.onNoLyrics = async (track) => {
           imgs[i].decoding = 'async';
         }
       };
+      // RT PERF: observer body dijadwalkan via rAF agar banjir mutasi saat load
+      // (render awal ribuan node) tidak memproses tiap mutasi secara sinkron.
+      let _lazyRaf = 0;
+      let _lazyQueue = [];
+      const _flushLazy = () => {
+        _lazyRaf = 0;
+        const q = _lazyQueue; _lazyQueue = [];
+        for (let i = 0; i < q.length; i++) { try { applyLazyImgs(q[i]); } catch (_) {} }
+      };
       new MutationObserver((mutations) => {
         for (const m of mutations) {
           for (const node of m.addedNodes) {
-            if (node.nodeType === 1) applyLazyImgs(node);
+            if (node.nodeType === 1) _lazyQueue.push(node);
           }
         }
+        if (!_lazyRaf && _lazyQueue.length) _lazyRaf = requestAnimationFrame(_flushLazy);
       }).observe(document.body, { childList: true, subtree: true });
     }
 
@@ -1886,10 +2027,10 @@ lyricsEngine.onNoLyrics = async (track) => {
       bind('btnLyricsRepeat', doCycleRepeat);
       bind('btnMenuLyricsRepeat', () => {
         doCycleRepeat();
-        document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden');
+        (typeof window.__rtStageMoreClose === 'function' ? window.__rtStageMoreClose() : document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden'));
       });
       bind('btnMenuLyricsAiShuffle', () => {
-        document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden');
+        (typeof window.__rtStageMoreClose === 'function' ? window.__rtStageMoreClose() : document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden'));
         if (window.GeminiChatStudio?.aiSmartShuffle) window.GeminiChatStudio.aiSmartShuffle();
       });
       bind('btnRepeat', () => setTimeout(() => syncRepeatUi(player.repeatMode), 0));
@@ -1973,6 +2114,8 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       btnDockLike.innerHTML = Icons.heart(14, isFav);
 
+      btnDockLike.classList.toggle('is-liked', !!isFav);
+
       btnDockLike.style.color = isFav ? 'var(--accent-red)' : '';
 
     }
@@ -2030,7 +2173,79 @@ lyricsEngine.onNoLyrics = async (track) => {
       });
     }
 
+    // ---- Penjadwal antrean & simpan antrean (anti-lag saat ganti lagu) ----
+    // Dulu renderQueue dipanggil 3-4x berturut-turut (onTrackChange -> renderStageQueue,
+    // onQueueUpdate -> renderQueue + renderStageQueue -> ...) dan tiap panggilan
+    // men-stringify seluruh antrean ke localStorage. Sekarang render DOM digabung
+    // ke satu frame dan penyimpanan ditunda (debounce) + di-flush saat halaman ditutup.
+    let __rtPendingQueueRender = null;
+    let __rtQueueRenderRaf = 0;
+    let __rtQueueRenderTimer = 0;
+    let __rtQueuePersistTimer = 0;
+
+    function flushQueuePersistNow() {
+      try {
+        if (__rtQueuePersistTimer) { clearTimeout(__rtQueuePersistTimer); __rtQueuePersistTimer = 0; }
+        const q = (player && Array.isArray(player.queue)) ? player.queue : [];
+        if (q.length > 0) {
+          localStorage.setItem('aster_last_queue', JSON.stringify(q));
+          localStorage.setItem('aster_last_queue_idx', String(player.queueIndex ?? 0));
+        } else {
+          localStorage.removeItem('aster_last_queue');
+          localStorage.setItem('aster_last_queue_idx', '-1');
+        }
+      } catch (e) {}
+    }
+
+    function persistQueueSoon(delay = 400) {
+      if (__rtQueuePersistTimer) return;
+      __rtQueuePersistTimer = setTimeout(() => {
+        __rtQueuePersistTimer = 0;
+        flushQueuePersistNow();
+      }, delay);
+    }
+
     function renderQueue(queue, queueIndex) {
+      __rtPendingQueueRender = { queue: queue, queueIndex: queueIndex, hasQueueArg: Array.isArray(queue) };
+      if (__rtQueueRenderRaf || __rtQueueRenderTimer) return;
+      const run = () => {
+        __rtQueueRenderRaf = 0;
+        __rtQueueRenderTimer = 0;
+        const args = __rtPendingQueueRender;
+        __rtPendingQueueRender = null;
+        if (!args) return;
+        try { renderQueueNow(args.hasQueueArg ? args.queue : undefined, args.queueIndex); } catch (_) {}
+      };
+      try {
+        if (typeof requestAnimationFrame === 'function' && !document.hidden) {
+          __rtQueueRenderRaf = requestAnimationFrame(run);
+        } else {
+          __rtQueueRenderTimer = setTimeout(run, 16);
+        }
+      } catch (_) { run(); }
+    }
+
+    // Kerja non-kritis saat ganti lagu (refresh beranda, radio, sidebar) ditunda
+    // beberapa ratus ms + dijalankan saat idle supaya next/pause tidak tersendat.
+    const __rtNonCriticalTimers = {};
+    function scheduleNonCritical(key, fn, delay = 300) {
+      try {
+        if (__rtNonCriticalTimers[key]) clearTimeout(__rtNonCriticalTimers[key]);
+        __rtNonCriticalTimers[key] = setTimeout(() => {
+          __rtNonCriticalTimers[key] = 0;
+          const run = () => { try { fn(); } catch (_) {} };
+          if (typeof window.requestIdleCallback === 'function') {
+            try { window.requestIdleCallback(run, { timeout: 800 }); return; } catch (_) {}
+          }
+          run();
+        }, delay);
+      } catch (_) {}
+    }
+
+    window.addEventListener('pagehide', flushQueuePersistNow);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flushQueuePersistNow(); });
+
+    function renderQueueNow(queue, queueIndex) {
 
       const q = Array.isArray(queue) ? queue : (player.queue || []);
 
@@ -2051,12 +2266,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         }
       }
 
-      try {
-        if (q.length > 0) {
-          localStorage.setItem('aster_last_queue', JSON.stringify(q));
-          localStorage.setItem('aster_last_queue_idx', String(qIdx));
-        }
-      } catch (e) {}
+      // Simpan antrean ditunda (lihat persistQueueSoon) agar tidak stringify berulang.
+      persistQueueSoon();
 
       const container = document.getElementById('queueUpcomingList');
 
@@ -2095,10 +2306,10 @@ lyricsEngine.onNoLyrics = async (track) => {
           : `${totalItems} lagu`;
       }
 
-      const svgPlus = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-      const svgUp = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"/></svg>';
-      const svgDown = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>';
-      const svgDel = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+      const svgPlus = '<span class="msr" style="font-size:14px;" aria-hidden="true">&#xe145;</span>';
+      const svgUp = '<span class="msr" style="font-size:12px;" aria-hidden="true">&#xe5ce;</span>';
+      const svgDown = '<span class="msr" style="font-size:12px;" aria-hidden="true">&#xe5cf;</span>';
+      const svgDel = '<span class="msr" style="font-size:12px;" aria-hidden="true">&#xe5cd;</span>';
 
       const renderTwoSectionInto = (targetEl) => {
         if (!targetEl) return;
@@ -2492,7 +2703,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         panel.innerHTML = `
           <div style="color: var(--text-muted); font-size: 13px; padding: 36px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity: 0.6;"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/></svg>
+            <span class="msr" style="font-size:32px;opacity: 0.6;" aria-hidden="true">&#xe241;</span>
             <span style="font-weight: 600; color: #f1f5f9;">Belum Ada Antrean Musik</span>
             <span style="font-size: 11px; color: #94a3b8; max-width: 220px;">Klik musik di beranda untuk membuat daftar musik baru</span>
           </div>
@@ -2642,7 +2853,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         recSection.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
             <span style="font-size:11px; font-weight:700; color:#55f293; letter-spacing:1px; text-transform:uppercase; display:inline-flex; align-items:center; gap:5px;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4V8z"/></svg> Musik Rekomendasi
+              <span class="msr" style="font-size:12px;" aria-hidden="true">&#xe405;</span> Musik Rekomendasi
             </span>
             <span style="font-size:9px; background:rgba(85,242,147,0.18); color:#55f293; padding:2px 6px; border-radius:4px; font-weight:700;">AUTOPLAY</span>
           </div>
@@ -2778,9 +2989,20 @@ lyricsEngine.onNoLyrics = async (track) => {
       activeCtxContext = null;
     }
     window.closeTrackContextMenu = closeTrackContextMenu;
+    window.closeAllSurfaces = function (except) {
+      try { if (except !== 'ctx') closeTrackContextMenu(); } catch (_) {}
+      try { document.querySelectorAll('.queue-drawer.open').forEach(el => el.classList.remove('open')); document.body.classList.remove('queue-is-open'); } catch (_) {}
+      try { (typeof window.__rtStageMoreClose === 'function' ? window.__rtStageMoreClose() : document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden')); } catch (_) {}
+      try { document.getElementById('dockMoreMenu')?.classList.add('hidden'); } catch (_) {}
+      try { if (except !== 'importer') document.getElementById('modalImportPlaylist')?.classList.remove('open'); } catch (_) {}
+      try { const sm = document.getElementById('modalStemMixer'); if (sm && except !== 'stem') sm.classList.add('hidden'); } catch (_) {}
+      try { if (typeof window.closeModals === 'function' && except !== 'pro') window.closeModals(); } catch (_) {}
+      try { const cp = document.getElementById('commandPaletteOverlay'); if (cp && except !== 'palette') { cp.classList.remove('open'); document.body.classList.remove('command-palette-open'); } } catch (_) {}
+    };
+
 
     if (trackContextBackdrop) {
-      trackContextBackdrop.addEventListener('click', closeTrackContextMenu);
+      trackContextBackdrop.addEventListener('click', (e) => { e.stopPropagation(); closeTrackContextMenu(); });
     }
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeTrackContextMenu();
@@ -2810,7 +3032,10 @@ lyricsEngine.onNoLyrics = async (track) => {
         trackContextMenu.style.top = '';
       }
 
-      trackContextMenu.classList.add('active');
+      // Satu aturan: menu titik-tiga adalah permukaan teratas. Tutup drawer antrean & menu lain
+      // agar tidak bertabrakan (sebelumnya klik luar menutup antrean, mixer bisa terbuka di atasnya).
+      try { if (typeof window.closeAllSurfaces === 'function') window.closeAllSurfaces('ctx'); } catch (_) {}
+trackContextMenu.classList.add('active');
       if (trackContextBackdrop) trackContextBackdrop.classList.add('active');
     }
     window.openTrackContextMenu = openTrackContextMenu;
@@ -3060,13 +3285,179 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
     window.attachTrackContextMenu = attachTrackContextMenu;
 
-    btnDockLike.addEventListener('click', () => {
+        // Player mobile: bar aksi (like/dislike/antrean/opsi) + tab
+    try {
+      const npLike = document.getElementById('npBtnLike');
+      const npDislike = document.getElementById('npBtnDislike');
+      const npQueue = document.getElementById('npBtnQueue');
+      const npMore = document.getElementById('npBtnMore');
+      if (npLike) npLike.addEventListener('click', () => { if (player.currentTrack) { const fav = player.toggleFavorite(player.currentTrack); try { updateLikeBtn(player.currentTrack.id); } catch(_){} npLike.classList.toggle('is-fav', !!fav); try { window.__rtLikeFX(npLike, !!fav); } catch(_){} refreshSidebars(); renderFavorites(); showToast(fav ? `Disukai: ${player.currentTrack.title}` : 'Dihapus dari favorit'); } });
+      if (npDislike) npDislike.addEventListener('click', () => { if (!player.currentTrack) return; const id = player.currentTrack.id; let arr = []; try { arr = JSON.parse(localStorage.getItem('rushtune_disliked') || '[]'); } catch(_){} const has = arr.includes(id); arr = has ? arr.filter(x => x !== id) : [...arr, id]; try { localStorage.setItem('rushtune_disliked', JSON.stringify(arr)); } catch(_){} npDislike.classList.toggle('is-dis', !has);  showToast(!has ? 'Ditandai tidak suka — rekomendasi akan dikurangi' : 'Batal tidak suka'); });
+      if (npQueue) npQueue.addEventListener('click', () => { if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(); });
+      if (npMore) npMore.addEventListener('click', (e) => { e.stopPropagation(); const t = player && player.currentTrack; if (t && typeof openTrackContextMenu === 'function') openTrackContextMenu(e.clientX || (window.innerWidth/2), e.clientY || (window.innerHeight/2), t, [t]); });
+      // RT NP TABS FIX: satu sumber pemetaan tab bawah (Antrean | Musik | Lirik) +
+      // tombol kecil. Bug lama: tab "Lirik" membuka panel Terkait yang subtab defaultnya
+      // Antrean, jadi tombol Lirik terasa membuka Antrean. Sekarang:
+      //   upnext  = Antrean (panel antrean, cover stage mati)
+      //   lyrics  = Musik   (panggung cover album npMusicStage)
+      //   related = Lirik   (stream lirik, semua panel samping ditutup)
+      const __rtNpPerfOff = () => {
+        try { const cl = document.documentElement.classList; return cl.contains('perf-lite') || cl.contains('perf-potato') || cl.contains('reduce-motion'); } catch (_) { return false; }
+      };
+      const __rtNpEnter = (el) => {
+        if (!el || __rtNpPerfOff()) return;
+        el.classList.remove('np-stage-enter'); void el.offsetWidth; el.classList.add('np-stage-enter');
+        setTimeout(() => { try { el.classList.remove('np-stage-enter'); } catch (_) {} }, 480);
+      };
+      window.__rtNpEnter = __rtNpEnter;
+      window.__rtNpGoTab = (k) => {
+        try { window.__rtTabPop(document.querySelector('.np-tab.is-active')); } catch (_) {}
+        const ov = document.getElementById('lyricsOverlay');
+        const setNp = (m) => { try { if (typeof window.setNowPlayingTab === 'function') window.setNowPlayingTab(m); } catch (_) {} };
+        if (k === 'upnext') {
+          setNp('lyrics');
+          if (typeof window.setRelatedOpen === 'function') window.setRelatedOpen(false);
+          if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(true);
+          else document.getElementById('queueDrawer')?.classList.add('open');
+          __rtNpEnter(document.getElementById('lyricsStageQueuePanel'));
+          try { window.__rtQueueStagger(); } catch (_) {}
+        } else if (k === 'lyrics') {
+          if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(false);
+          if (ov) ov.classList.remove('show-lyrics-queue');
+          if (typeof window.setRelatedOpen === 'function') window.setRelatedOpen(false);
+          setNp('music');
+          __rtNpEnter(document.getElementById('npMusicStage'));
+        } else {
+          if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(false);
+          if (ov) ov.classList.remove('show-lyrics-queue');
+          if (typeof window.setRelatedOpen === 'function') window.setRelatedOpen(false);
+          setNp('lyrics');
+          __rtNpEnter(document.getElementById('lyricsStreamViewport'));
+        }
+      };
+      document.querySelectorAll('.np-tab, .np-ref-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.np-tab, .np-ref-tab').forEach(t => { t.classList.remove('is-active'); t.setAttribute('aria-selected', 'false'); });
+          tab.classList.add('is-active'); tab.setAttribute('aria-selected', 'true');
+          const k = tab.dataset.npTab;
+          // RT NP TABS FIX: delegasi ke pemetaan tunggal __rtNpGoTab (lihat bawah).
+          if (typeof window.__rtNpGoTab === 'function') { window.__rtNpGoTab(k); return; }
+          try { const _mlL = document.getElementById('mlBtnLyrics'); const _mlR = document.getElementById('mlBtnRelated'); if (_mlL && _mlR) { _mlL.classList.toggle('is-active', k !== 'related'); _mlR.classList.toggle('is-active', k === 'related'); } } catch(_){}
+          const ov = document.getElementById('lyricsOverlay');
+          if (k === 'upnext') { const r = document.getElementById('lyricsRelatedPanel'); if (r) r.hidden = true; if (typeof window.setRelatedOpen === 'function') window.setRelatedOpen(false); if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(true); else document.getElementById('queueDrawer')?.classList.add('open'); }
+          else if (k === 'related') { if (typeof window.setRelatedOpen === 'function') window.setRelatedOpen(true); else { const r = document.getElementById('lyricsRelatedPanel'); if (r) r.hidden = false; } if (ov) ov.classList.add('show-lyrics-queue'); if (typeof loadRadioForTrack === 'function' && player.currentTrack) loadRadioForTrack(player.currentTrack.id, false); }
+          else { if (typeof window.setRelatedOpen === 'function') window.setRelatedOpen(false); if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(false); if (ov) ov.classList.remove('show-lyrics-queue'); }
+        });
+      });
+    } catch (_) {}
+
+    // Pill atas Musik|Video (mobile player): Musik = kembali ke lirik/cover, Video = MV layar penuh
+    try {
+      const setTopSeg = (mode) => {
+        document.querySelectorAll('.np-top-opt').forEach(o => {
+          const on = o.dataset.npTop === mode;
+          o.classList.toggle('is-active', on);
+          o.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+      };
+      window.__npSetTopSeg = setTopSeg;
+      document.querySelectorAll('.np-top-opt').forEach(opt => {
+        opt.addEventListener('click', () => {
+          const mode = opt.dataset.npTop;
+          if (mode === 'video') {
+            const t = player && player.currentTrack;
+            if (!t) { showToast('Putar lagu terlebih dahulu untuk melihat Video.'); return; }
+            setTopSeg('video');
+            if (window.isLyricsVideoModeActive) { /* sudah di mode video */ }
+            else if (typeof switchLyricsToVideoMode === 'function') switchLyricsToVideoMode(t);
+            else showToast('Video belum tersedia.');
+          } else {
+            const inVideo = !!window.isLyricsVideoModeActive;
+            setTopSeg('music');
+            if (inVideo && typeof switchLyricsToSongMode === 'function') {
+              switchLyricsToSongMode(); // keluar dari MV, lanjut audio di detik video, lirik dibuka lagi
+            } else {
+              const ov = document.getElementById('lyricsOverlay');
+              if (ov) ov.classList.remove('np-mode-music');
+              try { if (typeof setRealVideoBackdrop === 'function') setRealVideoBackdrop(false); } catch(_){}
+              if (typeof toggleLyrics === 'function') toggleLyrics(true);
+            }
+          }
+        });
+      });
+    } catch (_) {}
+
+    
+
+    // Navigasi cepat di bawah tab player (mobile): tutup lirik lalu pindah view
+    try {
+      document.querySelectorAll('.np-quick-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const view = b.dataset.quickView;
+          try { if (typeof toggleLyrics === 'function') toggleLyrics(false); } catch(_){}
+          setTimeout(() => { try { if (typeof switchView === 'function') switchView(view); } catch(_){} }, 60);
+        });
+      });
+    } catch (_) {}
+
+        // Tombol kecil Antrean (samping Next) + Lirik (samping titik-tiga atas) + minimize deck (mobile)
+    try {
+      const goQueue = () => {
+        document.querySelectorAll('.np-tab').forEach(t => { const on = t.dataset.npTab === 'upnext'; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        if (typeof window.__rtNpGoTab === 'function') window.__rtNpGoTab('upnext');
+      };
+      const goLyrics = () => {
+        document.querySelectorAll('.np-tab').forEach(t => { const on = t.dataset.npTab === 'related'; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        // RT NP TABS FIX: tombol Lirik membuka LIRIK lewat pemetaan tunggal (bukan panel Terkait/Antrean).
+        if (typeof window.__rtNpGoTab === 'function') window.__rtNpGoTab('related');
+      };
+      document.getElementById('btnNpQueueSmall')?.addEventListener('click', goQueue);
+      document.getElementById('btnNpLyricsSmall')?.addEventListener('click', goLyrics);
+      document.getElementById('btnNpMinimizeDeck')?.addEventListener('click', () => {
+        const ov = document.getElementById('lyricsOverlay');
+        const deck = ov ? ov.querySelector('.lyrics-transport') : null;
+        if (deck) deck.classList.toggle('np-deck-min');
+      });
+    } catch (_) {}
+
+    // Menu lirik auto-turun setelah 5 detik diam (animasi); sentuh/klik layar untuk memunculkan lagi
+    try {
+      const ovEl = document.getElementById('lyricsOverlay');
+      let idleTimer = null;
+      // RT LOOP GUARD: wake() hanya menulis class bila benar-benar berubah.
+      // Sebelumnya observer memanggil wake() pada SETIAP mutasi class, dan wake()
+      // menghapus 'np-ui-hidden' -> mutasi baru -> observer lagi, tanpa ujung.
+      // Itu mengunci thread utama (Chrome loading terus, semua klik mati).
+      let __rtWakeBusy = false;
+      const wake = () => {
+        if (__rtWakeBusy) return;
+        __rtWakeBusy = true;
+        try {
+          if (ovEl && ovEl.classList.contains('np-ui-hidden')) ovEl.classList.remove('np-ui-hidden');
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => { if (ovEl && ovEl.classList.contains('visible') && !ovEl.classList.contains('np-ui-hidden')) ovEl.classList.add('np-ui-hidden'); }, 5000);
+        } finally {
+          Promise.resolve().then(() => { __rtWakeBusy = false; });
+        }
+      };
+      if (ovEl) {
+        // RT LOOP GUARD (2): cabang else juga hanya menulis bila class ada (sebelumnya
+        // remove() tanpa cek pada overlay tanpa 'visible' memicu putaran observer lagi).
+        const obs = new MutationObserver(() => { if (ovEl.classList.contains('visible')) wake(); else { if (ovEl.classList.contains('np-ui-hidden')) ovEl.classList.remove('np-ui-hidden'); clearTimeout(idleTimer); } });
+        obs.observe(ovEl, { attributes: true, attributeFilter: ['class'] });
+        ['pointerdown','pointermove','touchstart','click','keydown','wheel'].forEach(ev => ovEl.addEventListener(ev, wake, { passive: true }));
+      }
+    } catch (_) {}
+
+        btnDockLike.addEventListener('click', () => {
 
       if (player.currentTrack) {
 
         const isFav = player.toggleFavorite(player.currentTrack);
 
         updateLikeBtn(player.currentTrack.id);
+
+        try { window.__rtLikeFX(btnDockLike, isFav); } catch (_) {}
 
         refreshSidebars();
 
@@ -3172,7 +3563,7 @@ lyricsEngine.onNoLyrics = async (track) => {
             <td class="track-time-cell">${(t.file_size / (1024*1024)).toFixed(1)} MB</td>
             <td class="track-actions-cell" style="display: flex; gap: 6px; align-items: center; justify-content: flex-end;">
               <button class="row-action-btn btn-play-row" title="Putar">${Icons.play(12)}</button>
-              <button class="row-action-btn btn-del-download" title="Hapus Unduhan & Lirik" style="color: #ff5c7c;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+              <button class="row-action-btn btn-del-download" title="Hapus Unduhan & Lirik" style="color: #ff5c7c;"><span class="msr" style="font-size:14px;" aria-hidden="true">&#xe92e;</span></button>
             </td>
           `;
           tr.querySelector('.btn-play-row').addEventListener('click', (e) => {
@@ -3183,6 +3574,12 @@ lyricsEngine.onNoLyrics = async (track) => {
             e.stopPropagation();
             if (confirm(`Hapus unduhan "${t.title}" beserta file audio dan lirik (.lrc)?`)) {
               await fetch(`/api/downloads/delete?id=${encodeURIComponent(t.id)}`, { method: 'POST' });
+              // Android: ikut hapus salinan di Music/RushTune (MediaStore) bila ada.
+              try {
+                if (window.AndroidApp && typeof window.AndroidApp.deletePublishedDownload === 'function' && t.file_name) {
+                  window.AndroidApp.deletePublishedDownload(String(t.file_name));
+                }
+              } catch (_) {}
               showToast(`Unduhan "${t.title}" berhasil dihapus.`);
               if (typeof window.rushtifyInvalidateDownloads === 'function') window.rushtifyInvalidateDownloads();
               loadDownloads();
@@ -4285,9 +4682,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         }
 
-        modalManualLyrics.classList.add('show');
-
-        modalBackdrop.classList.add('show');
+        if (typeof window.openProModal === 'function') window.openProModal('modalManualLyrics'); else { modalManualLyrics.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
         inputManualLyricsModal.focus();
 
@@ -4377,12 +4772,14 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (leaving && entering && leaving !== entering) {
         leaving.classList.add('leaving');
         
-        // Force reflow then start entering animation
+        // Force reflow then start entering animation.
+        // JANGAN hapus .entering di frame berikutnya: class dasar .page-view.entering meng-set
+        // opacity:0, jadi animasi terpotong dan halaman macet tak terlihat (blank). Biarkan
+        // animasi selesai (350ms) baru bersihkan; .active menjamin terlihat penuh sesudahnya.
         requestAnimationFrame(() => {
-          entering.classList.add('entering', 'active');
-          requestAnimationFrame(() => {
-            entering.classList.remove('entering');
-          });
+          entering.classList.add('active');
+          entering.classList.add('entering');
+          setTimeout(() => { try { entering.classList.remove('entering'); } catch (_) {} }, 380);
         });
         
         // Clean up leaving class
@@ -7309,10 +7706,10 @@ lyricsEngine.onNoLyrics = async (track) => {
           </div>
           <div style="display: flex; align-items: center; gap: 4px;">
             <button class="row-action-btn btn-q-add" title="Tambah ke Antrean" style="padding: 4px 6px;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span class="msr" style="font-size:13px;" aria-hidden="true">&#xe145;</span>
             </button>
             <button class="row-action-btn btn-q-dismiss" title="Abaikan / Hapus dari rekomendasi" style="padding: 4px 6px; color: var(--text-muted); opacity: 0.7;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <span class="msr" style="font-size:12px;" aria-hidden="true">&#xe5cd;</span>
             </button>
           </div>
         `;
@@ -7831,9 +8228,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       document.getElementById('inputPlaylistDesc').value = '';
 
-      document.getElementById('modalCreatePlaylist').classList.add('show');
-
-      document.getElementById('modalBackdrop').classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalCreatePlaylist'); else { document.getElementById('modalCreatePlaylist').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
     });
 
@@ -7916,8 +8311,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           container.appendChild(btn);
         });
       }
-      document.getElementById('modalAddToPlaylist').classList.add('show');
-      document.getElementById('modalBackdrop').classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalAddToPlaylist'); else { document.getElementById('modalAddToPlaylist').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
     }
 
     document.getElementById('btnDockAddToPlaylist').addEventListener('click', () => {
@@ -8398,9 +8792,9 @@ lyricsEngine.onNoLyrics = async (track) => {
           const highlighted = safeText.replace(new RegExp(`(${qEsc})`, 'gi'), '<strong style="color: #a78bfa;">$1</strong>');
           return `
             <div class="suggestion-item" data-index="${idx}">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="opacity: 0.7; flex-shrink: 0;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span class="msr" style="font-size:14px;opacity: 0.7; flex-shrink: 0;" aria-hidden="true">&#xef7a;</span>
               <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${highlighted}</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity: 0.4; flex-shrink: 0;"><polyline points="9 18 15 12 9 6"/></svg>
+              <span class="msr" style="font-size:12px;opacity: 0.4; flex-shrink: 0;" aria-hidden="true">&#xe5cc;</span>
             </div>
           `;
         }).join('');
@@ -8727,7 +9121,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
                       <button class="action-btn btn-play-art-top">Putar Musik Artis</button>
 
-                      <button class="action-btn btn-shuffle-art-top" title="Acak Lagu Artis"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.8-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.4c1.3 0 2.5.6 3.3 1.7l6.1 8.6c.8 1.1 2 1.7 3.3 1.7H22"/><path d="m18 14 4 4-4 4"/></svg> Acak Lagu</button>
+                      <button class="action-btn btn-shuffle-art-top" title="Acak Lagu Artis"><span class="msr" style="font-size:13px;" aria-hidden="true">&#xe043;</span> Acak Lagu</button>
 
                     </div>
 
@@ -8973,10 +9367,10 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function getTrackBadgeHtml(t) {
       if (isAiTrack(t)) {
-        return `<span class="track-badge badge-ai" title="Musik AI / Suno / Udio"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M9 2v2"/><path d="M15 2v2"/><path d="M9 20v2"/><path d="M15 20v2"/></svg> Musik AI</span>`;
+        return `<span class="track-badge badge-ai" title="Musik AI / Suno / Udio"><span class="msr" style="font-size:12px;" aria-hidden="true">&#xe322;</span> Musik AI</span>`;
       }
       if (isLongTrack(t)) {
-        return `<span class="track-badge badge-long" title="Durasi Panjang / 1 Jam Nonstop"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 1 Jam</span>`;
+        return `<span class="track-badge badge-long" title="Durasi Panjang / 1 Jam Nonstop"><span class="msr" style="font-size:11px;" aria-hidden="true">&#xefd6;</span> 1 Jam</span>`;
       }
       if (isCoverOrKaraokeTrack(t)) {
         return `<span class="track-badge badge-karaoke" title="Lagu Karaoke / Cover">${Icons.mic(12)} Karaoke/Cover</span>`;
@@ -9170,7 +9564,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 48px 16px;">
 
-          <div style="font-size: 36px; margin-bottom: 10px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>
+          <div style="font-size: 36px; margin-bottom: 10px;"><span class="msr" style="font-size:24px;" aria-hidden="true">&#xef7a;</span></div>
 
           <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Tidak ada hasil ditemukan</div>
 
@@ -10611,7 +11005,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         modal.className = 'modal-backdrop';
         modal.innerHTML = `
           <div class="modal-card" style="width: 440px; max-width: 90vw; background: rgba(15,23,42,0.96); border: 1px solid rgba(245,158,11,0.4); border-radius: 18px; padding: 24px; text-align: center;">
-            <div style="font-size: 40px; margin-bottom: 12px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></div>
+            <div style="font-size: 40px; margin-bottom: 12px;"><span class="msr" style="font-size:24px;" aria-hidden="true">&#xe63e;</span></div>
             <h3 style="font-size: 18px; font-weight: 800; color: #fbbf24; margin-bottom: 8px;">Peringatan Kuota Internet</h3>
             <p style="font-size: 13px; line-height: 1.5; color: #cbd5e1; margin-bottom: 20px;">
               Memutar real video YouTube sebagai latar belakang bergerak akan mengonsumsi kuota data internet lebih banyak (~15 hingga 30 MB per lagu).
@@ -10626,8 +11020,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         document.body.appendChild(modal);
         modal.querySelector('#btnCancelVideoBackdrop').onclick = () => {
           modal.classList.add('hidden');
-          const sel = document.getElementById('settingLyricsBackground');
-          if (sel) sel.value = 'artwork-blur';
+          // Satu sumber kebenaran untuk latar lirik: FluidBackground (bg).
+          try { if (typeof bg !== 'undefined' && bg) { bg.setMode('artwork-blur'); const s1 = document.getElementById('settingBgMode'); if (s1) s1.value = 'artwork-blur'; } } catch (_) {}
         };
         modal.querySelector('#btnConfirmVideoBackdrop').onclick = () => {
           localStorage.setItem('aster_video_quota_acknowledged', 'true');
@@ -11001,7 +11395,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (isVisible) {
         lyricsOverlay.classList.remove('hide-queue');
         if (typeof toggleKaraokePanel === 'function') toggleKaraokePanel(false);
-        document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden');
+        (typeof window.__rtStageMoreClose === 'function' ? window.__rtStageMoreClose() : document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden'));
         document.getElementById('btnSnapSyncLyrics')?.classList.add('hidden');
       } else {
         lyricsOverlay.classList.remove('stage-queue-expanded');
@@ -11012,6 +11406,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (btnToggleLyricsQueue) btnToggleLyricsQueue.classList.toggle('active', isVisible);
       if (isVisible) {
         renderStageQueue();
+        try { window.__rtQueueStagger(); } catch (_) {}
       }
     }
     window.toggleLyricsQueue = toggleLyricsQueue;
@@ -11088,18 +11483,32 @@ lyricsEngine.onNoLyrics = async (track) => {
     const btnStageMoreMenu = document.getElementById('btnStageMoreMenu');
     const stageMoreDropdownMenu = document.getElementById('stageMoreDropdownMenu');
     if (btnStageMoreMenu && stageMoreDropdownMenu) {
+      btnStageMoreMenu.setAttribute('aria-expanded', 'false');
       btnStageMoreMenu.addEventListener('click', (e) => {
         e.stopPropagation();
-        stageMoreDropdownMenu.classList.toggle('hidden');
+        if (typeof window.__rtStageMoreToggle === 'function') window.__rtStageMoreToggle();
+        else stageMoreDropdownMenu.classList.toggle('hidden');
       });
       document.addEventListener('click', (e) => {
         if (!stageMoreDropdownMenu.contains(e.target) && !btnStageMoreMenu.contains(e.target)) {
-          stageMoreDropdownMenu.classList.add('hidden');
+          if (typeof window.__rtStageMoreClose === 'function') window.__rtStageMoreClose();
+          else stageMoreDropdownMenu.classList.add('hidden');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !stageMoreDropdownMenu.classList.contains('hidden')) {
+          try { window.__rtStageMoreClose(); } catch (_) {}
         }
       });
       stageMoreDropdownMenu.querySelectorAll('.stage-more-item').forEach(btn => {
         btn.addEventListener('click', () => {
-          stageMoreDropdownMenu.classList.add('hidden');
+          // RT MICRO MOTION: ketuk tile = tekan kecil lalu menu menutup dengan animasi.
+          if (!window.__rtMotionOff || !window.__rtMotionOff()) {
+            btn.classList.remove('rt-tile-tap'); void btn.offsetWidth; btn.classList.add('rt-tile-tap');
+            setTimeout(() => { try { btn.classList.remove('rt-tile-tap'); } catch (_) {} }, 240);
+          }
+          if (typeof window.__rtStageMoreClose === 'function') window.__rtStageMoreClose();
+          else stageMoreDropdownMenu.classList.add('hidden');
         });
       });
     }
@@ -11275,7 +11684,14 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (queueDrawer && queueDrawer.classList.contains('open')) {
         if (!queueDrawer.contains(e.target) && (!bDockQ || !bDockQ.contains(e.target)) && (!bLyQ || !bLyQ.contains(e.target))) {
           const dockMoreMenu = document.getElementById('dockMoreMenu');
-          if (!dockMoreMenu || !dockMoreMenu.contains(e.target)) {
+          // Klik pada menu titik-tiga / stem mixer / modal apa pun tidak boleh menutup antrean di belakangnya.
+          const ctxMenu = document.getElementById('trackContextMenu');
+          const ctxBackdrop = document.getElementById('trackContextBackdrop');
+          const stemModal = document.getElementById('modalStemMixer');
+          const insideOverlaySurface = (ctxMenu && ctxMenu.contains(e.target)) || (ctxBackdrop && ctxBackdrop.contains(e.target)) ||
+            (trackContextMenu && trackContextMenu.classList.contains('active')) ||
+            (stemModal && !stemModal.classList.contains('hidden'));
+          if (!insideOverlaySurface && (!dockMoreMenu || !dockMoreMenu.contains(e.target))) {
             toggleQueue(false);
           }
         }
@@ -11332,11 +11748,24 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     const btnOpenLyrics = document.getElementById('btnOpenLyrics');
 
-    function toggleLyrics(forcedState) {
+    function toggleLyrics(forcedState, __rtInstant) {
       const overlay = document.getElementById('lyricsOverlay');
       if (!overlay) return;
       const isCurrentlyVisible = overlay.classList.contains('visible');
       const targetState = forcedState !== undefined ? forcedState : !isCurrentlyVisible;
+      const rtAnimOff = typeof window.__rtMotionOff === 'function' ? window.__rtMotionOff() : false;
+      const rtWasClosing = overlay.classList.contains('rt-lyr-closing');
+      clearTimeout(overlay.__rtLyrCloseT);
+      clearTimeout(overlay.__rtLyrOpenT);
+      // RT MICRO MOTION: animasi tutup lirik — tunda display:none ~190ms agar overlay bisa fade/scale keluar.
+      if (!targetState && isCurrentlyVisible && !__rtInstant && !rtAnimOff) {
+        if (rtWasClosing) return;
+        overlay.classList.remove('rt-lyr-opening');
+        overlay.classList.add('rt-lyr-closing');
+        overlay.__rtLyrCloseT = setTimeout(() => { try { overlay.classList.remove('rt-lyr-closing'); toggleLyrics(false, true); } catch (_) {} }, 190);
+        return;
+      }
+      if (targetState) overlay.classList.remove('rt-lyr-closing');
       overlay.classList.toggle('visible', targetState);
       document.body.classList.toggle('lyrics-view-active', targetState);
 
@@ -11392,6 +11821,13 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (!targetState && typeof isLyricsVideoModeActive !== 'undefined' && isLyricsVideoModeActive) {
         switchLyricsToSongMode();
       }
+      // RT MICRO MOTION: animasi buka lirik (overlay + header/title/tab).
+      if (targetState && !rtAnimOff && (!isCurrentlyVisible || rtWasClosing)) {
+        overlay.classList.remove('rt-lyr-opening');
+        void overlay.offsetWidth;
+        overlay.classList.add('rt-lyr-opening');
+        overlay.__rtLyrOpenT = setTimeout(() => { try { overlay.classList.remove('rt-lyr-opening'); } catch (_) {} }, 480);
+      }
     }
     window.toggleLyrics = toggleLyrics;
 
@@ -11403,7 +11839,8 @@ lyricsEngine.onNoLyrics = async (track) => {
       e.stopPropagation();
       const moreMenu = document.getElementById('stageMoreDropdownMenu');
       if (moreMenu && !moreMenu.classList.contains('hidden')) {
-        moreMenu.classList.add('hidden');
+        if (typeof window.__rtStageMoreClose === 'function') window.__rtStageMoreClose();
+        else moreMenu.classList.add('hidden');
         return;
       }
       const srcMenu = document.getElementById('lyricsSourceDropdown');
@@ -11621,7 +12058,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       document.body.classList.toggle('karaoke-panel-active', !targetHidden);
       if (!targetHidden) {
         if (typeof toggleLyricsQueue === 'function') toggleLyricsQueue(false);
-        document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden');
+        (typeof window.__rtStageMoreClose === 'function' ? window.__rtStageMoreClose() : document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden'));
         document.getElementById('btnSnapSyncLyrics')?.classList.add('hidden');
       }
       if (btnDockKaraoke) btnDockKaraoke.classList.toggle('active', !targetHidden);
@@ -12210,7 +12647,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     document.getElementById('btnLyricsSettings')?.addEventListener('click', () => {
-      document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden');
+      (typeof window.__rtStageMoreClose === 'function' ? window.__rtStageMoreClose() : document.getElementById('stageMoreDropdownMenu')?.classList.add('hidden'));
       const lySettings = (lyricsEngine && lyricsEngine.settings) || {
         animationStyle: 'fade-glow',
         scrollSpeed: 'smooth',
@@ -12290,11 +12727,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       document.getElementById('labelSyncOffset').textContent = `${lySettings.timeOffsetMs || 0} ms`;
 
-      modalLyricsSettings.classList.add('show');
-
-      const backdrop = document.getElementById('modalBackdrop');
-
-      backdrop.classList.add('show', 'transparent-preview');
+      if (typeof window.openProModal === 'function') { window.openProModal('modalLyricsSettings'); const _bd = document.getElementById('modalBackdrop'); if (_bd) _bd.classList.add('transparent-preview'); } else { modalLyricsSettings.classList.add('show'); const backdrop = document.getElementById('modalBackdrop'); backdrop.classList.add('show', 'transparent-preview'); }
 
     });
 
@@ -12490,27 +12923,34 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (backdrop) backdrop.classList.remove('show', 'open', 'transparent-preview');
     };
 
+    window.openProModal = function(id) {
+      try { if (typeof window.closeAllSurfaces === 'function') window.closeAllSurfaces('pro'); } catch (_) {}
+      // RT SURFACE GUARD: bersihkan modal/backdrop tersembunyi yang tertinggal,
+      // agar tidak ada lapisan tak terlihat yang menelan semua klik.
+      try {
+        document.querySelectorAll('.pro-modal').forEach(function(mm){ if (mm.id !== id) { mm.classList.remove('show','open','active'); if (mm.style && mm.style.display) mm.style.removeProperty('display'); } });
+        var _bd0 = document.getElementById('modalBackdrop'); if (_bd0) _bd0.classList.remove('show','open');
+      } catch (_) {}
+      const m = document.getElementById(id);
+      if (m) { m.style.removeProperty('display'); m.classList.add('show', 'open'); }
+      const bd = document.getElementById('modalBackdrop');
+      if (bd) bd.classList.add('show', 'open');
+    };
     document.getElementById('btnOpenEq').addEventListener('click', () => {
 
-      document.getElementById('modalEq').classList.add('show');
-
-      document.getElementById('modalBackdrop').classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalEq'); else { document.getElementById('modalEq').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
     });
 
     document.getElementById('btnOpenTimer').addEventListener('click', () => {
 
-      document.getElementById('modalTimer').classList.add('show');
-
-      document.getElementById('modalBackdrop').classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalTimer'); else { document.getElementById('modalTimer').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
     });
 
     document.getElementById('btnShortcuts').addEventListener('click', () => {
 
-      document.getElementById('modalShortcuts').classList.add('show');
-
-      document.getElementById('modalBackdrop').classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalShortcuts'); else { document.getElementById('modalShortcuts').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
     });
 
@@ -12936,11 +13376,40 @@ lyricsEngine.onNoLyrics = async (track) => {
       showToast('Login YouTube Music berhasil! Sesi & SAPISID tersimpan.');
     };
 
+    // RT IN-APP BROWSER FALLBACK: bila bridge Android tidak tersedia/tidak merespons,
+    // buka browser internal (overlay iframe) di dalam aplikasi — tombol selalu bisa diklik.
+    window.__rtOpenInAppBrowser = function(url) {
+      try {
+        let ov = document.getElementById('rtInAppBrowserOverlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'rtInAppBrowserOverlay';
+          ov.style.cssText = 'position:fixed;inset:0;z-index:100200;background:#0b0e14;display:flex;flex-direction:column;';
+          ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#14161f;color:#fff;font:600 13px system-ui,sans-serif;"><button type="button" id="rtInAppBrowserClose" style="background:#2a2f45;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;">Tutup</button><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Login YouTube Music — selesaikan di sini, lalu kembali</span></div>';
+          const fr = document.createElement('iframe');
+          fr.id = 'rtInAppBrowserFrame';
+          fr.style.cssText = 'flex:1;width:100%;height:100%;border:0;background:#fff;';
+          fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+          ov.appendChild(fr);
+          document.body.appendChild(ov);
+          const cb = ov.querySelector('#rtInAppBrowserClose');
+          if (cb) cb.addEventListener('click', () => { ov.style.display = 'none'; try { fr.src = 'about:blank'; } catch(_){} });
+        }
+        ov.style.display = 'flex';
+        const fr2 = document.getElementById('rtInAppBrowserFrame');
+        if (fr2) fr2.src = url || 'https://music.youtube.com';
+      } catch (_) {}
+    };
+
     const bYtWebLogin = document.getElementById('btnYtWebViewLogin');
     if (bYtWebLogin) {
       bYtWebLogin.addEventListener('click', () => {
         if (window.AndroidApp && typeof window.AndroidApp.openYtMusicLogin === 'function') {
-          window.AndroidApp.openYtMusicLogin();
+          try { window.AndroidApp.openYtMusicLogin(); } catch (_) { window.__rtOpenInAppBrowser && window.__rtOpenInAppBrowser('https://music.youtube.com'); }
+          // Cadangan: bila activity login tidak muncul dalam 1,2 dtk, buka browser internal.
+          setTimeout(() => { try { if (!document.hidden && window.__rtOpenInAppBrowser) window.__rtOpenInAppBrowser('https://music.youtube.com'); } catch(_){} }, 1200);
+        } else if (window.__rtOpenInAppBrowser) {
+          window.__rtOpenInAppBrowser('https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fmusic.youtube.com%2F');
         } else {
           const w = 500, h = 680;
           const left = Math.max(0, (screen.width - w) / 2);
@@ -13329,17 +13798,53 @@ lyricsEngine.onNoLyrics = async (track) => {
       amber:   { label: 'Amber', primary: '#fbbf24', onPrimary: '#451a03', primaryContainer: '#92400e', onPrimaryContainer: '#fef3c7', secondary: '#fcd34d', secondaryContainer: '#5a3b0e', onSecondaryContainer: '#fef3c7', tertiary: '#f59e0b', tertiaryContainer: '#78350f', onTertiaryContainer: '#fde68a' }
     };
 
-    function autoPerfLiteDevice() {
+    // Mesin adaptif HP kentang: skor perangkat dari RAM, inti CPU, hemat-data, dan baterai rendah.
+    // Hasilnya 0=normal, 1=hemat (perf-lite), 2=kentang (perf-potato: blur & animasi berat dimatikan total).
+    let __androidPerfInfoCache;
+    function getAndroidDevicePerfInfo() {
+      // Android WebView tidak menyediakan navigator.deviceMemory; baca RAM asli via bridge.
+      if (__androidPerfInfoCache !== undefined) return __androidPerfInfoCache;
+      __androidPerfInfoCache = null;
       try {
-        const mem = Number(navigator.deviceMemory || 0);
-        const cores = Number(navigator.hardwareConcurrency || 0);
-        return (mem > 0 && mem <= 3) || (cores > 0 && cores <= 4);
-      } catch (e) { return false; }
+        if (window.AndroidApp && typeof window.AndroidApp.getDevicePerfInfo === 'function') {
+          const info = JSON.parse(window.AndroidApp.getDevicePerfInfo() || '{}');
+          if (info && Number(info.totalMemMb) > 0) __androidPerfInfoCache = info;
+        }
+      } catch (e) {}
+      return __androidPerfInfoCache;
+    }
+    function perfDeviceScore() {
+      let score = 0;
+      try {
+        const info = getAndroidDevicePerfInfo();
+        const totalMb = info ? Number(info.totalMemMb || 0) : 0;
+        const memGb = Number(navigator.deviceMemory || 0);
+        if (totalMb > 0) {
+          // RAM fisik total: <=2,3 GB (HP 2 GB) bobot besar; <=4,2 GB (3-4 GB) hemat; <=5,2 GB ringan.
+          if (totalMb <= 2300) score += 4; else if (totalMb <= 4200) score += 2; else if (totalMb <= 5200) score += 1;
+        } else if (memGb > 0 && memGb <= 2) score += 3; else if (memGb > 0 && memGb <= 4) score += 2;
+        if (info && info.lowRam === true) score += 1;
+        const cores = Number((info && info.cores) || navigator.hardwareConcurrency || 0);
+        if (cores > 0 && cores <= 2) score += 3; else if (cores > 0 && cores <= 4) score += 2;
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn && conn.saveData) score += 2;
+        if (conn && conn.effectiveType && /2g|slow-3g/.test(conn.effectiveType)) score += 2;
+      } catch (e) {}
+      return score;
+    }
+    function perfTierFromScore(score) {
+      return score >= 6 ? 2 : (score >= 3 ? 1 : 0);
+    }
+    function potatoDeviceLikely() {
+      return perfTierFromScore(perfDeviceScore()) >= 2;
+    }
+    function autoPerfLiteDevice() {
+      return perfTierFromScore(perfDeviceScore()) >= 1;
     }
 
     function readUiTheme() {
       const hasAndroidMy = !!(window.AndroidApp && typeof window.AndroidApp.getMaterialYouPalette === 'function');
-      const defaults = { accent: 'emerald', tone: 'vivid', materialYouSystem: hasAndroidMy, amoled: false, compact: false, reduceMotion: false, perfLite: autoPerfLiteDevice(), autoAccent: true, auraIntensity: 60, playerStyle: 'expressive', coverStyle: 'soft', playerBackground: 'gradient', fontStyle: 'default', miniplayerDock: false };
+      const defaults = { accent: 'emerald', tone: 'vivid', materialYouSystem: hasAndroidMy, amoled: false, compact: false, reduceMotion: false, perfLite: autoPerfLiteDevice(), autoAccent: true, auraIntensity: 60, playerStyle: 'expressive', coverStyle: 'soft', playerBackground: 'gradient', fontStyle: 'default', miniplayerDock: false, liquidGlass: false, perfPotato: false };
       const oneOf = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
       try {
         const parsed = JSON.parse(localStorage.getItem(UI_THEME_KEY) || '{}');
@@ -13358,6 +13863,8 @@ lyricsEngine.onNoLyrics = async (track) => {
           fontStyle: oneOf(parsed.fontStyle, ['default', 'geometric', 'humanist', 'grotesk', 'mono'], defaults.fontStyle),
           tone: oneOf(parsed.tone, ['calm', 'balanced', 'vivid'], defaults.tone),
           materialYouSystem: parsed.materialYouSystem !== undefined ? parsed.materialYouSystem === true : defaults.materialYouSystem,
+          liquidGlass: parsed.liquidGlass === true, // eksklusif: bila keduanya tersimpan, glass menang (lihat sanitasi di bawah)
+          perfPotato: parsed.perfPotato === true,
           miniplayerDock: parsed.miniplayerDock === true,
           dynamicPalette: null
         };
@@ -13365,6 +13872,12 @@ lyricsEngine.onNoLyrics = async (track) => {
     }
 
     const uiThemeState = readUiTheme();
+    // Sanitasi eksklusivitas: state lama bisa menyimpan materialYouSystem && liquidGlass sekaligus.
+    // Tanpa ini, checkbox MY tampil nonaktif (&& !liquidGlass) tapi kliknya selalu dianggap sudah-on.
+    if (uiThemeState.materialYouSystem && uiThemeState.liquidGlass) {
+      uiThemeState.materialYouSystem = false;
+      try { localStorage.setItem(UI_THEME_KEY, JSON.stringify(uiThemeState)); } catch (e) {}
+    }
 
     function applyUiTheme() {
       const dynamic = !!(uiThemeState.autoAccent && uiThemeState.dynamicPalette);
@@ -13376,6 +13889,11 @@ lyricsEngine.onNoLyrics = async (track) => {
             sysMy = { label: 'Material You', primary: p.primary, onPrimary: '#0b120e', primaryContainer: p.primaryDark || '#1f3328', onPrimaryContainer: '#e6f5ed', secondary: p.primaryStrong || p.primary, secondaryContainer: '#232c27', onSecondaryContainer: '#d5e5dc', tertiary: p.primary, tertiaryContainer: '#1a2821', onTertiaryContainer: '#d5e5dc' };
           }
         } catch (e) {}
+      }
+      // Pratinjau web/desktop: tanpa bridge Android, Material You memakai palet biru-ungu wallpaper khas
+      // (berbeda jelas dari aksen Emerald bawaan, jadi toggle ini selalu terlihat berubah).
+      if (!sysMy && uiThemeState.materialYouSystem) {
+        sysMy = { label: 'Material You', primary: '#a8c7fa', onPrimary: '#0a305f', primaryContainer: '#004a77', onPrimaryContainer: '#c2e7ff', secondary: '#c4c6dc', secondaryContainer: '#44474f', onSecondaryContainer: '#e2e2f9', tertiary: '#d3bcf3', tertiaryContainer: '#4b4263', onTertiaryContainer: '#e8def8' };
       }
       const preset = sysMy
         ? sysMy
@@ -13415,12 +13933,23 @@ lyricsEngine.onNoLyrics = async (track) => {
       rootEl.classList.toggle('compact-ui', !!uiThemeState.compact);
       rootEl.classList.toggle('reduce-motion', !!uiThemeState.reduceMotion);
       rootEl.classList.toggle('perf-lite', !!uiThemeState.perfLite);
+      rootEl.classList.toggle('perf-potato', !!uiThemeState.perfLite && (potatoDeviceLikely() || uiThemeState.perfPotato === true));
       if (window.fluidBg) { try { window.fluidBg.applyCanvasBlur(); window.fluidBg.scheduleResize(); } catch (e) {} }
       rootEl.dataset.playerStyle = uiThemeState.playerStyle || 'classic';
       rootEl.dataset.coverStyle = uiThemeState.coverStyle || 'soft';
       rootEl.dataset.playerBg = uiThemeState.playerBackground || 'gradient';
       rootEl.dataset.uiFont = uiThemeState.fontStyle || 'default';
       rootEl.classList.toggle('dock-miniplayer', !!uiThemeState.miniplayerDock);
+      // Liquid Glass & Material You saling eksklusif: mengaktifkan kaca mematikan warna sistem (dan sebaliknya).
+      rootEl.classList.toggle('liquid-glass', !!uiThemeState.liquidGlass);
+      rootEl.classList.toggle('liquid-glass-ui', !!uiThemeState.liquidGlass);
+      if (uiThemeState.materialYouSystem && !uiThemeState.liquidGlass) {
+        rootEl.style.setProperty('--md-sys-color-surface', '#11151c');
+        rootEl.style.setProperty('--md-sys-color-surface-container', '#1a2029');
+        rootEl.style.setProperty('--md-sys-color-surface-container-high', '#232b36');
+        rootEl.style.setProperty('--md-sys-color-on-surface', '#e6eef6');
+        rootEl.style.setProperty('--md-sys-color-on-surface-variant', '#a9b4c2');
+      }
       rootEl.classList.add('theme-smoothing');
       clearTimeout(uiThemeState._smoothTimer);
       uiThemeState._smoothTimer = setTimeout(() => rootEl.classList.remove('theme-smoothing'), 900);
@@ -13489,7 +14018,9 @@ lyricsEngine.onNoLyrics = async (track) => {
       const miniDock = document.getElementById('settingMiniplayerDock');
       if (miniDock) miniDock.checked = !!uiThemeState.miniplayerDock;
       const mySys = document.getElementById('settingMaterialYouSystem');
-      if (mySys) mySys.checked = !!uiThemeState.materialYouSystem;
+      if (mySys) { mySys.checked = !!uiThemeState.materialYouSystem && !uiThemeState.liquidGlass; }
+      const lgChk = document.getElementById('settingLiquidGlass');
+      if (lgChk) { lgChk.checked = !!uiThemeState.liquidGlass; }
       document.querySelectorAll('.segmented-control[data-setting]').forEach(group => {
         const setting = group.dataset.setting;
         const current = uiThemeState[setting];
@@ -13504,6 +14035,24 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     applyUiTheme();
     syncUiThemeControls();
+
+    // Material You: warna aksen mengikuti wallpaper Android 12+ (fallback palet tenang di perangkat lain).
+    const settingMaterialYouSystem = document.getElementById('settingMaterialYouSystem');
+    if (settingMaterialYouSystem) settingMaterialYouSystem.addEventListener('change', (e) => {
+      const on = e.target.checked;
+      if (on) { uiThemeState.liquidGlass = false; if (typeof window.saveStylePrefs === 'function') window.saveStylePrefs({ liquidGlass: false }); }
+      saveUiTheme({ materialYouSystem: on, liquidGlass: false });
+      showToast(on ? 'Material You aktif · warna mengikuti wallpaper' : 'Material You nonaktif · memakai warna aksen pilihanmu');
+    });
+
+    // Liquid Glass: efek kaca ala macOS. Tidak bisa bersamaan dengan Material You (saling eksklusif).
+    const settingLiquidGlass = document.getElementById('settingLiquidGlass');
+    if (settingLiquidGlass) settingLiquidGlass.addEventListener('change', (e) => {
+      const on = e.target.checked;
+      if (on && uiThemeState.materialYouSystem) saveUiTheme({ materialYouSystem: false });
+      if (typeof window.saveStylePrefs === 'function') window.saveStylePrefs({ liquidGlass: on });
+      showToast(on ? 'Liquid Glass aktif · Material You dimatikan (tidak bisa bersamaan)' : 'Liquid Glass nonaktif');
+    });
 
     document.querySelectorAll('.accent-swatch').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -13969,6 +14518,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function openCommandPalette(prefill) {
       if (!cpOverlay || !cpInput) return;
+      try { if (typeof window.closeAllSurfaces === 'function') window.closeAllSurfaces('palette'); } catch (_) {}
       cpLastFocus = document.activeElement;
       cpOverlay.classList.add('open');
       document.body.classList.add('command-palette-open');
@@ -14490,6 +15040,8 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         this.role = 'speaker'; // 'host', 'speaker', 'screen', 'co_dj', 'listener'
 
+        this.hostMode = 'host'; // fungsi perangkat host: 'host' | 'speaker' | 'screen' | 'listener'
+
         this.isHost = false;
 
         this.pollTimer = null;
@@ -14714,6 +15266,59 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       }
 
+      // Label fungsi perangkat (dipakai host maupun tamu).
+      getFunctionLabel(mode) {
+        switch (mode) {
+          case 'host': return 'DJ Utama (Host)';
+          case 'speaker': return 'Speaker Ekstra';
+          case 'screen': return 'Layar Lirik Karaoke';
+          case 'co_dj': return 'Music Maker / Co-DJ';
+          case 'listener': return 'Pendengar';
+          default: return this.getRoleLabel(mode);
+        }
+      }
+
+      // Tebak mode perangkat dari UA supaya host tidak dipaksa "PC".
+      detectDeviceLabel() {
+        const ua = navigator.userAgent || '';
+        if (/SmartTV|SMART-TV|Tizen|Web0S|NetCast|BRAVIA|Android TV|AFT[A-Z]|Google TV/i.test(ua)) return 'Smart TV';
+        if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return 'Tablet';
+        if (/Android|iPhone|iPod|Mobile/i.test(ua)) return 'Smartphone';
+        return 'PC Desktop / Laptop';
+      }
+
+      // Terapkan efek fungsi perangkat (layar lirik = lirik penuh + senyap).
+      applyDeviceEffects(mode) {
+        try {
+          const p = window.player;
+          if (!p) return;
+          if (mode === 'screen') {
+            if (typeof toggleLyrics === 'function') toggleLyrics(true);
+            if (typeof p.setVolume === 'function') p.setVolume(0);
+          } else if (typeof p.setVolume === 'function' && typeof p.lastVolume === 'number' && p.lastVolume > 0) {
+            p.setVolume(p.lastVolume);
+          }
+        } catch (_) {}
+      }
+
+      // Host boleh mengganti fungsi perangkatnya tanpa kehilangan kontrol DJ:
+      // peran di server tetap 'host', fungsi hanya mengubah perilaku perangkat ini.
+      async setDeviceMode(mode) {
+        if (!this.roomCode || !this.memberId) return;
+        const allowed = ['host', 'speaker', 'screen', 'co_dj', 'listener'];
+        mode = allowed.includes(mode) ? mode : 'host';
+        if (this.isHost) {
+          if (mode === 'co_dj') mode = 'host';
+          this.hostMode = mode;
+          this.applyDeviceEffects(mode);
+          this.updateUI();
+          showToast('Fungsi perangkat: ' + this.getFunctionLabel(mode));
+        } else {
+          if (mode === 'host') { showToast('Hanya pembuat room yang menjadi Host DJ'); return; }
+          await this.changeRole(mode);
+        }
+      }
+
       // Link gabung yang bisa dibuka/disalin: origin LAN + kode room.
       getJoinUrl() {
 
@@ -14723,7 +15328,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       }
 
-      async createRoom(hostName, device) {
+      async createRoom(hostName, device, hostMode) {
         try {
           try {
             await Promise.race([
@@ -14750,7 +15355,7 @@ lyricsEngine.onNoLyrics = async (track) => {
               id: memberId,
               name: hostName || 'Host DJ',
               role: 'host',
-              device: device || (/Android/i.test(navigator.userAgent || '') ? 'Android HP' : (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'iPhone / iPad' : 'PC Desktop')),
+              device: device || this.detectDeviceLabel(),
               joined_at: now,
               last_seen: now
             };
@@ -14776,14 +15381,16 @@ lyricsEngine.onNoLyrics = async (track) => {
         this.qrCacheKey = '';
           this.memberId = data.member_id;
           this.memberName = hostName || 'Host DJ';
-          this.memberDevice = device || (/Android/i.test(navigator.userAgent || '') ? 'Android HP' : (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'iPhone / iPad' : 'PC Desktop'));
+          this.memberDevice = device || this.detectDeviceLabel();
           this.role = 'host';
           this.isHost = true;
+          this.hostMode = ['host', 'speaker', 'screen', 'listener'].includes(hostMode) ? hostMode : 'host';
           this.locked = !!(data.room && data.room.locked);
           this.startClockSync();
           this.startPolling();
           this.startHostBroadcasting();
           this.updateUI(data.room);
+          this.applyDeviceEffects(this.hostMode);
           this.log('room', 'Room ' + this.roomCode + ' dibuat sebagai host');
           showToast(`Room Party aktif! Kode: ${this.roomCode}`);
           if (player.currentTrack) {
@@ -14948,6 +15555,11 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         if (!this.roomCode || !this.memberId) return;
 
+        // Host tetap host di server; perubahan fungsi ditangani setDeviceMode.
+        if (this.isHost) { await this.setDeviceMode(newRole); return; }
+
+        if (newRole === 'host') { showToast('Hanya pembuat room yang menjadi Host DJ'); return; }
+
         try {
 
           await fetch(`/api/party/role?code=${encodeURIComponent(this.roomCode)}&member=${encodeURIComponent(this.memberId)}&target=${encodeURIComponent(this.memberId)}&role=${encodeURIComponent(newRole)}`);
@@ -14958,17 +15570,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
           showToast(`Peran diubah: ${this.getRoleLabel(newRole)}`);
 
-          if (newRole === 'screen') {
-
-            toggleLyrics(true);
-
-            player.setVolume(0);
-
-          } else {
-
-            player.setVolume(player.lastVolume || 0.85);
-
-          }
+          this.applyDeviceEffects(newRole);
 
         } catch (e) {}
 
@@ -15428,7 +16030,17 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         if (codeEl) codeEl.textContent = this.roomCode;
 
-        if (roleBadge) roleBadge.textContent = this.getRoleLabel(this.role);
+        if (roleBadge) {
+          roleBadge.textContent = this.isHost
+            ? (this.hostMode && this.hostMode !== 'host' ? 'Host · ' + this.getFunctionLabel(this.hostMode) : 'Host (DJ Utama)')
+            : this.getRoleLabel(this.role);
+        }
+        document.querySelectorAll('.party-func-btn').forEach(btn => {
+          const f = btn.getAttribute('data-func');
+          if (btn.id === 'btnRoleHost') btn.style.display = this.isHost ? '' : 'none';
+          const active = this.isHost ? f === (this.hostMode || 'host') : f === this.role;
+          btn.classList.toggle('active', active);
+        });
 
         const lanDisp = document.getElementById('partyLanIpDisplay');
 
@@ -15671,9 +16283,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       btnOpenParty.addEventListener('click', () => {
 
-        document.getElementById('modalParty').classList.add('show');
-
-        document.getElementById('modalBackdrop').classList.add('show');
+        if (typeof window.openProModal === 'function') window.openProModal('modalParty'); else { document.getElementById('modalParty').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
       });
 
@@ -15729,6 +16339,18 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     }
 
+    document.querySelectorAll('.party-func-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.party-func-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+      });
+    });
+    const hostDeviceSelectEl = document.getElementById('selectHostDevice');
+    if (hostDeviceSelectEl) {
+      const guessDevice = window.partyController.detectDeviceLabel();
+      if (Array.from(hostDeviceSelectEl.options).some(o => o.value === guessDevice)) hostDeviceSelectEl.value = guessDevice;
+    }
+
     let selectedPartyJoinRole = 'speaker';
 
     document.querySelectorAll('.party-role-card').forEach(card => {
@@ -15757,8 +16379,9 @@ lyricsEngine.onNoLyrics = async (track) => {
         btnActionCreateRoom.textContent = 'Membuat Room...';
         try {
           const hostName = document.getElementById('inputHostName')?.value.trim() || 'Host DJ';
-          const deviceType = document.getElementById('selectHostDevice')?.value || 'Android';
-          await window.partyController.createRoom(hostName, deviceType);
+          const deviceType = document.getElementById('selectHostDevice')?.value || window.partyController.detectDeviceLabel();
+          const hostFn = document.querySelector('.party-func-card.active')?.dataset.hostRole || 'host';
+          await window.partyController.createRoom(hostName, deviceType, hostFn);
           const t = document.getElementById('tabPartyStatus');
           if (t) t.click();
           const modal = document.getElementById('modalPartyRoom');
@@ -15789,7 +16412,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         }
 
-        await window.partyController.joinRoom(code, name, selectedPartyJoinRole, 'Desktop');
+        await window.partyController.joinRoom(code, name, selectedPartyJoinRole, window.partyController.detectDeviceLabel());
 
         const t = document.getElementById('tabPartyStatus');
 
@@ -15799,11 +16422,27 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     }
 
+    const btnRoleHost = document.getElementById('btnRoleHost');
+
+    if (btnRoleHost) {
+
+      btnRoleHost.addEventListener('click', () => window.partyController.changeRole('host'));
+
+    }
+
     const btnRoleSpeaker = document.getElementById('btnRoleSpeaker');
 
     if (btnRoleSpeaker) {
 
       btnRoleSpeaker.addEventListener('click', () => window.partyController.changeRole('speaker'));
+
+    }
+
+    const btnRoleListener = document.getElementById('btnRoleListener');
+
+    if (btnRoleListener) {
+
+      btnRoleListener.addEventListener('click', () => window.partyController.changeRole('listener'));
 
     }
 
@@ -15915,9 +16554,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     if (partyParam) {
 
-      document.getElementById('modalParty').classList.add('show');
-
-      document.getElementById('modalBackdrop').classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalParty'); else { document.getElementById('modalParty').classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); }
 
       document.getElementById('tabPartyJoin').click();
 
@@ -16519,9 +17156,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (window.instrumentStudio) {
         window.instrumentStudio.ensureAudioContext();
       }
-      if (modalInstrumentStudio) modalInstrumentStudio.classList.add('show');
-      const mb = document.getElementById('modalBackdrop');
-      if (mb) mb.classList.add('show');
+      if (typeof window.openProModal === 'function') window.openProModal('modalInstrumentStudio'); else { if (modalInstrumentStudio) modalInstrumentStudio.classList.add('show'); const mb = document.getElementById('modalBackdrop'); if (mb) mb.classList.add('show'); }
       renderStudioPianoKeys();
       renderStudioGuitar();
       renderStudioUkulele();
@@ -17460,7 +18095,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       // 1. Sidebar Nav (map by data-view so modal triggers keep their own labels)
       document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((item) => {
         const viewKey = item.dataset.view;
-        const span = item.querySelector('span:not(.nav-item-icon):not(.nav-counter)');
+        const span = item.querySelector(':scope > span:not(.nav-item-icon):not(.nav-counter):not(.msr)') || item.querySelector('span:not(.nav-item-icon):not(.nav-counter):not(.msr)');
         if (span && viewKey && t[viewKey]) span.textContent = t[viewKey];
       });
 
@@ -17468,7 +18103,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       document.querySelectorAll('#mobileBottomNav .mobile-nav-btn, .mobile-nav-bar .mobile-nav-btn').forEach((btn) => {
         const key = btn.dataset.tab || btn.dataset.view;
         const labelKey = key === 'favorites' ? 'library' : key;
-        const span = btn.querySelector('.mobile-nav-label') || btn.querySelector('span');
+        const span = btn.querySelector('.mobile-nav-label') || btn.querySelector('span:not(.msr)');
         if (span && labelKey && t[labelKey]) {
           span.textContent = t[labelKey];
           btn.title = t[labelKey];
@@ -17503,11 +18138,19 @@ lyricsEngine.onNoLyrics = async (track) => {
       const btnTapToSync = document.getElementById('btnTapToSync');
       if (btnTapToSync) {
         const span = btnTapToSync.querySelector('span');
-        if (span) span.textContent = t.pasKan;
+        if (span) {
+          if (span.querySelector('.msr')) {
+            // Pertahankan ikon Material Symbols; ganti hanya teks labelnya.
+            Array.prototype.slice.call(span.childNodes).forEach((n) => { if (n.nodeType === 3) n.remove(); });
+            span.appendChild(document.createTextNode(' ' + t.pasKan));
+          } else {
+            span.textContent = t.pasKan;
+          }
+        }
       }
       const btnSnapSyncLyrics = document.getElementById('btnSnapSyncLyrics');
       if (btnSnapSyncLyrics) {
-        const span = btnSnapSyncLyrics.querySelector('span');
+        const span = btnSnapSyncLyrics.querySelector('span:not(.msr)');
         if (span) span.textContent = t.syncToSong;
       }
 
@@ -17649,7 +18292,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         setTxt(`[data-open-subpage="${id}"] .m3-settings-title`, label);
         setTxt(`#${id} .m3-subpage-title`, label);
       });
-      const subContCards = document.querySelectorAll('#sub-content .settings-section-title span:last-child');
+      const subContCards = document.querySelectorAll('#sub-content .settings-section-title > span:last-child');
       if (subContCards[0]) subContCards[0].textContent = u.appLangCard;
       if (subContCards[1]) subContCards[1].textContent = u.lyricsLangCard;
       setTxt('#sub-content .settings-item-title', u.appLangTitle);
@@ -18041,6 +18684,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function togglePlaylistImporter(open) {
       if (!modalImportPlaylist) return;
+      if (open) { try { if (typeof window.closeAllSurfaces === 'function') window.closeAllSurfaces('importer'); } catch (_) {} }
       modalImportPlaylist.classList.toggle('open', open);
       if (open) {
         if (inputImportPlaylistName) inputImportPlaylistName.value = 'Playlist Impor ' + new Date().toLocaleDateString('id-ID');
@@ -18619,7 +19263,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (btnOpenChords) btnOpenChords.classList.toggle('highlight', isShown);
       const labelMenu = document.getElementById('labelMenuChords');
       if (labelMenu) {
-        labelMenu.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4V8z"/></svg> ${isShown ? 'Sembunyikan Mode Akor' : 'Tampilkan Mode Akor'}`;
+        labelMenu.innerHTML = `<span class="msr" style="font-size:14px;" aria-hidden="true">&#xe405;</span> ${isShown ? 'Sembunyikan Mode Akor' : 'Tampilkan Mode Akor'}`;
       }
       if (isShown) {
         toggleLyrics(true);
@@ -19043,6 +19687,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function renderRewind(stats) {
       currentRewindStats = stats;
+      window.__rtRewindStats = stats;
       if (wrappedYearLabel) {
         const emptyHint = stats.hasData ? '' : ' · belum ada jejak putar';
         wrappedYearLabel.textContent = 'Raport musik tahun ' + stats.year + emptyHint;
@@ -19274,7 +19919,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         btnRewindAuto.classList.remove('is-active');
         btnRewindAuto.setAttribute('aria-pressed', 'false');
         btnRewindAuto.title = 'Putar otomatis: pindah bab tiap 9 detik';
-        btnRewindAuto.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+        btnRewindAuto.innerHTML = '<span class="msr" style="font-size:14px;" aria-hidden="true">&#xe037;</span>';
       }
     }
 
@@ -19284,7 +19929,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         btnRewindAuto.classList.add('is-active');
         btnRewindAuto.setAttribute('aria-pressed', 'true');
         btnRewindAuto.title = 'Jeda putar otomatis';
-        btnRewindAuto.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+        btnRewindAuto.innerHTML = '<span class="msr" style="font-size:14px;" aria-hidden="true">&#xe034;</span>';
       }
       armRewindAutoTimer();
     }
@@ -19697,6 +20342,8 @@ lyricsEngine.onNoLyrics = async (track) => {
     const btnApplyStems = document.getElementById('btnApplyStems');
 
     function openStemMixer() {
+      // Mixer adalah modal: tutup permukaan lain dulu agar tidak menumpuk di atas antrean/menu.
+      try { if (typeof window.closeAllSurfaces === 'function') window.closeAllSurfaces('stem'); else if (typeof closeTrackContextMenu === 'function') closeTrackContextMenu(); } catch (_) {}
       modalStemMixer.classList.remove('hidden');
     }
     function closeStemMixer() {
@@ -20220,6 +20867,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     });
     const openUniversalImport = () => {
       if (typeof closeModals === 'function') closeModals();
+      try { if (typeof window.closeAllSurfaces === 'function') window.closeAllSurfaces('pro'); } catch (_) {}
       const m = document.getElementById('modalUniversalImport');
       const bd = document.getElementById('modalBackdrop');
       if (m) {
@@ -20457,9 +21105,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           const currentFreeEndpointDisplay = document.getElementById('currentFreeEndpointDisplay');
           if (inputFreeTranslateEndpoint) inputFreeTranslateEndpoint.value = saved;
           if (currentFreeEndpointDisplay) currentFreeEndpointDisplay.textContent = saved || 'Tidak dikonfigurasi (Menggunakan Google Translate Otomatis)';
-          modalFreeTranslate.style.display = '';
-          modalFreeTranslate.classList.add('show', 'open');
-          document.getElementById('modalBackdrop')?.classList.add('show', 'open');
+          if (typeof window.openProModal === 'function') window.openProModal('modalFreeTranslate'); else { modalFreeTranslate.style.display = ''; modalFreeTranslate.classList.add('show', 'open'); document.getElementById('modalBackdrop')?.classList.add('show', 'open'); }
         } else {
           const next = prompt('Endpoint Free-Translate-API (kosongkan untuk Google Translate otomatis):', saved);
           if (next !== null) {
@@ -21211,7 +21857,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         { id: 'prev', name: 'Lagu Sebelumnya', action: () => player.previous() },
         { id: 'shuffle', name: 'Toggle Shuffle', action: () => player.toggleShuffle() },
         { id: 'repeat', name: 'Toggle Repeat', action: () => player.toggleRepeat() },
-        { id: 'eq', name: 'Buka Equalizer', action: () => { const m = document.getElementById('modalEq'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } },
+        { id: 'eq', name: 'Buka Equalizer', action: () => { if (typeof window.openProModal === 'function') window.openProModal('modalEq'); else { const m = document.getElementById('modalEq'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } } },
         { id: 'lyrics', name: 'Buka Lirik', action: () => toggleLyrics(true) },
         { id: 'karaoke', name: 'Buka Karaoke AI', action: () => toggleKaraokePanel(true) },
         { id: 'radio', name: 'Toggle Auto-Radio', action: () => player.toggleAutoRadio() },
@@ -22861,7 +23507,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       { id: 'prev', label: 'Lagu Sebelumnya', keys: ['←', 'Left'], action: () => player.previous() },
       { id: 'search', label: 'Buka Pencarian', keys: ['Ctrl+K', 'Cmd+K'], action: () => switchView('search') },
       { id: 'lyrics', label: 'Buka / Tutup Lirik', keys: ['L'], action: () => { const ol = document.getElementById('lyricsOverlay'); if (ol) toggleLyrics(); } },
-      { id: 'eq', label: 'Buka Equalizer', keys: ['E'], action: () => { const m = document.getElementById('modalEq'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } },
+      { id: 'eq', label: 'Buka Equalizer', keys: ['E'], action: () => { if (typeof window.openProModal === 'function') window.openProModal('modalEq'); else { const m = document.getElementById('modalEq'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } } },
       { id: 'karaoke', label: 'Buka AI Karaoke', keys: ['K'], action: () => toggleKaraokePanel() },
       { id: 'queue', label: 'Buka Antrean', keys: ['Q'], action: () => toggleQueue() },
       { id: 'shuffle', label: 'Toggle Shuffle', keys: ['S'], action: () => player.toggleShuffle() },
@@ -22877,7 +23523,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       { id: 'smart-workout', label: 'Smart Playlist: Workout Energy', keys: [], action: () => SmartPlaylists.generateAndPlay('mood-workout') },
       { id: 'settings', label: 'Buka Pengaturan', keys: [','], action: () => switchView('settings') },
       { id: 'wrapped', label: 'Buka RushTune Wrapped', keys: ['W'], action: () => { if (typeof openRushtifyWrapped === 'function') openRushtifyWrapped(); } },
-      { id: 'party', label: 'Buka Room Party', keys: ['P'], action: () => { const m = document.getElementById('modalParty'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } },
+      { id: 'party', label: 'Buka Room Party', keys: ['P'], action: () => { if (typeof window.openProModal === 'function') window.openProModal('modalParty'); else { const m = document.getElementById('modalParty'); if (m) { m.classList.add('show'); document.getElementById('modalBackdrop').classList.add('show'); } } } },
       { id: 'import', label: 'Impor Playlist', keys: ['I'], action: () => { if (typeof openUniversalImport === 'function') openUniversalImport(); } },
       { id: 'theme', label: 'Buka Personalisasi Tema', keys: ['T'], action: () => switchView('themes') },
       { id: 'offline', label: 'Buka Offline & Sync', keys: ['O'], action: () => switchView('offline') },
@@ -22921,7 +23567,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       palette.innerHTML = `
         <div class="command-palette-inner">
           <div class="command-header">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="msr" style="font-size:18px;" aria-hidden="true">&#xef7a;</span>
             <input type="text" id="commandInput" placeholder="Ketik perintah... (Ctrl+K untuk tutup)" autocomplete="off" spellcheck="false">
             <kbd>↵</kbd>
           </div>
@@ -23365,13 +24011,13 @@ lyricsEngine.onNoLyrics = async (track) => {
             </div>
             <div class="collab-playlist-actions">
               <button class="collab-btn collab-btn-primary" onclick="CollaborativePlaylists.copyInvite('${pl.inviteUrl}', '${pl.name}')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Bagikan
+                <span class="msr" style="font-size:14px;" aria-hidden="true">&#xe250;</span> Bagikan
               </button>
               <button class="collab-btn collab-btn-secondary" onclick="CollaborativePlaylists.manageMembers('${pl.id}')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Kelola
+                <span class="msr" style="font-size:14px;" aria-hidden="true">&#xea65;</span> Kelola
               </button>
               <button class="collab-btn collab-btn-secondary" onclick="CollaborativePlaylists.playPlaylist('${pl.id}')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Putar
+                <span class="msr" style="font-size:14px;" aria-hidden="true">&#xe037;</span> Putar
               </button>
             </div>
             <div class="collab-invite-link" id="invite-${pl.id}" style="display: none;">${pl.inviteUrl} <button class="action-btn" style="padding: 4px 8px; font-size: 11px;" onclick="navigator.clipboard.writeText('${pl.inviteUrl}'); showToast('Link disalin!')">Salin</button></div>
@@ -23396,10 +24042,10 @@ lyricsEngine.onNoLyrics = async (track) => {
             </div>
             <div class="collab-playlist-actions">
               <button class="collab-btn collab-btn-primary" onclick="CollaborativePlaylists.playPlaylist('${pl.id}')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Putar
+                <span class="msr" style="font-size:14px;" aria-hidden="true">&#xe037;</span> Putar
               </button>
               <button class="collab-btn collab-btn-secondary" onclick="CollaborativePlaylists.leavePlaylist('${pl.id}')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Keluar
+                <span class="msr" style="font-size:14px;" aria-hidden="true">&#xe5cd;</span> Keluar
               </button>
             </div>
           </div>
@@ -24486,8 +25132,24 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (!gInp.value.trim()) window.renderSearchRecommendations?.();
     });
     const prevSwitch = window.switchView;
+    // M3 Motion: View Transition API untuk crossfade antar-view (browser modern saja).
+    // Guard: hanya non-perfLite, tanpa reduced-motion, dan tidak saat lagu diputar (agar fade musik tidak terganggu).
+    function m3ViewTransition(view, pushHistory) {
+      const rootEl = document.documentElement;
+      const ok = typeof document.startViewTransition === 'function'
+        && !rootEl.classList.contains('perf-lite')
+        && !rootEl.classList.contains('reduce-motion')
+        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        && !(player && player.isPlaying);
+      if (!ok) return prevSwitch?.(view, pushHistory);
+      try {
+        const t = document.startViewTransition(async () => { await prevSwitch?.(view, pushHistory); });
+        if (t && t.finished && t.finished.catch) t.finished.catch(() => {});
+        return t ? t.updateCallbackDone : Promise.resolve();
+      } catch (_) { return prevSwitch?.(view, pushHistory); }
+    }
     window.switchView = async (view, pushHistory) => {
-      await prevSwitch?.(view, pushHistory);
+      await m3ViewTransition(view, pushHistory);
       const vp = document.querySelector('.views-viewport');
       if (vp) vp.scrollTop = 0;
       try { window.scrollTo(0, 0); } catch (_) {}

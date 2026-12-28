@@ -78,8 +78,8 @@
     };
   };
 
-  const SVG_REPEAT_ALL = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
-  const SVG_REPEAT_ONE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><text x="12" y="15.4" text-anchor="middle" fill="currentColor" stroke="none" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif">1</text></svg>';
+  const SVG_REPEAT_ALL = '<span class="msr" style="font-size:17px;" aria-hidden="true">&#xe040;</span>';
+  const SVG_REPEAT_ONE = '<span class="msr" style="font-size:17px;" aria-hidden="true">&#xe041;</span>';
 
   function syncMlBar() {
     const shuf = document.getElementById('mlBtnShuffle');
@@ -144,14 +144,14 @@
   const relatedList = document.getElementById('relatedTracksList');
   const relatedBtn = document.getElementById('mlBtnRelated');
   const lyricsBtn = document.getElementById('mlBtnLyrics');
-  function setRelatedOpen(open) {
+  window.setRelatedOpen = function setRelatedOpen(open) {
     if (!relatedPanel || !relatedBtn) return;
     relatedPanel.hidden = !open;
     relatedBtn.classList.toggle('is-active', open);
     if (lyricsBtn) lyricsBtn.classList.toggle('is-active', !open);
     if (open) loadRelatedTracks();
   }
-  function loadRelatedTracks() {
+  window.loadRelatedTracks = function loadRelatedTracks() {
     if (!relatedList) return;
     const cur = window.player && window.player.currentTrack;
     if (!cur) { relatedList.textContent = 'Tidak ada lagu yang sedang diputar.'; return; }

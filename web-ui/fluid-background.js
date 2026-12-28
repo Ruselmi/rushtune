@@ -39,7 +39,12 @@ export class FluidBackground {
     document.addEventListener('visibilitychange', () => this.syncAnimationState());
     const overlayEl = document.getElementById('lyricsOverlay');
     if (overlayEl && typeof MutationObserver !== 'undefined') {
-      const obs = new MutationObserver(() => this.syncAnimationState());
+      let __rtFbBusy = false;
+      const obs = new MutationObserver(() => {
+        if (__rtFbBusy) return;
+        __rtFbBusy = true;
+        try { this.syncAnimationState(); } finally { Promise.resolve().then(() => { __rtFbBusy = false; }); }
+      });
       obs.observe(overlayEl, { attributes: true, attributeFilter: ['class'] });
     }
     this.initBlobs();

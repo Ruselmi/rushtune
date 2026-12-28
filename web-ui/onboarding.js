@@ -305,7 +305,7 @@
       + '<div class="onb-panel" role="document">'
       + '  <header class="onb-head">'
       + '    <div class="onb-brand">'
-      + '      <span class="onb-logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>'
+      + '      <span class="onb-logo" aria-hidden="true"><span class="msr" style="font-size:18px;" aria-hidden="true">&#xe405;</span></span>'
       + '      <div><div class="onb-brand-name">RushTune</div><div class="onb-brand-sub" id="onbStepLabel">Langkah 1 dari ' + TOTAL_STEPS + '</div></div>'
       + '    </div>'
       + '    <div class="onb-dots" id="onbDots" aria-hidden="true">' + dots + '</div>'
@@ -921,12 +921,12 @@
   else boot();
 
   /* ------------------------------- Ikon SVG ------------------------------- */
-  function arrowSvg() { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'; }
-  function backSvg() { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>'; }
-  function checkSvg() { return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'; }
-  function playSvg() { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.2-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"/></svg>'; }
-  function musicSvg() { return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'; }
-  function refreshSvg() { return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'; }
+  function arrowSvg() { return '<span class="msr" style="font-size:15px;" aria-hidden="true">&#xe5c8;</span>'; }
+  function backSvg() { return '<span class="msr" style="font-size:15px;" aria-hidden="true">&#xe5c4;</span>'; }
+  function checkSvg() { return '<span class="msr" style="font-size:12px;" aria-hidden="true">&#xe668;</span>'; }
+  function playSvg() { return '<span class="msr" style="font-size:15px;" aria-hidden="true">&#xe037;</span>'; }
+  function musicSvg() { return '<span class="msr" style="font-size:20px;" aria-hidden="true">&#xe405;</span>'; }
+  function refreshSvg() { return '<span class="msr" style="font-size:14px;" aria-hidden="true">&#xe5d5;</span>'; }
 
   /* ------------------------------- API publik ----------------------------- */
   window.RushtifyOnboarding = {
