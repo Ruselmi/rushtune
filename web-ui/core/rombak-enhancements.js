@@ -2231,6 +2231,122 @@
     });
   }
 
+  function initGoogleCastController() {
+    let castConnected = false;
+    let castDeviceName = '';
+    let lastCastTrackId = '';
+
+    function syncCastUi() {
+      const btn = document.getElementById('btnDockCast');
+      const nav = document.getElementById('navSidebarCast');
+      if (btn) {
+        btn.classList.toggle('active', castConnected);
+        btn.style.color = castConnected ? 'var(--md-sys-color-primary, #1ed760)' : '';
+        btn.title = castConnected ? `Google Cast: ${castDeviceName}` : 'Google Cast / Kirim ke TV';
+      }
+      if (nav) {
+        nav.style.color = castConnected ? 'var(--md-sys-color-primary, #1ed760)' : '';
+      }
+    }
+
+    async function resolveCastUrl(track) {
+      if (!track) return '';
+      if (track.file_name) return `/downloads/${encodeURIComponent(track.file_name)}`;
+      const dl = window.player && window.player.downloadedMap && window.player.downloadedMap.get(track.id);
+      if (dl) return `/downloads/${encodeURIComponent(dl)}`;
+      const cached = window.player && window.player.resolvedCache && window.player.resolvedCache.get(track.id);
+      if (cached && cached.streamUrl) return cached.streamUrl;
+      return `/api/proxy-audio?id=${encodeURIComponent(track.id || '')}&title=${encodeURIComponent(track.title || '')}&artist=${encodeURIComponent(track.artist || '')}`;
+    }
+
+    async function castCurrentTrack() {
+      const track = window.player && window.player.currentTrack;
+      if (!track || !track.id) return false;
+      if (!(window.AndroidApp && typeof window.AndroidApp.castTrack === 'function')) return false;
+      const url = await resolveCastUrl(track);
+      try {
+        window.AndroidApp.castTrack(track.title || 'RushTune', track.artist || '', url, track.thumbnail || '');
+        lastCastTrackId = String(track.id);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function openCast() {
+      if (window.AndroidApp && typeof window.AndroidApp.openCastDialog === 'function') {
+        try { window.AndroidApp.openCastDialog(); return; } catch (_) {}
+      }
+      // Desktop fallback: open Room Party TV/Layar Lirik mode with LAN URL
+      try {
+        const res = await fetch('/api/party/network-info');
+        const info = res.ok ? await res.json() : null;
+        const lanUrl = (info && info.url) || '';
+        if (lanUrl && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(lanUrl).catch(() => {});
+        }
+        toast(lanUrl ? `Buka di TV/Wi-Fi sama: ${lanUrl} (disalin)` : 'Membuka mode TV / Layar Lirik Room Party');
+      } catch (_) {
+        toast('Membuka mode TV / Layar Lirik Room Party');
+      }
+      document.getElementById('btnOpenParty')?.click();
+    }
+
+    window.RushTuneCast = {
+      open: openCast,
+      castCurrentTrack,
+      isConnected: () => castConnected
+    };
+
+    window.onAndroidCastStateChanged = (connected, deviceName) => {
+      castConnected = !!connected;
+      castDeviceName = String(deviceName || '');
+      syncCastUi();
+      if (castConnected) {
+        toast(`Terhubung ke Google Cast: ${castDeviceName || 'Chromecast'}`);
+        castCurrentTrack();
+        try { if (window.player && window.player.isPlaying) window.player.pause(); } catch (_) {}
+      } else {
+        lastCastTrackId = '';
+        toast('Google Cast terputus');
+      }
+    };
+
+    // Inject compact Cast icon button in bottom player dock
+    const dockRight = document.querySelector('.dock-right, .player-dock-right, .dock-actions');
+    if (dockRight && !document.getElementById('btnDockCast')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btnDockCast';
+      btn.className = 'icon-btn';
+      btn.title = 'Google Cast / Kirim ke TV';
+      btn.setAttribute('aria-label', 'Google Cast');
+      btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>';
+      btn.addEventListener('click', (e) => { e.stopPropagation(); openCast(); });
+      dockRight.insertBefore(btn, dockRight.firstChild);
+    }
+
+    // Re-cast automatically when track changes while connected
+    setInterval(() => {
+      if (!castConnected) return;
+      const cur = window.player && window.player.currentTrack;
+      if (cur && cur.id && String(cur.id) !== lastCastTrackId) {
+        castCurrentTrack();
+      }
+    }, 1200);
+
+    // Sync initial state on Android
+    if (window.AndroidApp && typeof window.AndroidApp.isChromecastConnected === 'function') {
+      try {
+        if (window.AndroidApp.isChromecastConnected()) {
+          castConnected = true;
+          castDeviceName = window.AndroidApp.getCastDeviceName ? (window.AndroidApp.getCastDeviceName() || 'Chromecast') : 'Chromecast';
+          syncCastUi();
+        }
+      } catch (_) {}
+    }
+  }
+
   function boot() {
     applySetupPrefsOnce();
     initGlobalLocaleCatalog();
@@ -2238,6 +2354,7 @@
     initNowPlayingUnifiedTabs();
     initLyricsBackgroundModes();
     initPartyP2PHook();
+    initGoogleCastController();
     initAiBitrateAndStemProCards();
     initSwipeToQueue();
     initLibraryEnhancer();

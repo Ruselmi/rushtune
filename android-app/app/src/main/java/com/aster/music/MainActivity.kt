@@ -3654,6 +3654,69 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        private fun resolveLanIp(): String {
+            return try {
+                var fallback = ""
+                val ifaces = java.net.NetworkInterface.getNetworkInterfaces()
+                while (ifaces.hasMoreElements()) {
+                    val iface = ifaces.nextElement()
+                    if (!iface.isUp || iface.isLoopback) continue
+                    val addrs = iface.inetAddresses
+                    while (addrs.hasMoreElements()) {
+                        val addr = addrs.nextElement()
+                        if (addr is java.net.Inet4Address && !addr.isLoopbackAddress) {
+                            val ip = addr.hostAddress ?: continue
+                            if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
+                                return ip
+                            }
+                            if (fallback.isEmpty()) fallback = ip
+                        }
+                    }
+                }
+                fallback
+            } catch (_: Throwable) { "" }
+        }
+
+        @JavascriptInterface
+        fun getLanBaseUrl(): String {
+            val ip = resolveLanIp()
+            return if (ip.isNotEmpty()) "http://$ip:7180" else ""
+        }
+
+        @JavascriptInterface
+        fun openCastDialog() {
+            runOnUiThread {
+                try {
+                    val ctx = castContext ?: try {
+                        CastContext.getSharedInstance(this@MainActivity).also { castContext = it }
+                    } catch (_: Throwable) { null }
+                    if (ctx == null) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Google Play Services / Chromecast tidak tersedia di perangkat ini",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@runOnUiThread
+                    }
+                    if (castSession != null && castSession?.isConnected == true) {
+                        val dlg = androidx.mediarouter.app.MediaRouteControllerDialog(this@MainActivity)
+                        dlg.show()
+                    } else {
+                        val dlg = androidx.mediarouter.app.MediaRouteChooserDialog(this@MainActivity)
+                        val selector = ctx.mergedSelector
+                        if (selector != null) dlg.routeSelector = selector
+                        dlg.show()
+                    }
+                } catch (e: Throwable) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Gagal membuka Google Cast: ${e.message ?: "tidak tersedia"}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun castTrack(title: String, artist: String, audioUrl: String, imageUrl: String) {
             val session = castSession
@@ -3669,6 +3732,14 @@ class MainActivity : AppCompatActivity() {
             }
 
             val remoteMediaClient = session.remoteMediaClient ?: return
+            val lanBase = getLanBaseUrl()
+            val finalUrl = when {
+                audioUrl.startsWith("/") && lanBase.isNotEmpty() -> "$lanBase$audioUrl"
+                (audioUrl.startsWith("http://127.0.0.1:7180") || audioUrl.startsWith("http://localhost:7180")) && lanBase.isNotEmpty() ->
+                    audioUrl.replace("http://127.0.0.1:7180", lanBase).replace("http://localhost:7180", lanBase)
+                else -> audioUrl
+            }
+            val contentType = if (finalUrl.contains(".webm", ignoreCase = true)) "audio/webm" else "audio/mp4"
 
             val movieMetadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
                 putString(MediaMetadata.KEY_TITLE, title)
@@ -3678,9 +3749,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            val mediaInfo = MediaInfo.Builder(audioUrl)
+            val mediaInfo = MediaInfo.Builder(finalUrl)
                 .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-                .setContentType("audio/mp4")
+                .setContentType(contentType)
                 .setMetadata(movieMetadata)
                 .build()
 
@@ -3696,6 +3767,22 @@ class MainActivity : AppCompatActivity() {
                     "Memutar di ${session.castDevice?.friendlyName ?: "Chromecast"}",
                     Toast.LENGTH_SHORT
                 ).show()
+            }
+        }
+
+        @JavascriptInterface
+        fun castTogglePlay() {
+            val rmc = castSession?.remoteMediaClient ?: return
+            runOnUiThread {
+                try { rmc.togglePlayback() } catch (_: Throwable) {}
+            }
+        }
+
+        @JavascriptInterface
+        fun castSeek(ms: Double) {
+            val rmc = castSession?.remoteMediaClient ?: return
+            runOnUiThread {
+                try { rmc.seek(ms.toLong().coerceAtLeast(0L)) } catch (_: Throwable) {}
             }
         }
 
