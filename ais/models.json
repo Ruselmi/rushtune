@@ -17,8 +17,8 @@
           "size_mb": 74.3,
           "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
           "role": "6stem_default",
-          "url": "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-F16.gguf",
-          "note": "Default 6-Stem GGUF F16 (74.3 MB) — di-host di GitHub Releases v2.1.0 (mirror thepatch/htdemucs-GGUF)."
+          "url": "https://github.com/Ruselmi/rushtune/releases/download/v0.4/htdemucs_6s-27M-v1.0-F16.gguf",
+          "note": "Default 6-Stem GGUF F16 (74.3 MB) — di-host di GitHub Releases v0.4 (mirror thepatch/htdemucs-GGUF)."
         },
         {
           "id": "htdemucs-6s-q8km",
@@ -28,7 +28,7 @@
           "size_mb": 42.0,
           "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
           "role": "6stem_int8",
-          "url": "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+          "url": "https://github.com/Ruselmi/rushtune/releases/download/v0.4/htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
           "note": "Kualitas tinggi INT8 (~42 MB). Dibuat via ais/scripts/quantize_gguf_q8_q4.ps1 & di-host di GitHub Releases."
         },
         {
@@ -39,7 +39,7 @@
           "size_mb": 24.0,
           "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
           "role": "6stem_int4",
-          "url": "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+          "url": "https://github.com/Ruselmi/rushtune/releases/download/v0.4/htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
           "note": "Mode hemat kuota INT4 (~24 MB). Dibuat via ais/scripts/quantize_gguf_q8_q4.ps1 & di-host di GitHub Releases."
         },
         {

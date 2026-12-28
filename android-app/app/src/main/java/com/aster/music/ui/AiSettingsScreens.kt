@@ -762,7 +762,7 @@ fun SettingsScreen(
         // Tentang
         SettingsCard("Tentang") {
             Text(
-                text = "RushTune Native v2.0.0 · 1-Proses Media3 ExoPlayer + Rust SQLite",
+                text = "RushTune Native v0.4 · 1-Proses Media3 ExoPlayer + Rust SQLite",
                 color = RushColors.Muted,
                 fontSize = 12.sp
             )

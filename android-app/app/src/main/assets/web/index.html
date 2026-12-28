@@ -1564,6 +1564,8 @@
             <div id="statsDiscoveryChart" class="stats-discover-grid"></div>
       <h3 class="stats-section-title">Linimasa Mendengar (14 Hari)</h3>
       <div id="statsTimelineChart" class="stats-bar-list"></div>
+      <h3 class="stats-section-title">Replay Bulan Ini</h3>
+      <div id="statsMonthlyReplay" class="stats-bar-list"></div>
           </div>
         </section>
 
@@ -2708,6 +2710,7 @@
             <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Layar Tetap Menyala</span><span class="settings-item-desc">Cegah layar tidur saat aplikasi terbuka (Android)</span></div><label class="toggle-switch"><input type="checkbox" id="stage4KeepScreenOn"><span class="toggle-slider"></span></label></div>
             <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Sembunyikan Status Bar</span><span class="settings-item-desc">Fullscreen imersif di Android (geser untuk memunculkan)</span></div><label class="toggle-switch"><input type="checkbox" id="stage4HideStatusBar"><span class="toggle-slider"></span></label></div>
             <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Smart Shuffle</span><span class="settings-item-desc">Acak cerdas: utamakan lagu yang jarang diputar</span></div><label class="toggle-switch"><input type="checkbox" id="stage4SmartShuffle"><span class="toggle-slider"></span></label></div>
+            <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Laporkan ke Riwayat YouTube</span><span class="settings-item-desc">Kirim lagu selesai didengar ke riwayat akun YouTube Music Anda (butuh cookie YT Music tersimpan)</span></div><label class="toggle-switch"><input type="checkbox" id="stage4YtHistory"><span class="toggle-slider"></span></label></div>
             <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Target Loudness (EBU R128)</span><span class="settings-item-desc">Normalisasi volume engine audio</span></div><select id="stage4Loudness" class="select-dark" style="width:150px;"><option value="-23">-23 LUFS (EBU)</option><option value="-16">-16 LUFS</option><option value="-14" selected>-14 LUFS (Streaming)</option></select></div>
             <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Langkah Lompat (Seek)</span><span class="settings-item-desc">Detik untuk tombol/media seek +5/+10</span></div><select id="stage4SeekStep" class="select-dark" style="width:150px;"><option value="5">±5 detik</option><option value="10" selected>±10 detik</option></select></div>
             <div class="settings-grid-row"><div class="settings-item-info"><span class="settings-item-title">Tab Awal Dibuka</span><span class="settings-item-desc">Halaman pertama saat aplikasi dimulai</span></div><select id="stage4InitialTab" class="select-dark" style="width:170px;"><option value="home">Beranda</option><option value="search">Pencarian</option><option value="library">Koleksi</option><option value="favorites">Favorit</option><option value="downloads">Unduhan</option></select></div>
@@ -3428,7 +3431,7 @@
               <div class="settings-section-title">Versi Saat Ini</div>
               <div class="settings-grid-row">
                 <div class="settings-item-info">
-                  <span class="settings-item-title" id="updaterCurrentVersionLabel">RushTune v2.0.0</span>
+                  <span class="settings-item-title" id="updaterCurrentVersionLabel">RushTune v0.4</span>
                   <span class="settings-item-desc" id="updaterCurrentArchLabel">Memuat informasi perangkat...</span>
                 </div>
                 <span style="font-size:12px;color:var(--md-sys-color-primary);font-weight:700;">GitHub</span>
@@ -3574,7 +3577,7 @@
               <div class="settings-section-title">Tentang RushTune</div>
               <div class="settings-grid-row">
                 <div class="settings-item-info">
-                  <span class="settings-item-title">RushTune Music v2.0.0</span>
+                  <span class="settings-item-title">RushTune Music v0.4</span>
                   <span class="settings-item-desc">Repositori resmi: github.com/Ruselmi/rushtune</span>
                 </div>
                 <a class="action-btn" href="https://github.com/Ruselmi/rushtune/releases" target="_blank" rel="noopener noreferrer">Buka GitHub</a>

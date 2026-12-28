@@ -1575,6 +1575,174 @@ class MainActivity : AppCompatActivity() {
                 WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
             }
 
+            // --- STEM SEPARATOR 6-STEM AI MODELS (stems.cpp GGUF) ---
+            path.startsWith("/api/stems/models") -> {
+                val modelsDir = java.io.File(filesDir, "stems_models")
+                val arr = JSONArray()
+                val defs = listOf(
+                    Triple("htdemucs-6s-f16", "htdemucs_6s-27M-v1.0-F16.gguf", "HTDemucs 6-Stem F16 (stems.cpp GGUF)" to 74.3),
+                    Triple("htdemucs-6s-q8km", "htdemucs_6s-27M-v1.0-Q8_K_M.gguf", "HTDemucs 6-Stem Q8_K_M (INT8 GGUF)" to 42.0),
+                    Triple("htdemucs-6s-q4km", "htdemucs_6s-27M-v1.0-Q4_K_M.gguf", "HTDemucs 6-Stem Q4_K_M (INT4 GGUF)" to 24.0),
+                    Triple("htdemucs-4s-f16", "htdemucs-42M-v1.0-F16.gguf", "HTDemucs 4-Stem F16 (stems.cpp GGUF)" to 105.0)
+                )
+                for ((id, file, info) in defs) {
+                    val f = java.io.File(modelsDir, file)
+                    val installed = f.exists() && f.length() > 1024L * 1024L
+                    val diskMb = if (installed) ((f.length() / (1024.0 * 1024.0)) * 10.0).toInt() / 10.0 else 0.0
+                    arr.put(JSONObject().apply {
+                        put("id", id)
+                        put("file", file)
+                        put("name", info.first)
+                        put("size_mb", info.second)
+                        put("disk_mb", diskMb)
+                        put("stems", if (id == "htdemucs-4s-f16") 4 else 6)
+                        put("installed", installed)
+                        put("path", f.absolutePath)
+                    })
+                }
+                val resp = JSONObject().apply {
+                    put("engine", "stems.cpp")
+                    put("models_dir", modelsDir.absolutePath)
+                    put("idle_ram_mb", 0)
+                    put("models", arr)
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
+            path.startsWith("/api/stems/download") -> {
+                val modelId = url.getQueryParameter("model").orEmpty()
+                val specs = mapOf(
+                    "htdemucs-6s-f16" to Pair(
+                        "htdemucs_6s-27M-v1.0-F16.gguf",
+                        listOf(
+                            "https://github.com/Ruselmi/rushtune/releases/download/v0.4/htdemucs_6s-27M-v1.0-F16.gguf",
+                            "https://huggingface.co/thepatch/htdemucs-GGUF/resolve/main/htdemucs_6s-27M-v1.0-F16.gguf"
+                        )
+                    ),
+                    "htdemucs-6s-q8km" to Pair(
+                        "htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+                        listOf("https://github.com/Ruselmi/rushtune/releases/download/v0.4/htdemucs_6s-27M-v1.0-Q8_K_M.gguf")
+                    ),
+                    "htdemucs-6s-q4km" to Pair(
+                        "htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+                        listOf("https://github.com/Ruselmi/rushtune/releases/download/v0.4/htdemucs_6s-27M-v1.0-Q4_K_M.gguf")
+                    ),
+                    "htdemucs-4s-f16" to Pair(
+                        "htdemucs-42M-v1.0-F16.gguf",
+                        listOf("https://huggingface.co/thepatch/htdemucs-GGUF/resolve/main/htdemucs-42M-v1.0-F16.gguf")
+                    )
+                )
+                val spec = specs[modelId]
+                if (spec == null) {
+                    val err = JSONObject().apply { put("ok", false); put("error", "Model tidak dikenal") }.toString()
+                    WebResourceResponse("application/json", "UTF-8", 400, "Bad Request", jsonHeaders, ByteArrayInputStream(err.toByteArray()))
+                } else {
+                    val (filename, urls) = spec
+                    val modelsDir = java.io.File(filesDir, "stems_models").apply { mkdirs() }
+                    val outFile = java.io.File(modelsDir, filename)
+                    val partFile = java.io.File(modelsDir, "$filename.part")
+                    var lastCode = 0
+                    var lastErr = "Gagal mengunduh model"
+                    var success = false
+                    for (dlUrl in urls) {
+                        var currentUrl = dlUrl
+                        var conn: java.net.HttpURLConnection? = null
+                        try {
+                            var redirects = 0
+                            while (redirects < 6) {
+                                conn?.disconnect()
+                                conn = (java.net.URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
+                                    instanceFollowRedirects = false
+                                    connectTimeout = 20000
+                                    readTimeout = 180000
+                                    requestMethod = "GET"
+                                    setRequestProperty("User-Agent", "RushTune-Android/0.4")
+                                }
+                                lastCode = conn.responseCode
+                                if (lastCode in listOf(301, 302, 303, 307, 308)) {
+                                    val loc = conn.getHeaderField("Location")
+                                    if (loc.isNullOrBlank()) break
+                                    currentUrl = java.net.URL(java.net.URL(currentUrl), loc).toString()
+                                    redirects++
+                                    continue
+                                }
+                                break
+                            }
+                            if (conn != null && lastCode in 200..299) {
+                                partFile.delete()
+                                conn.inputStream.use { input ->
+                                    java.io.FileOutputStream(partFile).use { output ->
+                                        val buf = ByteArray(32768)
+                                        while (true) {
+                                            val n = input.read(buf)
+                                            if (n <= 0) break
+                                            output.write(buf, 0, n)
+                                        }
+                                        output.flush()
+                                    }
+                                }
+                                if (outFile.exists()) outFile.delete()
+                                if (partFile.renameTo(outFile) && outFile.length() > 1024L) {
+                                    success = true
+                                    break
+                                } else {
+                                    lastErr = "Gagal menyimpan file model"
+                                }
+                            } else {
+                                lastErr = "HTTP $lastCode"
+                            }
+                        } catch (e: Exception) {
+                            lastErr = e.message ?: "Koneksi gagal"
+                            partFile.delete()
+                        } finally {
+                            conn?.disconnect()
+                        }
+                    }
+                    if (success) {
+                        val sizeMb = ((outFile.length() / (1024.0 * 1024.0)) * 10.0).toInt() / 10.0
+                        val ok = JSONObject().apply {
+                            put("ok", true)
+                            put("id", modelId)
+                            put("file", filename)
+                            put("size_mb", sizeMb)
+                            put("path", outFile.absolutePath)
+                        }.toString()
+                        WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(ok.toByteArray()))
+                    } else {
+                        val isQ = modelId == "htdemucs-6s-q8km" || modelId == "htdemucs-6s-q4km"
+                        val httpStatus = if (lastCode == 404) 404 else 502
+                        val msg = if (lastCode == 404 && isQ) {
+                            "Model Q8/Q4 belum tersedia di GitHub Releases. Pilih HTDemucs 6-Stem F16 (74.3 MB) atau 4-Stem F16."
+                        } else {
+                            lastErr
+                        }
+                        val err = JSONObject().apply { put("ok", false); put("error", msg) }.toString()
+                        WebResourceResponse("application/json", "UTF-8", httpStatus, "Error", jsonHeaders, ByteArrayInputStream(err.toByteArray()))
+                    }
+                }
+            }
+
+            path.startsWith("/api/stems/delete") -> {
+                val modelId = url.getQueryParameter("model").orEmpty()
+                val fileMap = mapOf(
+                    "htdemucs-6s-f16" to "htdemucs_6s-27M-v1.0-F16.gguf",
+                    "htdemucs-6s-q8km" to "htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+                    "htdemucs-6s-q4km" to "htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+                    "htdemucs-4s-f16" to "htdemucs-42M-v1.0-F16.gguf"
+                )
+                val filename = fileMap[modelId]
+                var deleted = false
+                if (filename != null) {
+                    val modelsDir = java.io.File(filesDir, "stems_models")
+                    val f = java.io.File(modelsDir, filename)
+                    val p = java.io.File(modelsDir, "$filename.part")
+                    if (p.exists()) p.delete()
+                    if (f.exists()) deleted = f.delete()
+                }
+                val resp = JSONObject().apply { put("ok", true); put("deleted", deleted) }.toString()
+                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            }
+
             // --- STEM SEPARATOR 6-STEM AI STATUS & EXECUTION ---
             path.startsWith("/api/stems/separate") -> {
                 val qId = url.getQueryParameter("id") ?: ""
@@ -2702,14 +2870,14 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "2.0.0"
-        } catch (_: Exception) { "2.0.0" }
+            pi.versionName ?: "0.4"
+        } catch (_: Exception) { "0.4" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode
             else @Suppress("DEPRECATION") pi.versionCode.toLong()
-        } catch (_: Exception) { 3L }
+        } catch (_: Exception) { 5L }
 
         private fun currentArchLabel(): String {
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty().lowercase()

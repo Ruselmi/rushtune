@@ -1811,7 +1811,31 @@
     }
   }
 
+  async function applySetupPrefsOnce() {
+    if (window.AndroidApp) return;
+    try {
+      if (localStorage.getItem('rushtune_setup_applied') === '0.4') return;
+      const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
+      if (!r.ok) return;
+      const p = await r.json();
+      if (p && p.lang) {
+        localStorage.setItem('rushtify_ui_lang', p.lang);
+        localStorage.setItem('rushtune_ui_lang', p.lang);
+      }
+      if (window.player && window.player.settings) {
+        if (p && p.lang) window.player.settings.uiLanguage = p.lang;
+        if (p && p.country) window.player.settings.contentCountry = p.country;
+        if (typeof window.player.saveSettings === 'function') window.player.saveSettings();
+      }
+      if (p && p.lang && typeof window.applyAppLanguage === 'function') {
+        window.applyAppLanguage(p.lang);
+      }
+      localStorage.setItem('rushtune_setup_applied', '0.4');
+    } catch (_) {}
+  }
+
   function boot() {
+    applySetupPrefsOnce();
     initGlobalLocaleCatalog();
     initNowPlayingUnifiedTabs();
     initLyricsBackgroundModes();

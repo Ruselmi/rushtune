@@ -234,7 +234,9 @@ class BluetoothCodecMonitor(
     private fun detect(): String {
         val devices = try { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) } catch (_: Throwable) { emptyArray() }
         val a2dpConnected = devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP } ||
-            (bluetoothManager?.adapter?.getProfileConnectionState(BluetoothProfile.A2DP) == BluetoothProfile.STATE_CONNECTED)
+            try {
+                bluetoothManager?.adapter?.getProfileConnectionState(BluetoothProfile.A2DP) == BluetoothProfile.STATE_CONNECTED
+            } catch (_: Throwable) { false }
 
         if (a2dpConnected && Build.VERSION.SDK_INT >= 28) {
             val types = try { a2dp?.supportedCodecTypes } catch (_: Throwable) { null }
