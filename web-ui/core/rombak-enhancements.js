@@ -1178,13 +1178,24 @@
     else viewSearch.appendChild(hub);
 
     const searchInput = document.getElementById('globalSearchInput');
+    const mobileSearchInput = document.getElementById('mobileSearchInput');
     const syncHubVisibility = () => {
-      const q = (searchInput && searchInput.value ? searchInput.value : '').trim();
-      hub.hidden = q.length > 0;
+      const q1 = (searchInput && searchInput.value || '').trim();
+      const q2 = (mobileSearchInput && mobileSearchInput.value || '').trim();
+      const resEl = document.getElementById('searchTracksList') || document.getElementById('searchResults') || viewSearch.querySelector('.tracks-table tbody');
+      const hasRows = !!(resEl && resEl.children && resEl.children.length > 0);
+      const hide = !!(q1 || q2 || hasRows);
+      hub.hidden = hide;
+      hub.style.display = hide ? 'none' : '';
     };
     if (searchInput) {
       searchInput.addEventListener('input', syncHubVisibility);
       searchInput.addEventListener('search', syncHubVisibility);
+    }
+    if (mobileSearchInput) mobileSearchInput.addEventListener('input', syncHubVisibility);
+    if (typeof MutationObserver !== 'undefined') {
+      const resEl = document.getElementById('searchTracksList') || document.getElementById('searchResults') || viewSearch;
+      new MutationObserver(() => syncHubVisibility()).observe(resEl, { childList: true, subtree: true });
     }
     syncHubVisibility();
   }
@@ -1476,24 +1487,12 @@
         } catch (_) {}
       });
 
-      card.querySelector('#btnRunStemPro')?.addEventListener('click', async () => {
-        const model = selEl.value;
+      card.querySelector('#btnRunStemPro')?.addEventListener('click', () => {
         const t = window.player && window.player.currentTrack;
         if (!t || !t.id) return toast('Putar lagu terlebih dahulu.');
-        stEl.textContent = 'Memeriksa stem "' + (t.title || 'Lagu') + '" (' + model + ')...';
-        try {
-          const r = await fetch('/api/stems/status?id=' + encodeURIComponent(t.id) + '&model=' + encodeURIComponent(model));
-          const j = await r.json().catch(() => ({}));
-          if (j.status === 'ready') {
-            stEl.textContent = 'Stem siap digunakan untuk "' + (t.title || 'Lagu') + '"!';
-            toast('Stem Pro siap!');
-          } else {
-            stEl.textContent = 'Status stem: ' + (j.status || 'not_started') + ' — sementara memakai Adaptive DSP 5-Stem real-time.';
-            toast('Memakai Adaptive DSP 5-Stem real-time');
-          }
-        } catch (_) {
-          stEl.textContent = 'Memakai Adaptive DSP 5-Stem real-time (instan, 0 MB RAM tambahan).';
-        }
+        applyStems();
+        stEl.textContent = 'Mode Real-Time 5-Stem DSP AKTIF instan untuk "' + (t.title || 'Lagu') + '" — geser slider di bawah sekarang (0 ms tunggu)!';
+        toast('5-Stem Real-Time DSP aktif instan!');
       });
 
       const sliders = {
@@ -1858,7 +1857,7 @@
   async function applySetupPrefsOnce() {
     if (window.AndroidApp) return;
     try {
-      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3.1') return;
+      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3.2') return;
       const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
       if (!r.ok) return;
       const p = await r.json();
@@ -1874,7 +1873,7 @@
       if (p && p.lang && typeof window.applyAppLanguage === 'function') {
         window.applyAppLanguage(p.lang);
       }
-      localStorage.setItem('rushtune_setup_applied', '0.4.3.1');
+      localStorage.setItem('rushtune_setup_applied', '0.4.3.2');
     } catch (_) {}
   }
 

@@ -1685,7 +1685,7 @@ class MainActivity : AppCompatActivity() {
                                                 connectTimeout = 20000
                                                 readTimeout = 180000
                                                 requestMethod = "GET"
-                                                setRequestProperty("User-Agent", "RushTune-Android/0.4.3.1")
+                                                setRequestProperty("User-Agent", "RushTune-Android/0.4.3.2")
                                             }
                                             lastCode = conn.responseCode
                                             if (lastCode in listOf(301, 302, 303, 307, 308)) {
@@ -2805,6 +2805,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun requestMicPermission(): Boolean {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                this@MainActivity, android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                runOnUiThread {
+                    androidx.core.app.ActivityCompat.requestPermissions(
+                        this@MainActivity, arrayOf(android.Manifest.permission.RECORD_AUDIO), 9002
+                    )
+                }
+            }
+            return granted
+        }
+
+        @JavascriptInterface
         fun openLiteComposeUi() {
             runOnUiThread {
                 try {
@@ -2968,14 +2983,14 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "0.4.3.1"
-        } catch (_: Exception) { "0.4.3.1" }
+            pi.versionName ?: "0.4.3.2"
+        } catch (_: Exception) { "0.4.3.2" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode
             else @Suppress("DEPRECATION") pi.versionCode.toLong()
-        } catch (_: Exception) { 9L }
+        } catch (_: Exception) { 10L }
 
         private fun currentArchLabel(): String {
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty().lowercase()

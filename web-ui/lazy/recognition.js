@@ -132,11 +132,25 @@ async function recordAndRecognize(mode) {
   const btnHum = document.getElementById('btnRecStartHum');
   const btnStop = document.getElementById('btnRecStop');
   try {
+    if (window.player && window.player.isPlaying) {
+      try { window.player.pause(); } catch (_) {}
+    }
+    if (window.AndroidApp && typeof window.AndroidApp.requestMicPermission === 'function') {
+      const granted = window.AndroidApp.requestMicPermission();
+      if (!granted) {
+        setStatus('Izinkan akses mikrofon terlebih dahulu, lalu tekan tombol lagi.');
+        return;
+      }
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error('Mikrofon tidak tersedia di browser ini (butuh HTTPS/localhost).');
     }
     setStatus(mode === 'hum' ? '🎵 Dengungkan nadanya… merekam 5 detik.' : '🎙️ Mendengarkan 5 detik…');
-    _stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    try {
+      _stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (_) {
+      _stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
     const chunks = [];
     let recOpts = undefined;
     if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {

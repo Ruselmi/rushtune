@@ -3408,8 +3408,8 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (typeof lyricsEngine !== 'undefined' && lyricsEngine) {
         try { lyricsEngine.setDocument(null, track); } catch (_) {}
       }
-      if (typeof loadChordsForTrack === 'function') loadChordsForTrack(track);
-      if (typeof updateAiSongContext === 'function') updateAiSongContext();
+      if (typeof loadChordsForTrack === 'function') setTimeout(() => { if (seq === _lyricsLoadSeq) loadChordsForTrack(track); }, 260);
+      if (typeof updateAiSongContext === 'function') setTimeout(() => { if (seq === _lyricsLoadSeq) updateAiSongContext(); }, 260);
       const container = document.getElementById('lyricsStreamViewport');
       if (container) {
         container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding-top: 100px;">Mengambil lirik multi-tier & terjemahan cerdas...</div>';
@@ -3681,7 +3681,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       const hasTrans = doc.lines.some(l => l.translated_text && l.translated_text.trim().length > 0);
       if (hasTrans && !optionalTargetLang) return;
 
-      const cacheKey = `rushtify_tr_v3:${doc.id || doc.title || 'track'}:${tgtLang}`;
+      const cacheKey = `rushtify_tr_v4:${doc.id || doc.title || 'track'}:${tgtLang}`;
       try {
         const rawCache = localStorage.getItem(cacheKey);
         if (rawCache) {
@@ -3702,28 +3702,27 @@ lyricsEngine.onNoLyrics = async (track) => {
       async function translateBatchWithFallback(batchJoined, src, tgt) {
         const linesIn = batchJoined.split('\n').map(s => s.trim());
         const expectedCount = linesIn.length;
-        const DELIM = ' ||| ';
-        const delimJoined = linesIn.join(DELIM);
+        const cleanJoined = linesIn.join('\n');
 
         function normalizeMultiLine(raw) {
           if (!raw) return '';
           const txt = String(raw).trim();
           if (!txt) return '';
-          const parts = txt.includes('|||')
-            ? txt.split(/\s*\|\|\|\s*/)
-            : txt.split('\n');
-          const nonEmpty = parts.map(s => s.trim()).filter(Boolean);
-          if (expectedCount > 1 && nonEmpty.length < Math.ceil(expectedCount * 0.5)) {
+          const parts = txt
+            .split(/\r?\n|\s*(?:\|\s*\|\s*\||\\+\s*\\+|\/{3,}|\|{2,}|｜{2,})\s*/)
+            .map(s => s.replace(/^[\s\\|]+|[\s\\|]+$/g, '').trim());
+          const nonEmpty = parts.filter(Boolean);
+          if (expectedCount > 1 && nonEmpty.length < Math.max(2, Math.ceil(expectedCount * 0.7))) {
             return '';
           }
-          return parts.map(s => s.trim()).join('\n');
+          return nonEmpty.join('\n');
         }
 
         // TIER 0: Android Native multi-engine cascade (zero CORS, native TLS)
         if (window.AndroidApp && typeof window.AndroidApp.nativeTranslate === 'function') {
           try {
-            const trNative = normalizeMultiLine(window.AndroidApp.nativeTranslate(delimJoined, tgt));
-            if (trNative && trNative.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+            const trNative = normalizeMultiLine(window.AndroidApp.nativeTranslate(cleanJoined, tgt));
+            if (trNative && trNative.toLowerCase() !== cleanJoined.toLowerCase()) {
               return trNative;
             }
           } catch (_) {}
@@ -3732,12 +3731,12 @@ lyricsEngine.onNoLyrics = async (track) => {
         // TIER 0.5: Mozhi multi-engine (Web/Desktop fallback)
         for (const engine of ['duckduckgo', 'yandex', 'bing']) {
           try {
-            const mzUrl = `https://mozhi.aryak.me/api/translate?engine=${engine}&from=auto&to=${encodeURIComponent(tgt)}&text=${encodeURIComponent(delimJoined)}`;
+            const mzUrl = `https://mozhi.aryak.me/api/translate?engine=${engine}&from=auto&to=${encodeURIComponent(tgt)}&text=${encodeURIComponent(cleanJoined)}`;
             const rm = await fetch(mzUrl, { signal: AbortSignal.timeout(4000) });
             if (rm.ok) {
               const dm = await rm.json();
               const trm = normalizeMultiLine(dm && dm['translated-text']);
-              if (trm && trm.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+              if (trm && trm.toLowerCase() !== cleanJoined.toLowerCase()) {
                 return trm;
               }
             }
@@ -3751,12 +3750,12 @@ lyricsEngine.onNoLyrics = async (track) => {
         const apTgt = apMap[tgt] || '';
         if (apSrc && apTgt && apSupported.has(`${apSrc}|${apTgt}`)) {
           try {
-            const apUrl = `https://www.apertium.org/apy/translate?langpair=${encodeURIComponent(apSrc + '|' + apTgt)}&q=${encodeURIComponent(batchJoined)}`;
+            const apUrl = `https://www.apertium.org/apy/translate?langpair=${encodeURIComponent(apSrc + '|' + apTgt)}&q=${encodeURIComponent(cleanJoined)}`;
             const ra = await fetch(apUrl, { signal: AbortSignal.timeout(4000) });
             if (ra.ok) {
               const da = await ra.json();
-              const tra = da?.responseData?.translatedText ? String(da.responseData.translatedText).trim() : '';
-              if (tra && tra.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+              const tra = normalizeMultiLine(da?.responseData?.translatedText ? String(da.responseData.translatedText).trim() : '');
+              if (tra && tra.toLowerCase() !== cleanJoined.toLowerCase()) {
                 return tra;
               }
             }
@@ -3765,12 +3764,12 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         // TIER 1: Backend lokal Rust (/api/translate, bebas CORS & mendukung multi-provider)
         try {
-          const localUrl = `/api/translate?text=${encodeURIComponent(batchJoined)}&to=${encodeURIComponent(tgt)}`;
+          const localUrl = `/api/translate?text=${encodeURIComponent(cleanJoined)}&to=${encodeURIComponent(tgt)}`;
           const r0 = await fetch(localUrl, { signal: AbortSignal.timeout(4500) });
           if (r0.ok) {
             const d0 = await r0.json();
-            const tr0 = (d0 && (d0.translatedText || d0.text)) ? String(d0.translatedText || d0.text).trim() : '';
-            if (tr0 && tr0.toLowerCase() !== batchJoined.trim().toLowerCase()) {
+            const tr0 = normalizeMultiLine((d0 && (d0.translatedText || d0.text)) ? String(d0.translatedText || d0.text).trim() : '');
+            if (tr0 && tr0.toLowerCase() !== cleanJoined.toLowerCase()) {
               return tr0;
             }
           }
@@ -3778,7 +3777,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
         // TIER 2: Google Chrome Extension API (clients5.google.com)
         try {
-          const c5Url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${encodeURIComponent(tgt)}&q=${encodeURIComponent(batchJoined)}`;
+          const c5Url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${encodeURIComponent(tgt)}&q=${encodeURIComponent(cleanJoined)}`;
           const r1 = await fetch(c5Url, { signal: AbortSignal.timeout(3500) });
           if (r1.ok) {
             const d1 = await r1.json();
@@ -3787,22 +3786,23 @@ lyricsEngine.onNoLyrics = async (track) => {
               if (Array.isArray(d1[0]) && typeof d1[0][0] === 'string') tr1 = d1[0][0];
               else if (typeof d1[0] === 'string') tr1 = d1[0];
             }
-            if (tr1 && tr1.trim().toLowerCase() !== batchJoined.trim().toLowerCase()) {
-              return tr1;
+            const norm1 = normalizeMultiLine(tr1);
+            if (norm1 && norm1.toLowerCase() !== cleanJoined.toLowerCase()) {
+              return norm1;
             }
           }
         } catch (e) {}
 
         // TIER 3: Google Translate GTX Web API
         try {
-          const gUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tgt)}&dt=t&q=${encodeURIComponent(batchJoined)}`;
+          const gUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tgt)}&dt=t&q=${encodeURIComponent(cleanJoined)}`;
           const r2 = await fetch(gUrl, { signal: AbortSignal.timeout(4000) });
           if (r2.ok) {
             const d2 = await r2.json();
             if (Array.isArray(d2) && Array.isArray(d2[0])) {
-              const tr2 = d2[0].map(item => item[0]).join('');
-              if (tr2 && tr2.trim().toLowerCase() !== batchJoined.trim().toLowerCase()) {
-                return tr2;
+              const norm2 = normalizeMultiLine(d2[0].map(item => item[0]).join(''));
+              if (norm2 && norm2.toLowerCase() !== cleanJoined.toLowerCase()) {
+                return norm2;
               }
             }
           }
@@ -3811,14 +3811,15 @@ lyricsEngine.onNoLyrics = async (track) => {
         // TIER 4: MyMemory API
         try {
           const mmSrc = src === 'auto' ? 'en' : src;
-          const memUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(batchJoined)}&langpair=${encodeURIComponent(mmSrc)}|${encodeURIComponent(tgt)}`;
+          const memUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(cleanJoined)}&langpair=${encodeURIComponent(mmSrc)}|${encodeURIComponent(tgt)}`;
           const r3 = await fetch(memUrl, { signal: AbortSignal.timeout(4000) });
           if (r3.ok) {
             const d3 = await r3.json();
             if (d3.responseData && d3.responseData.translatedText) {
               const tr = String(d3.responseData.translatedText);
               if (!tr.startsWith('MYMEMORY WARNING') && !tr.includes('INVALID SOURCE')) {
-                return tr;
+                const norm3 = normalizeMultiLine(tr);
+                if (norm3 && norm3.toLowerCase() !== cleanJoined.toLowerCase()) return norm3;
               }
             }
           }
@@ -3827,8 +3828,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         // TIER 5: Live AI Fallback (tahan terhadap rate limit 429 Google/MyMemory)
         if (typeof window.requestRushtifyAiChat === 'function') {
           try {
-            const linesIn = batchJoined.split('\n').map(s => s.trim()).filter(Boolean);
-            const numbered = linesIn.map((l, idx) => `${idx + 1}. ${l}`).join('\n');
+            const numbered = linesIn.filter(Boolean).map((l, idx) => `${idx + 1}. ${l}`).join('\n');
             const targetName = langNameMap[tgt] || tgt.toUpperCase();
             const prompt = `Terjemahkan setiap baris lirik berikut ke ${targetName}. Balas HANYA dengan baris hasil terjemahan bernomor yang sama persis jumlah barisnya, tanpa penjelasan atau pembuka:\n${numbered}`;
             const aiRes = await window.requestRushtifyAiChat({ prompt, model: 'auto' });
@@ -3839,8 +3839,9 @@ lyricsEngine.onNoLyrics = async (track) => {
                 .split('\n')
                 .map(s => s.replace(/^\d+[\.\)\-:\s]+/, '').trim())
                 .filter(Boolean);
-              if (outLines.length > 0) {
-                return outLines.join('\n');
+              const norm5 = normalizeMultiLine(outLines.join('\n'));
+              if (norm5) {
+                return norm5;
               }
             }
           } catch (e) {}
@@ -3849,7 +3850,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         // TIER 6: Offline Local Translator (0ms, 100% lokal tanpa internet)
         if (window.RushtifyLocalTranslate && typeof window.RushtifyLocalTranslate.translateBatch === 'function') {
           try {
-            const trLocal = String(window.RushtifyLocalTranslate.translateBatch(batchJoined, src, tgt) || '').trim();
+            const trLocal = normalizeMultiLine(String(window.RushtifyLocalTranslate.translateBatch(cleanJoined, src, tgt) || '').trim());
             if (trLocal) return trLocal;
           } catch (_) {}
         }
@@ -3857,8 +3858,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         return '';
       }
 
-      // Bagi per batch 10 baris (hanya baris bahasa asing) agar URL pendek & batas baris selalu utuh
-      const batchSize = 10;
+      // Bagi per batch 8 baris (hanya baris bahasa asing) agar URL pendek & batas baris selalu utuh
+      const batchSize = 8;
       let anyTranslated = false;
       for (let i = 0; i < linesToTranslate.length; i += batchSize) {
         const batch = linesToTranslate.slice(i, i + batchSize);
@@ -3872,12 +3873,32 @@ lyricsEngine.onNoLyrics = async (track) => {
           batch.forEach((line, bIdx) => {
             const tr = splitTrans[bIdx];
             if (!tr) return;
-            if (batch.length > 1 && splitTrans.length === 1 && tr.length > line.text.trim().length * 3.5) return;
-            if (tr.toLowerCase() !== line.text.trim().toLowerCase()) {
-              line.translated_text = tr;
+            const cleanTr = tr.replace(/\s*(?:\\+\s*\\+|\|\|\|)\s*/g, ' ').replace(/^[\s\\|]+|[\s\\|]+$/g, '').trim();
+            if (!cleanTr) return;
+            if (batch.length > 1 && splitTrans.length === 1 && cleanTr.length > line.text.trim().length * 3.5) return;
+            if (cleanTr.toLowerCase() !== line.text.trim().toLowerCase()) {
+              line.translated_text = cleanTr;
               anyTranslated = true;
             }
           });
+          // Retry satu kali untuk baris yang masih kosong di batch ini
+          const missing = batch.filter(l => !l.translated_text);
+          if (missing.length > 0 && missing.length < batch.length) {
+            const missText = await translateBatchWithFallback(missing.map(l => l.text.trim()).join('\n'), batchSrc, tgtLang);
+            if (doc !== currentLyricsDoc) return;
+            if (missText) {
+              const missSplit = missText.split('\n').map(s => s.trim());
+              missing.forEach((line, mIdx) => {
+                const rawM = missing.length === 1 ? missSplit.join(' ') : missSplit[mIdx];
+                if (!rawM) return;
+                const cleanM = rawM.replace(/\s*(?:\\+\s*\\+|\|\|\|)\s*/g, ' ').replace(/^[\s\\|]+|[\s\\|]+$/g, '').trim();
+                if (cleanM && cleanM.toLowerCase() !== line.text.trim().toLowerCase()) {
+                  line.translated_text = cleanM;
+                  anyTranslated = true;
+                }
+              });
+            }
+          }
           lyricsEngine.render();
         }
       }
@@ -12127,7 +12148,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (_lyricsLangTimer) clearTimeout(_lyricsLangTimer);
       _lyricsLangTimer = setTimeout(() => {
         if (currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
-          currentLyricsDoc.lines.forEach(line => { if (line) line.translation = null; });
+          currentLyricsDoc.lines.forEach(line => { if (line) { line.translation = null; line.translated_text = ''; } });
           if (typeof checkAndTranslateLyrics === 'function') {
             checkAndTranslateLyrics(currentLyricsDoc, lang);
           }

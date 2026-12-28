@@ -113,7 +113,7 @@ export class PlayerCore {
       superPowerSave: true,
       tempCacheLimitMb: 50,
       fixedCacheThreshold: 3,
-      skipSilenceEnabled: false,
+      skipSilenceEnabled: true,
       contentFilterMode: 'all',
       listenBrainzToken: '',
       listenBrainzEnabled: false,
@@ -481,8 +481,21 @@ export class PlayerCore {
 
     const rawX = this.settings.crossfadeSeconds !== undefined
       ? this.settings.crossfadeSeconds
-      : (this.settings.crossfadeDuration !== undefined ? this.settings.crossfadeDuration : 5);
-    const xSec = Math.max(0, Math.min(12, Number(rawX) || 0));
+      : (this.settings.crossfadeDuration !== undefined ? this.settings.crossfadeDuration : 15);
+    const xSec = Math.max(0, Math.min(20, Number(rawX) || 0));
+
+    const getAvgEnergy = () => {
+      if (!this.analyser) return null;
+      try {
+        const bins = new Uint8Array(this.analyser.frequencyBinCount);
+        this.analyser.getByteFrequencyData(bins);
+        let sum = 0;
+        for (let i = 0; i < bins.length; i++) sum += bins[i];
+        return bins.length ? sum / bins.length : null;
+      } catch (_) {
+        return null;
+      }
+    };
 
     // Pre-warm secondary deck before end for 0ms Gapless / Crossfade readiness
     if (remaining <= Math.max(12, xSec + 6) && this._prewarmedTrackId !== upcoming.track.id) {
@@ -495,7 +508,9 @@ export class PlayerCore {
       }).catch(() => {});
     }
 
-    if (xSec <= 0 || durSec <= xSec * 2 || remaining > xSec || remaining <= 0.2) return;
+    const avgEnergyPre = remaining <= xSec + 4 ? getAvgEnergy() : null;
+    const earlyTrailingSilence = avgEnergyPre !== null && avgEnergyPre < 3 && remaining > 0.8 && remaining <= xSec + 4;
+    if (xSec <= 0 || durSec <= xSec + 4 || (!earlyTrailingSilence && remaining > xSec) || remaining <= 0.2) return;
 
     this.crossfading = true;
     const initialVol = this.isMuted ? 0 : (this.audio.volume || 0.9);
@@ -528,7 +543,9 @@ export class PlayerCore {
       this.audio.volume = Math.max(0, initialVol * Math.cos(theta));
       this.crossfadeDeck.volume = Math.min(initialVol, initialVol * Math.sin(theta));
 
-      if (progress >= 1 || !this.isPlaying) {
+      const avgEnergyNow = progress >= 0.45 ? getAvgEnergy() : null;
+      const silentTailCut = avgEnergyNow !== null && avgEnergyNow < 3;
+      if (progress >= 1 || silentTailCut || !this.isPlaying) {
         clearInterval(this._crossfadeTimer);
         this._crossfadeTimer = null;
         if (this.isPlaying) {
@@ -3063,6 +3080,22 @@ export class PlayerCore {
   async playTrack(track, addToQueue = true, queueIndexHint = -1) {
     if (!track) return;
     this._hasPlayedThisSession = true;
+    // Prefetch next track URL & lyrics in background so tapping Next is instant
+    setTimeout(() => {
+      try {
+        const nextIdx = (this.queueIndex >= 0 ? this.queueIndex : 0) + 1;
+        const nextTrack = Array.isArray(this.queue) ? this.queue[nextIdx] : null;
+        if (nextTrack && nextTrack.id && nextTrack.id !== track.id) {
+          if (typeof window.prefetchOfflineLyrics === 'function') window.prefetchOfflineLyrics(nextTrack);
+          if (!this.hybrid && this.resolvedCache && !this.resolvedCache.has(nextTrack.id)) {
+            fetch(`/api/stream?id=${encodeURIComponent(nextTrack.id)}&title=${encodeURIComponent(nextTrack.title || '')}&artist=${encodeURIComponent(nextTrack.artist || '')}`)
+              .then(r => r.ok ? r.json() : null)
+              .then(d => { if (d && d.streamUrl) this.resolvedCache.set(nextTrack.id, d); })
+              .catch(() => {});
+          }
+        }
+      } catch (_) {}
+    }, 500);
     this._userInitiatedPlay = !this._internalAdvance;
     this._internalAdvance = false;
     const isMobileOrAndroid = (typeof window !== 'undefined') && (

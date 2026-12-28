@@ -106,6 +106,7 @@ class RushtifyMediaService : MediaLibraryService() {
     private var sharedCacheFactory: CacheDataSource.Factory? = null
     private var crossfadePlayer: ExoPlayer? = null
     private var crossfadeInProgress = false
+    private var crossfadeReadyStarted = false
     private var crossfadeTargetIndex = C.INDEX_UNSET
     private var crossfadeStartMs = 0L
     private var crossfadeDurMs = 5000L
@@ -119,15 +120,26 @@ class RushtifyMediaService : MediaLibraryService() {
                 cancelCrossfadeBlend(restoreVol = true)
                 return
             }
-            val elapsed = (android.os.SystemClock.elapsedRealtime() - crossfadeStartMs).coerceAtLeast(0L)
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            if (!crossfadeReadyStarted) {
+                if (cp.playbackState == Player.STATE_READY || (nowMs - crossfadeStartMs) >= 2500L) {
+                    crossfadeReadyStarted = true
+                    crossfadeStartMs = nowMs
+                } else {
+                    mainHandler.postDelayed(this, 50L)
+                    return
+                }
+            }
+            val elapsed = (nowMs - crossfadeStartMs).coerceAtLeast(0L)
             val progress = (elapsed.toFloat() / crossfadeDurMs.coerceAtLeast(1000L)).coerceIn(0f, 1f)
             val theta = progress * (Math.PI / 2.0)
-            // Equal-power trigonometric crossfade: last 5s fade-out + first 5s fade-in simultaneously
+            // Equal-power trigonometric crossfade: outgoing fade-out + incoming fade-in simultaneously
             player.volume = kotlin.math.cos(theta).toFloat().coerceIn(0f, 1f)
             cp.volume = kotlin.math.sin(theta).toFloat().coerceIn(0f, 1f)
 
             val outgoingEnded = player.playbackState == Player.STATE_ENDED
-            if (progress >= 1f || outgoingEnded) {
+            val outgoingSilent = crossfadeReadyStarted && progress >= 0.45f && stemProcessor.currentLufs < -44.0
+            if (progress >= 1f || outgoingEnded || outgoingSilent) {
                 val targetIdx = crossfadeTargetIndex
                 val handoffPos = cp.currentPosition.coerceAtLeast(0L)
                 cancelCrossfadeBlend(restoreVol = false)
@@ -147,6 +159,7 @@ class RushtifyMediaService : MediaLibraryService() {
     private fun cancelCrossfadeBlend(restoreVol: Boolean = true) {
         mainHandler.removeCallbacks(crossfadeRampRunnable)
         crossfadeInProgress = false
+        crossfadeReadyStarted = false
         crossfadeTargetIndex = C.INDEX_UNSET
         crossfadeArmed = false
         try {
@@ -164,7 +177,7 @@ class RushtifyMediaService : MediaLibraryService() {
         val factory = sharedCacheFactory ?: return
         if (nextIndex !in 0 until player.mediaItemCount) return
         val nextItem = player.getMediaItemAt(nextIndex)
-        val dur = durationMs.coerceIn(1000L, 12000L)
+        val dur = durationMs.coerceIn(1000L, 20000L)
         try {
             val cp = ExoPlayer.Builder(this)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
@@ -172,6 +185,7 @@ class RushtifyMediaService : MediaLibraryService() {
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build()
             cp.volume = 0f
+            cp.skipSilenceEnabled = config.silenceSkip
             cp.setMediaItem(nextItem)
             cp.prepare()
             cp.play()
@@ -179,6 +193,7 @@ class RushtifyMediaService : MediaLibraryService() {
             crossfadeTargetIndex = nextIndex
             crossfadeDurMs = dur
             crossfadeStartMs = android.os.SystemClock.elapsedRealtime()
+            crossfadeReadyStarted = false
             crossfadeInProgress = true
             crossfadeArmed = true
             mainHandler.removeCallbacks(crossfadeRampRunnable)
@@ -231,7 +246,7 @@ class RushtifyMediaService : MediaLibraryService() {
                         if (cfMs > 0L && remain <= cfMs + 3000L) {
                             nextDelay = 500L
                         }
-                        if (cfMs > 0L && !crossfadeInProgress && dur > cfMs * 2 && remain in 300L..cfMs && p.hasNextMediaItem()) {
+                        if (cfMs > 0L && !crossfadeInProgress && dur > cfMs + 4000L && remain in 300L..cfMs && p.hasNextMediaItem()) {
                             startCrossfadeBlend(p.nextMediaItemIndex, remain)
                         } else if (!crossfadeInProgress && crossfadeArmed && pos < 2000L) {
                             crossfadeArmed = false
@@ -674,6 +689,7 @@ class RushtifyMediaService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setLoadControl(loadControl)
             .build()
+            .apply { skipSilenceEnabled = config.silenceSkip }
     }
 
     /** Resolver inti yang dipanggil ExoPlayer setiap kali butuh stream baru. */
@@ -870,6 +886,9 @@ class RushtifyMediaService : MediaLibraryService() {
             silenceSkip = newConfig.silenceSkip,
             lowPower = screenOff
         )
+        if (::player.isInitialized) {
+            player.skipSilenceEnabled = newConfig.silenceSkip
+        }
         val sizeChanged = cacheBytes != newConfig.cacheSizeMb.coerceIn(100, 1024) * 1024L * 1024L
         if (sizeChanged) buildCache(newConfig.cacheSizeMb)
 
