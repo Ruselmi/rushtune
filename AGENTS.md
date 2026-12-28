@@ -82,6 +82,8 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 
 | OpenCode (Muse) | Web promosi baru `docs/` (index.html, styles.css, script.js, favicon, og-image) meniru struktur metrolist.cc — folder baru, tidak menyentuh file agen lain yang sedang modified | 10:20 | SELESAI — terverifikasi di browser lokal (hero/showcase/tab/dialog unduh + daftar aset GitHub), di-commit & di-push, GitHub Pages diaktifkan dari `/docs` |
 
+| OpenCode (Muse Ember) | `layer.md` baru di root — dokumen konsep Dewan 1.000 Layer Satu Memori Bersama (penjelasan + penjabaran isi setiap kelompok/range layer) | 17:38 | berjalan |
+
 **Aturan tabel**: satu baris per klaim aktif; tulis `SELESAI hh:mm` bila rampung. Jangan menghapus
 baris milik agen lain.
 

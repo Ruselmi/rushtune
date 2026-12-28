@@ -1064,6 +1064,7 @@ class MainActivity : AppCompatActivity() {
             // beri waktu cukup agar engine Rust yang menjawab (bukan fallback).
             // /api/search bisa lambat saat cold start (TLS/DNS pertama di engine).
             conn.readTimeout = if (path.startsWith("/api/search")) 30000
+            else if (path.startsWith("/api/download")) 180000
             else if (path.startsWith("/api/charts") || path.startsWith("/api/trending") || path.startsWith("/api/account/playlists") || path.startsWith("/api/stream") || path.startsWith("/api/proxy-audio")) 25000
             else 15000
             conn.requestMethod = request.method ?: "GET"
@@ -1452,71 +1453,18 @@ class MainActivity : AppCompatActivity() {
             }
 
             // --- ANDROID OFFLINE DOWNLOADS API ---
-            path.startsWith("/api/download") && !path.startsWith("/api/downloads") -> {
-                val qId = url.getQueryParameter("id") ?: ""
-                val qTitle = url.getQueryParameter("title") ?: "Unknown Title"
-                val qArtist = url.getQueryParameter("artist") ?: "Unknown Artist"
-                val qDuration = url.getQueryParameter("duration") ?: ""
-                val qThumbnail = url.getQueryParameter("thumbnail") ?: ""
-                val qStreamUrl = url.getQueryParameter("stream_url") ?: ""
-
-                val rawDl = prefs.getString("rushtify_offline_downloads", "[]") ?: "[]"
-                val dlArr = try { JSONArray(rawDl) } catch (_: Exception) { JSONArray() }
-                
-                // Check if already in list
-                var exists = false
-                for (i in 0 until dlArr.length()) {
-                    if (dlArr.optJSONObject(i)?.optString("id") == qId) {
-                        exists = true
-                        break
-                    }
-                }
-                if (!exists && qId.isNotBlank()) {
-                    val trackObj = JSONObject().apply {
-                        put("id", qId)
-                        put("title", qTitle)
-                        put("artist", qArtist)
-                        put("duration", qDuration)
-                        put("thumbnail", qThumbnail)
-                        put("file_size", 4613734) // ~4.4 MB virtual cached
-                        put("has_lyrics", true)
-                        put("stream_url", qStreamUrl)
-                        put("download_date", System.currentTimeMillis())
-                    }
-                    dlArr.put(trackObj)
-                    prefs.edit().putString("rushtify_offline_downloads", dlArr.toString()).apply()
-                }
-
-                val respObj = JSONObject().apply {
-                    put("status", "success")
-                    put("file_name", "$qId.mp3")
-                    put("file_size", 4613734)
-                    put("has_lyrics", true)
-                }
-                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(respObj.toString().toByteArray()))
-            }
-
-            path.startsWith("/api/downloads/delete") -> {
-                val qId = url.getQueryParameter("id") ?: ""
-                val rawDl = prefs.getString("rushtify_offline_downloads", "[]") ?: "[]"
-                val dlArr = try { JSONArray(rawDl) } catch (_: Exception) { JSONArray() }
-                val newArr = JSONArray()
-                for (i in 0 until dlArr.length()) {
-                    val item = dlArr.optJSONObject(i) ?: continue
-                    if (item.optString("id") != qId) {
-                        newArr.put(item)
-                    }
-                }
-                prefs.edit().putString("rushtify_offline_downloads", newArr.toString()).apply()
-                val resp = JSONObject().apply { put("status", "deleted"); put("id", qId) }.toString()
-                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
-            }
-
-            path.startsWith("/api/downloads") -> {
-                val rawDl = prefs.getString("rushtify_offline_downloads", "[]") ?: "[]"
-                val dlArr = try { JSONArray(rawDl) } catch (_: Exception) { JSONArray() }
-                val resp = JSONObject().apply { put("downloads", dlArr) }.toString()
-                WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
+            // Dulu blok ini MEMALSUKAN unduhan: hanya mencatat ke SharedPreferences
+            // (file_size virtual), tidak pernah menulis file audio — sehingga
+            // folder Download kosong, cache Folder Musik kosong, dan playback
+            // offline tidak benar-benar offline. Sekarang /api/download*
+            // diteruskan ke engine Rust nyata (langkah 1 handleApiRequest)
+            // yang menulis file .webm/.lrc ke folder Music/RushTune publik.
+            // Bila engine tidak hidup, balas error jujur (jangan palsu sukses).
+            path.startsWith("/api/download") || path.startsWith("/api/downloads") -> {
+                val resp = JSONObject().apply {
+                    put("error", "Mesin unduhan belum siap. Buka kembali aplikasi lalu coba unduh lagi.")
+                }.toString()
+                WebResourceResponse("application/json", "UTF-8", 503, "Service Unavailable", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
             }
 
             // --- ANDROID ROOM PARTY IN-MEMORY P2P API ---
@@ -2701,7 +2649,8 @@ class MainActivity : AppCompatActivity() {
         if (loginActivityActive) return
         if (::webView.isInitialized && webViewAlive) {
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
-            webView.pauseTimers()
+            // JANGAN pauseTimers: timer JS (fade crossfade web 25 ms) harus tetap jalan
+            // agar tidak ada jeda sepersekian detik saat pindah aplikasi.
         }
     }
 
@@ -2716,7 +2665,8 @@ class MainActivity : AppCompatActivity() {
                 webView.clearCache(false)
                 webView.freeMemory()
             } catch (_: Exception) {}
-            webView.pauseTimers()
+            // JANGAN pauseTimers: timer JS (fade crossfade web 25 ms) harus tetap jalan
+            // agar tidak ada jeda sepersekian detik saat pindah aplikasi.
         }
         // Jangan hancurkan WebView saat pindah aplikasi agar posisi UI/tab tidak reset ke Home.
         // ExoPlayer + engine tetap hidup di :audio.
@@ -3010,14 +2960,14 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "0.4.4"
-        } catch (_: Exception) { "0.4.4" }
+            pi.versionName ?: "0.4.4.4.2"
+        } catch (_: Exception) { "0.4.4.4.2" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode
             else @Suppress("DEPRECATION") pi.versionCode.toLong()
-        } catch (_: Exception) { 12L }
+        } catch (_: Exception) { 16L }
 
         private fun currentArchLabel(): String {
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty().lowercase()

@@ -8,6 +8,11 @@
 
     import { PlayerCore } from '../player-core.js';
 
+    import { initDownloads } from './downloads.js';
+
+    import { initPowerSave } from './power-save.js';
+    import { createLibrary } from './library.js';
+
     import { renderChordSVG, transposeChord, CHORD_DATABASE } from '../chords-engine.js';
 
     import { InstrumentStudio } from '../instrument-studio.js';
@@ -957,7 +962,7 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       if (!container || !track) return;
 
-      statusEl.textContent = 'Mencari versi lirik yang serupa...';
+      if (statusEl) statusEl.textContent = 'Mencari versi lirik yang serupa...';
 
       container.style.display = 'block';
 
@@ -3099,161 +3104,31 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     }
 
-    // 4. Download Feature with Multi-Queue, Circular Progress & xN Badge
-    const downloadQueue = [];
-    let isProcessingDownloads = false;
+    // Koleksi dibuat SEBELUM antrean unduhan agar callback invalidasi
+    // (setLibItemsNull) bisa memanggil _lib.invalidate() dengan aman.
+    const _libEarly = createLibrary({
+      player: () => (typeof player !== 'undefined' ? player : window.player),
+      switchView: (...a) => (typeof switchView === 'function' ? switchView(...a) : undefined),
+      showToast: (...a) => (typeof showToast === 'function' ? showToast(...a) : undefined),
+      handleTrackClick: (...a) => (typeof handleTrackClick === 'function' ? handleTrackClick(...a) : undefined),
+      openPlaylistView: (...a) => (typeof openPlaylistView === 'function' ? openPlaylistView(...a) : false),
+      openArtistProfile: (...a) => (typeof openArtistProfile === 'function' ? openArtistProfile(...a) : undefined),
+      openAlbumView: (...a) => (typeof openAlbumView === 'function' ? openAlbumView(...a) : undefined),
+    });
+    const _lib = _libEarly;
+    const renderLibrary = _lib.renderLibrary;
 
-    function queueDownloadTrack(track) {
-      if (!track || !track.id) return;
-      if (downloadQueue.some(t => t.id === track.id)) {
-        showToast(`"${track.title}" sudah ada di antrean unduhan.`);
-        return;
-      }
-      downloadQueue.push(track);
-      if (typeof window.prefetchOfflineLyrics === 'function') {
-        try { window.prefetchOfflineLyrics(track); } catch (_) {}
-      }
-      updateDownloadQueueUI();
-      showToast(`Ditambahkan ke antrean: "${track.title}" (${downloadQueue.length} antrean)`);
-      processNextDownload();
-    }
-
-    function updateDownloadQueueUI(activeProgressPercent = 0) {
-      const qLen = downloadQueue.length;
-      const currentTrack = downloadQueue[0];
-
-      // Update semua tombol download di tabel, panggung, dan dock
-      document.querySelectorAll('.btn-dock-download, #icon-nav-downloads, #btnDownloadsNav, #btnLyricsDownload, #btnMobileDockDl, .btn-dl').forEach(btn => {
-        let badge = btn.querySelector('.download-queue-badge');
-        let circleSvg = btn.querySelector('.download-circle-svg');
-
-        if (qLen > 0) {
-          if (!badge && !btn.classList.contains('btn-dl')) {
-            badge = document.createElement('span');
-            badge.className = 'download-queue-badge';
-            btn.appendChild(badge);
-          }
-          if (badge) {
-            badge.textContent = `x${qLen}`;
-            badge.style.display = 'block';
-          }
-
-          if (!circleSvg) {
-            circleSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            circleSvg.setAttribute('class', 'download-circle-svg');
-            circleSvg.setAttribute('viewBox', '0 0 36 36');
-            circleSvg.innerHTML = `
-              <circle class="download-circle-track" cx="18" cy="18" r="15.915"></circle>
-              <circle class="download-circle-bar" cx="18" cy="18" r="15.915"></circle>
-            `;
-            btn.classList.add('download-progress-wrap');
-            btn.appendChild(circleSvg);
-          }
-          const bar = circleSvg.querySelector('.download-circle-bar');
-          if (bar) {
-            const offset = Math.max(0, Math.min(100, 100 - activeProgressPercent));
-            bar.style.strokeDashoffset = offset;
-          }
-        } else {
-          if (badge) badge.style.display = 'none';
-          if (circleSvg) circleSvg.remove();
-          btn.classList.remove('download-progress-wrap');
-        }
-      });
-
-      // Update counter unduhan di sidebar
-      const dlCountEl = document.getElementById('downloadCount');
-      if (dlCountEl && qLen > 0) dlCountEl.textContent = `+${qLen}`;
-
-      // Update kotak khusus antrean unduhan di halaman Unduhan (#view-downloads)
-      const activeBox = document.getElementById('downloadActiveBox');
-      if (activeBox) {
-        if (qLen > 0 && currentTrack) {
-          const pct = Math.max(0, Math.min(100, Math.round(activeProgressPercent || 0)));
-          activeBox.style.display = 'block';
-          const pctEl = document.getElementById('downloadActivePct');
-          const titleEl = document.getElementById('downloadActiveTitle');
-          const artistEl = document.getElementById('downloadActiveArtist');
-          const fillEl = document.getElementById('downloadActiveFill');
-          const qListEl = document.getElementById('downloadActiveQueueList');
-          if (pctEl) pctEl.textContent = `${pct}%`;
-          if (titleEl) titleEl.textContent = currentTrack.title || '-';
-          if (artistEl) artistEl.textContent = currentTrack.artist || '-';
-          if (fillEl) fillEl.style.width = `${pct}%`;
-          if (qListEl) {
-            const waiting = downloadQueue.slice(1);
-            qListEl.textContent = waiting.length
-              ? `Menunggu (${waiting.length}): ${waiting.slice(0, 3).map(t => t.title || '-').join(', ')}${waiting.length > 3 ? '...' : ''}`
-              : '';
-          }
-        } else {
-          activeBox.style.display = 'none';
-        }
-      }
-    }
-
-    async function processNextDownload() {
-      if (isProcessingDownloads || downloadQueue.length === 0) return;
-      isProcessingDownloads = true;
-      const track = downloadQueue[0];
-
-      let currentPct = 12;
-      updateDownloadQueueUI(currentPct);
-      const progressTimer = setInterval(() => {
-        if (currentPct < 90) {
-          currentPct += Math.floor(Math.random() * 8) + 4;
-          updateDownloadQueueUI(currentPct);
-        }
-      }, 300);
-
-      try {
-        let streamParam = '';
-        if (window.player && player.resolvedCache && player.resolvedCache.has(track.id)) {
-          const cached = player.resolvedCache.get(track.id);
-          if (cached && cached.streamUrl) {
-            streamParam = `&stream_url=${encodeURIComponent(cached.streamUrl)}`;
-          }
-        }
-        const customDir = (() => { try { return localStorage.getItem('rushtune_download_dir') || ''; } catch (_) { return ''; } })();
-        const dirParam = customDir ? `&download_dir=${encodeURIComponent(customDir)}` : '';
-        const res = await fetch(`/api/download?id=${encodeURIComponent(track.id)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}&duration=${encodeURIComponent(track.duration || '')}&thumbnail=${encodeURIComponent(track.thumbnail || '')}${streamParam}${dirParam}`);
-        clearInterval(progressTimer);
-        updateDownloadQueueUI(100);
-
-        const data = await res.json();
-        if (data.file_name) {
-          const lrcNotice = data.has_lyrics ? ' + Lirik .lrc tersimpan!' : '';
-          const mb = ((data.file_size || 0) / (1024*1024)).toFixed(1);
-          if (typeof window.rushtifyInvalidateDownloads === 'function') window.rushtifyInvalidateDownloads();
-          if (window.player && typeof player.refreshDownloadedIndex === 'function') player.refreshDownloadedIndex();
-          _libItems = null;
-          showToast(`Berhasil diunduh: "${track.title}" (${mb} MB)${lrcNotice} — tersimpan di Unduhan & Koleksi`);
-          await loadDownloads(true);
-          if (typeof renderLibrary === 'function') renderLibrary();
-          if (typeof window.renderFavoritesCollageHub === 'function') window.renderFavoritesCollageHub();
-          downloadQueue.shift();
-        } else {
-          const errDetail = data.error || 'Server tidak dapat mengekstrak stream audio YouTube.';
-          showToast(`Gagal unduh "${track.title}": ${errDetail} (Bisa dicoba lagi)`, 4000);
-          console.error(`[Download Failure] "${track.title}":`, errDetail);
-          downloadQueue.shift();
-        }
-      } catch (err) {
-        clearInterval(progressTimer);
-        showToast(`Gagal unduh "${track.title}": Masalah jaringan (${err.message})`, 4000);
-        downloadQueue.shift();
-      } finally {
-        isProcessingDownloads = false;
-        updateDownloadQueueUI(0);
-        if (downloadQueue.length > 0) {
-          setTimeout(processNextDownload, 500);
-        }
-      }
-    }
-
-    async function downloadTrack(track) {
-      queueDownloadTrack(track);
-    }
+    // 4. Download Feature — antrean di core/downloads.js (initDownloads)
+    const _dl = initDownloads({
+      player,
+      showToast,
+      getLibItemsRef: () => null,
+      setLibItemsNull: () => { if (typeof _lib !== 'undefined') _lib.invalidate(); },
+      loadDownloads: (...a) => loadDownloads(...a),
+      renderLibrary: () => { if (typeof renderLibrary === 'function') renderLibrary(); },
+    });
+    const queueDownloadTrack = _dl.queueDownloadTrack;
+    const downloadTrack = (...a) => _dl.downloadTrack(...a);
 
     async function loadDownloads(forceRefresh = false) {
       window.loadDownloads = loadDownloads;
@@ -4491,7 +4366,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       });
       document.getElementById(`view-${viewName}`)?.classList.add('active');
       window.dispatchEvent(new CustomEvent('rushtify:viewchange', { detail: { view: viewName } }));
-      if (viewName === 'library') { _libItems = null; }
+      if (viewName === 'library') { _lib.invalidate(); }
       if (viewName === 'downloads' && typeof loadDownloads === 'function') { loadDownloads(true); }
 
       // Page transition animation
@@ -4655,177 +4530,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       }
     }
 
-    // --- Koleksi (Library): chip filter + pin favorit + sortir + auto-playlists ---
-    let _libFilter = 'all';
-    let _libItems = null;
-    async function _libFetchItems() {
-      const items = [];
-      const safeJson = async (url, fallback) => {
-        try { const r = await fetch(url); return r.ok ? await r.json() : fallback; } catch (_) { return fallback; }
-      };
-      const [pls, favs, dls] = await Promise.all([
-        safeJson('/api/db/playlists', []),
-        safeJson('/api/db/favorites', []),
-        safeJson('/api/downloads', { downloads: [] }),
-      ]);
-      const memPls = (window.player && Array.isArray(player.playlists)) ? player.playlists : [];
-      const mergedPls = new Map();
-      (Array.isArray(pls) ? pls : []).forEach(p => { if (p && p.id) mergedPls.set(p.id, p); });
-      memPls.forEach(mp => {
-        if (!mp || !mp.id) return;
-        const dbp = mergedPls.get(mp.id);
-        const memLen = Array.isArray(mp.tracks) ? mp.tracks.length : 0;
-        const dbLen = dbp ? (dbp.track_count || 0) : 0;
-        mergedPls.set(mp.id, Object.assign({}, dbp || {}, mp, { track_count: Math.max(dbLen, memLen) }));
-      });
-      mergedPls.forEach(p => {
-        items.push({ kind: 'playlist', id: 'pl:' + p.id, title: p.name || 'Playlist', sub: `${p.track_count || 0} lagu`, raw: p });
-      });
-      const favRaw = Array.isArray(favs) ? favs : (favs.tracks || favs.favorites || []);
-      // DB favorites memakai track_id (bukan id) — normalisasi agar lagu/pin muncul di Koleksi
-      const favList = favRaw.map(t => (t && t.id) ? t : (t ? { ...t, id: t.track_id || t.id || '' } : t));
-      favList.forEach(t => {
-        if (t && t.id) items.push({ kind: 'song', id: t.id, title: t.title || '-', sub: t.artist || '-', raw: t });
-      });
-      const dlList = (dls && dls.downloads) || (Array.isArray(dls) ? dls : []);
-      dlList.forEach(d => {
-        const id = d.id || d.track_id || '';
-        if (id || d.file_name) items.push({ kind: 'download', id: id || ('dl:' + (d.file_name || Math.random())), title: d.title || d.file_name || '-', sub: d.artist || 'Unduhan', raw: d });
-      });
-      const seenAlbum = new Set();
-      const seenArtist = new Set();
-      favList.forEach(t => {
-        if (t && t.artist) {
-          const ak = String(t.artist).toLowerCase();
-          if (!seenArtist.has(ak)) { seenArtist.add(ak); items.push({ kind: 'artist', id: 'ar:' + t.artist, title: t.artist, sub: 'Artis', raw: t }); }
-        }
-        const alb = t && (t.album || '');
-        if (alb) {
-          const key = (alb + '|' + (t.artist || '')).toLowerCase();
-          if (!seenAlbum.has(key)) { seenAlbum.add(key); items.push({ kind: 'album', id: 'al:' + key, title: alb, sub: t.artist || '-', raw: t }); }
-        }
-      });
-      return items;
-    }
-    function _libPlayCount(it) {
-      try { return (player.playCounts && it.raw && it.raw.id && player.playCounts[it.raw.id]) || 0; } catch (_) { return 0; }
-    }
-    async function renderLibrary() {
-      const listEl = document.getElementById('libraryList');
-      const pinnedEl = document.getElementById('libraryPinned');
-      const autoEl = document.getElementById('libraryAutoPlaylists');
-      if (!listEl) return;
-      // Auto-playlist cards (statis)
-      if (autoEl && !autoEl.children.length) {
-        const autos = [
-          { label: 'Cache', sub: 'Lagu terunduh', icon: '⬇', grad: 'linear-gradient(135deg,#0f766e,#0d9488)', act: () => switchView('downloads') },
-          { label: 'Top Played', sub: 'Paling sering diputar', icon: '🔥', grad: 'linear-gradient(135deg,#9a3412,#ea580c)', act: () => { const s = document.getElementById('librarySort'); if (s) s.value = 'played'; _libFilter = 'song'; renderLibrary(); } },
-          { label: 'Favorit', sub: 'Disukai Anda', icon: '♥', grad: 'linear-gradient(135deg,#15803d,#22c55e)', act: () => switchView('favorites') },
-          { label: 'Baru Diputar', sub: 'Dari riwayat putar', icon: '🕘', grad: 'linear-gradient(135deg,#4338ca,#6366f1)', act: () => switchView('history') },
-        ];
-        autos.forEach(a => {
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = 'lib-auto-card';
-          card.style.background = a.grad;
-          card.innerHTML = `<span class="lib-auto-icon">${a.icon}</span><span class="lib-auto-meta"><strong>${a.label}</strong><small>${a.sub}</small></span>`;
-          card.addEventListener('click', a.act);
-          autoEl.appendChild(card);
-        });
-      }
-      if (!_libItems) {
-        listEl.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:10px;">Memuat koleksi…</div>';
-        try { _libItems = await _libFetchItems(); } catch (_) { _libItems = []; }
-      }
-      const makeLibCard = (it, idxBadge) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'lib-item-card';
-        const thumbUrl = it.raw && (it.raw.thumbnail || it.raw.cover_url || '');
-        const kindLabel = it.kind === 'playlist' ? 'Playlist' : it.kind === 'album' ? 'Album' : it.kind === 'artist' ? 'Artis' : it.kind === 'download' ? 'Unduhan' : 'Lagu';
-        const iconMap = { playlist: '♫', album: '◉', artist: '♪', download: '⬇', song: '▶' };
-        const thumb = document.createElement('span');
-        thumb.className = 'lib-item-thumb lib-thumb-' + it.kind;
-        if (thumbUrl) {
-          const img = document.createElement('img');
-          img.src = thumbUrl;
-          img.alt = '';
-          img.loading = 'lazy';
-          img.onerror = () => { thumb.textContent = iconMap[it.kind] || '♪'; };
-          thumb.appendChild(img);
-        } else {
-          thumb.textContent = idxBadge ? String(idxBadge) : (iconMap[it.kind] || '♪');
-        }
-        const text = document.createElement('span');
-        text.className = 'lib-item-text';
-        const nm = document.createElement('span');
-        nm.className = 'lib-item-title';
-        nm.textContent = it.title;
-        const sub = document.createElement('span');
-        sub.className = 'lib-item-sub';
-        sub.textContent = it.sub;
-        text.append(nm, sub);
-        const pill = document.createElement('span');
-        pill.className = 'lib-kind-pill';
-        pill.textContent = kindLabel;
-        card.append(thumb, text, pill);
-        return card;
-      };
-      // Pin favorit di atas
-      if (pinnedEl) {
-        const favs = _libItems.filter(i => i.kind === 'song').slice(0, 6);
-        pinnedEl.innerHTML = '';
-        if (!favs.length) {
-          pinnedEl.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:6px 0;">Belum ada favorit terpin.</div>';
-        } else {
-          favs.forEach((it, idx) => {
-            const card = makeLibCard(it, idx + 1);
-            card.addEventListener('click', () => {
-              if (typeof handleTrackClick === 'function') handleTrackClick(it.raw, _libItems.filter(x => x.kind === 'song').map(x => x.raw), idx);
-            });
-            pinnedEl.appendChild(card);
-          });
-        }
-      }
-      // Daftar utama sesuai filter + sortir
-      const sortMode = (document.getElementById('librarySort') || {}).value || 'recent';
-      let view = _libItems.filter(it => _libFilter === 'all' || it.kind === _libFilter);
-      if (sortMode === 'az') view = [...view].sort((a, b) => String(a.title).localeCompare(String(b.title)));
-      if (sortMode === 'played') view = [...view].sort((a, b) => _libPlayCount(b) - _libPlayCount(a));
-      listEl.innerHTML = '';
-      if (!view.length) {
-        listEl.innerHTML = `<div style="color:var(--text-muted);font-size:12px;padding:10px;">Tidak ada item ${_libFilter === 'podcast' ? 'podcast' : 'pada kategori ini'}.</div>`;
-        return;
-      }
-      const songRaws = view.filter(i => i.kind === 'song' || i.kind === 'download').map(i => i.raw);
-      view.forEach(it => {
-        const card = makeLibCard(it);
-        card.addEventListener('click', () => {
-          if (it.kind === 'playlist') {
-            if (typeof openPlaylistView === 'function') openPlaylistView(it.raw.id);
-            else showToast(`Playlist "${it.title}"`);
-          } else if (it.kind === 'artist') {
-            openArtistProfile(it.title);
-          } else if (it.kind === 'album') {
-            openAlbumView(it.title, it.raw.artist || '');
-          } else if (typeof handleTrackClick === 'function') {
-            handleTrackClick(it.raw, songRaws.length ? songRaws : [it.raw], Math.max(0, songRaws.indexOf(it.raw)));
-          } else {
-            player.setQueue([it.raw], 0);
-          }
-        });
-        listEl.appendChild(card);
-      });
-    }
-    document.getElementById('libraryChipsRow')?.addEventListener('click', (e) => {
-      const chip = e.target.closest('.lib-chip');
-      if (!chip) return;
-      document.querySelectorAll('#libraryChipsRow .lib-chip').forEach(c => c.classList.toggle('active', c === chip));
-      _libFilter = chip.dataset.lib || 'all';
-      _libItems = null;
-      renderLibrary();
-    });
-    document.getElementById('librarySort')?.addEventListener('change', () => renderLibrary());
+    // (Koleksi kini diinisialisasi di bagian unduhan — lihat _libEarly di atas.)
 
     // --- Pencarian: tab Online / Lokal (Unduhan) ---
     let _searchSource = 'online';
@@ -8179,7 +7884,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           if (!nm) { showToast('Isi nama playlist dulu'); quickInp.focus(); return; }
           const newPl = player.createPlaylist(nm, '');
           const added = player.addTrackToPlaylist(newPl.id, targetTrackForPlaylist);
-          _libItems = null;
+          _lib.invalidate();
           closeModals();
           refreshSidebars();
           if (typeof renderLibrary === 'function') renderLibrary();
@@ -8201,7 +7906,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           btn.innerHTML = `<span style="display:flex;align-items:center;gap:8px;">${Icons.playlist(14)} ${pl.name}</span><span style="opacity: 0.6;">${(pl.tracks || []).length} lagu</span>`;
           btn.addEventListener('click', () => {
             const added = player.addTrackToPlaylist(pl.id, targetTrackForPlaylist);
-            _libItems = null;
+            _lib.invalidate();
             closeModals();
             refreshSidebars();
             if (typeof renderLibrary === 'function') renderLibrary();
@@ -24793,53 +24498,10 @@ lyricsEngine.onNoLyrics = async (track) => {
     };
   })();
 
-  // ===== SUPER POWER SAVE + CACHE UI + NON-DUPLICATE BOTTOM MORE MENU =====
-  window.RushtifyPowerSave = {
-    active: false,
-    enter() {
-      this.active = true;
-      try { player?.enterSuperPowerSave?.(); } catch (_) {}
-    },
-    exit() {
-      this.active = false;
-      try { player?.exitSuperPowerSave?.(); } catch (_) {}
-    }
-  };
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) window.RushtifyPowerSave.enter();
-    else window.RushtifyPowerSave.exit();
-  });
+  // ===== SUPER POWER SAVE + CACHE UI (modul: core/power-save.js) =====
+  const _powerSave = initPowerSave({ player, escapeHtml });
+  const refreshCacheStatsUi = _powerSave.refreshCacheStatsUi;
 
-  async function refreshCacheStatsUi() {
-    if (!player || typeof player.getCacheStats !== 'function') return;
-    const sumEl = document.getElementById('cacheStatsSummary');
-    const listEl = document.getElementById('fixedCacheList');
-    const st = await player.getCacheStats();
-    const mb = (b) => (Number(b || 0) / (1024 * 1024)).toFixed(1);
-    if (sumEl) {
-      sumEl.textContent = `Cache Sementara: ${mb(st.tempBytes)} MB / ${mb(st.tempLimitBytes)} MB (${st.tempCount} lagu) · Cache Tetap: ${st.fixedCount} lagu (${mb(st.fixedBytes)} MB, ambang ${st.fixedThreshold}x)`;
-    }
-    if (listEl) {
-      if (!st.fixedItems.length) {
-        listEl.innerHTML = '<div style="font-size:11.5px;color:var(--text-muted);padding:4px 0;">Belum ada lagu di Cache Tetap (akan terisi otomatis setelah diputar 3–5x).</div>';
-      } else {
-        listEl.innerHTML = st.fixedItems.map(it => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);font-size:12px;">
-            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(it.title || it.id)} <span style="color:var(--text-muted);">· ${escapeHtml(it.artist || '')} (${mb(it.size)} MB)</span></span>
-            <button type="button" class="action-btn btn-del-fixed-cache" data-cache-id="${escapeHtml(it.id)}" style="padding:3px 8px;font-size:11px;">Hapus</button>
-          </div>
-        `).join('');
-        listEl.querySelectorAll('.btn-del-fixed-cache').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            await player.deleteCachedTrack(btn.dataset.cacheId);
-            showToast('Lagu dihapus dari Cache Tetap');
-            refreshCacheStatsUi();
-          });
-        });
-      }
-    }
-  }
-  window.refreshCacheStatsUi = refreshCacheStatsUi;
 
   (function wireCacheAndBottomMenu() {
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };

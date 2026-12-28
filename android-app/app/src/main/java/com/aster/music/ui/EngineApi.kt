@@ -195,14 +195,9 @@ object EngineApi {
 
     suspend fun downloadTrack(t: Track): Boolean = io {
         if (t.id.isBlank() && t.title.isBlank()) return@io false
-        val body = JSONObject().apply {
-            put("id", t.id)
-            put("title", t.title)
-            put("artist", t.artist)
-            put("thumbnail", t.thumbnail)
-        }
-        val res = postJson("/api/download", body, 60000)
-        res.isNotBlank() && !res.contains("\"error\"")
+        val path = "/api/download?id=" + enc(t.id) + "&title=" + enc(t.title) + "&artist=" + enc(t.artist) + "&duration=" + enc(t.duration) + "&thumbnail=" + enc(t.thumbnail)
+        val res = getRaw(path, 180000)
+        res.contains("file_name") && !res.contains("error")
     }
 
     suspend fun createPlaylist(name: String, description: String = ""): String = io {

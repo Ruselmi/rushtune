@@ -29,6 +29,7 @@ if (typeof window !== 'undefined') {
 }
 
 import { NativeAudioElement } from './hybrid-audio.js';
+import { attachCrossfadeEngine, cancelCrossfade, crossfadeTrigger } from './crossfade-engine.js';
 
 export class PlayerCore {
   constructor(options = {}) {
@@ -187,6 +188,7 @@ export class PlayerCore {
 
     this.loadLibraryData();
     this.setupListeners();
+    attachCrossfadeEngine(this);
     try {
       window.addEventListener('rushtune:audiostatus', (e) => this.applyAudioStatus(e && e.detail));
     } catch (_) {}
@@ -473,126 +475,8 @@ export class PlayerCore {
   }
 
   async checkCrossfadeTrigger(curSec, durSec) {
-    if (this.hybrid) return;
-    if (!durSec || durSec <= 8 || this.crossfading) return;
-    const remaining = durSec - curSec;
-    const upcoming = this.getUpcomingTrackInfo();
-    if (!upcoming) return;
-
-    const rawX = this.settings.crossfadeSeconds !== undefined
-      ? this.settings.crossfadeSeconds
-      : (this.settings.crossfadeDuration !== undefined ? this.settings.crossfadeDuration : 15);
-    const xSec = Math.max(0, Math.min(20, Number(rawX) || 0));
-
-    const getAvgEnergy = () => {
-      if (!this.analyser) return null;
-      try {
-        const bins = new Uint8Array(this.analyser.frequencyBinCount);
-        this.analyser.getByteFrequencyData(bins);
-        let sum = 0;
-        for (let i = 0; i < bins.length; i++) sum += bins[i];
-        return bins.length ? sum / bins.length : null;
-      } catch (_) {
-        return null;
-      }
-    };
-
-    // Pre-warm secondary deck before end for 0ms Gapless / Crossfade readiness
-    if (remaining <= Math.max(12, xSec + 6) && this._prewarmedTrackId !== upcoming.track.id) {
-      this._prewarmedTrackId = upcoming.track.id;
-      this.resolveTrackUrlFast(upcoming.track).then(url => {
-        if (url && this._prewarmedTrackId === upcoming.track.id && !this.crossfading) {
-          this.crossfadeDeck.src = url;
-          this.crossfadeDeck.load();
-        }
-      }).catch(() => {});
-    }
-
-    const avgEnergyPre = remaining <= 18 ? getAvgEnergy() : (curSec < 10 ? getAvgEnergy() : null);
-    if (this.settings.skipSilenceEnabled !== false && avgEnergyPre !== null && avgEnergyPre < 3) {
-      this._silentTickCount = (this._silentTickCount || 0) + 1;
-      if (this._silentTickCount >= 2) {
-        if (curSec >= 0.5 && curSec < 10 && durSec > 20) {
-          this.audio.currentTime = Math.min(durSec - 1, curSec + 1.2);
-          this._silentTickCount = 0;
-          return;
-        }
-        if (durSec > 20 && remaining <= 18 && remaining > 0.6 && xSec <= 0) {
-          this._silentTickCount = 0;
-          this.next(false);
-          return;
-        }
-      }
-    } else {
-      this._silentTickCount = 0;
-    }
-    const earlyTrailingSilence = this.settings.skipSilenceEnabled !== false && avgEnergyPre !== null && avgEnergyPre < 3 && remaining > 0.6 && remaining <= 18 && durSec > 20;
-    if (xSec <= 0 || durSec <= xSec + 4 || (!earlyTrailingSilence && remaining > xSec) || remaining <= 0.2) return;
-
-    this.crossfading = true;
-    const initialVol = this.isMuted ? 0 : (this.audio.volume || 0.9);
-    const nextUrl = this.crossfadeDeck.src && this._prewarmedTrackId === upcoming.track.id
-      ? this.crossfadeDeck.src
-      : await this.resolveTrackUrlFast(upcoming.track);
-
-    if (!nextUrl || !this.isPlaying) {
-      this.crossfading = false;
-      return;
-    }
-
-    if (this.crossfadeDeck.src !== nextUrl) {
-      this.crossfadeDeck.src = nextUrl;
-    }
-    this.crossfadeDeck.currentTime = 0;
-    this.crossfadeDeck.volume = 0;
-    this.crossfadeDeck.play().catch(() => {});
-
-    const fadeStepMs = 25;
-    const steps = Math.max(20, Math.round((xSec * 1000) / fadeStepMs));
-    let curStep = 0;
-    if (this._crossfadeTimer) clearInterval(this._crossfadeTimer);
-
-    this._crossfadeTimer = setInterval(() => {
-      curStep++;
-      const progress = Math.min(1, curStep / steps);
-      // Equal-power trigonometric blend: outgoing music weakens smoothly while incoming rises
-      const theta = progress * (Math.PI / 2);
-      const outGain = Math.max(0, Math.cos(theta));
-      const inGain = Math.min(1, Math.sin(theta));
-      this.audio.volume = Math.max(0, initialVol * outGain);
-      this.crossfadeDeck.volume = Math.min(initialVol, initialVol * inGain);
-
-      const avgEnergyNow = progress >= 0.45 ? getAvgEnergy() : null;
-      const silentTailCut = avgEnergyNow !== null && avgEnergyNow < 3;
-      if (progress >= 1 || silentTailCut || !this.isPlaying) {
-        clearInterval(this._crossfadeTimer);
-        this._crossfadeTimer = null;
-        if (this.isPlaying) {
-          const handoffTime = this.crossfadeDeck.currentTime || 0;
-          try { this.crossfadeDeck.pause(); } catch (_) {}
-          this.queueIndex = upcoming.index;
-          this.currentTrack = this.cleanTrack(upcoming.track);
-          if (this.currentTrack.id) this.sessionPlayedIds.add(this.currentTrack.id);
-          this.recordTrackPlay(this.currentTrack);
-          this.submitListenBrainz(this.currentTrack, 'playing_now');
-          this.onTrackChange(this.currentTrack);
-          this.onQueueUpdate(this.queue, this.queueIndex);
-          this.updateMediaSession(this.currentTrack);
-          this.audio.src = nextUrl;
-          this.audio.volume = initialVol;
-          this.audio.currentTime = handoffTime;
-          this.audio.play().catch(() => {});
-          this.savePersistentQueue(false);
-          this.preloadNextInQueue();
-        } else {
-          try { this.crossfadeDeck.pause(); } catch (_) {}
-          this.audio.volume = initialVol;
-        }
-        this.crossfading = false;
-      }
-    }, fadeStepMs);
+    return crossfadeTrigger(this, curSec, durSec);
   }
-
   // --- OFFLINE CACHE STORAGE ---
   async getCacheStorage() {
     if ('caches' in window) {
@@ -2813,6 +2697,7 @@ export class PlayerCore {
   }
 
   pause() {
+    try { cancelCrossfade(this); } catch (_) {}
     if (!this.audio) return;
     if (!this.audio.paused) {
       this.audio.pause();
@@ -3740,6 +3625,7 @@ export class PlayerCore {
   }
 
   next(isManualSkip = true) {
+    try { cancelCrossfade(this); } catch (_) {}
     if (isManualSkip && this.currentTrack) {
       const cur = this.audio ? (this.audio.currentTime || 0) : 0;
       const dur = this.audio ? (this.audio.duration || 0) : 0;

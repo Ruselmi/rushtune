@@ -15,8 +15,8 @@ android {
         applicationId = "com.rushtune.musik"
         minSdk = 24
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.4.4.4.2"
+        versionCode = 17
+        versionName = "0.4.4.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -51,6 +51,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Varian rilis: SIGNED (pakai keystore.properties bila ada) atau
+            // UNSIGNED (-Punsigned). Nama file APK selalu berlabel jelas:
+            //   app-<abi>-signed-release.apk   /   app-<abi>-unsigned-release.apk
+            // (splits ABI memastikan hanya satu ABI per APK).
             val buildUnsigned = project.hasProperty("unsigned")
             val hasReleaseKey = !buildUnsigned && rootProject.file("keystore.properties").exists()
             signingConfig = when {
@@ -62,6 +66,19 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        // Alias eksplisit agar empat varian bisa dibangun dengan nama task jelas:
+        //   assembleArm64SignedRelease, assembleArm64UnsignedRelease,
+        //   assembleArm32SignedRelease, assembleArm32UnsignedRelease
+        // (diperlukan karena AGP membuang kata "Unsigned" dari nama task).
+        create("releaseUnsigned") {
+            initWith(getByName("release"))
+            // "Unsigned" di sini = build-type tanpa keystore rilis,
+            // tetapi tetap ditandatangani DEBUG key agar bisa dipasang
+            // sebagai APK mandiri. Tanda tangannya BERBEDA dari rilis
+            // terdaftar (CN=Ruselmi) — tidak bisa menimpa instalasi
+            // versi signed yang sudah terpasang (harus uninstall dulu).
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".beta"
@@ -85,6 +102,17 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    // Nama file APK eksplisit per varian (signed/unsigned) agar tidak tertukar.
+    applicationVariants.all {
+        val variantName = name
+        outputs.all {
+            val output = this as com.android.build.gradle.internal.api.ApkVariantOutputImpl
+            val abi = output.getFilter(com.android.build.gradle.internal.api.ApkVariantOutputImpl.ABI) ?: "universal"
+            val signedLabel = if (variantName.contains("unsigned", ignoreCase = true) || variantName == "release" && project.hasProperty("unsigned")) "unsigned" else "signed"
+            output.outputFileName = "rushtune-$abi-$signedLabel-$variantName.apk"
         }
     }
 

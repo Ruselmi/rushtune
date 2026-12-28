@@ -161,7 +161,7 @@ impl DatabaseManager {
 
     // --- FAVORITES ---
     pub fn get_favorites(&self) -> Result<Vec<FavoriteTrack>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare("SELECT track_id, title, artist, duration, thumbnail, added_at FROM favorites WHERE track_id != '' ORDER BY added_at DESC")?;
         let rows = stmt.query_map([], |row| {
             Ok(FavoriteTrack {
@@ -188,7 +188,7 @@ impl DatabaseManager {
         if track.added_at == 0 {
             track.added_at = current_timestamp();
         }
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "INSERT OR REPLACE INTO favorites (track_id, title, artist, duration, thumbnail, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![track.track_id, track.title, track.artist, track.duration, track.thumbnail, track.added_at],
@@ -197,7 +197,7 @@ impl DatabaseManager {
     }
 
     pub fn remove_favorite(&self, track_id: &str) -> Result<bool> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let count = conn.execute(
             "DELETE FROM favorites WHERE track_id = ?1",
             params![track_id],
@@ -206,7 +206,7 @@ impl DatabaseManager {
     }
 
     pub fn is_favorite(&self, track_id: &str) -> Result<bool> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare("SELECT COUNT(1) FROM favorites WHERE track_id = ?1")?;
         let count: i64 = stmt.query_row(params![track_id], |row| row.get(0))?;
         Ok(count > 0)
@@ -214,7 +214,7 @@ impl DatabaseManager {
 
     // --- HISTORY ---
     pub fn get_history(&self, limit: i64) -> Result<Vec<HistoryTrack>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare("SELECT id, track_id, title, artist, duration, thumbnail, played_at FROM history ORDER BY id DESC LIMIT ?1")?;
         let rows = stmt.query_map(params![limit], |row| {
             Ok(HistoryTrack {
@@ -244,7 +244,7 @@ impl DatabaseManager {
         thumbnail: &str,
     ) -> Result<()> {
         let now = current_timestamp();
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "INSERT INTO history (track_id, title, artist, duration, thumbnail, played_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![track_id, title, artist, duration, thumbnail, now],
@@ -253,14 +253,14 @@ impl DatabaseManager {
     }
 
     pub fn clear_history(&self) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute("DELETE FROM history", [])?;
         Ok(())
     }
 
     // --- PLAYLISTS ---
     pub fn get_playlists(&self) -> Result<Vec<Playlist>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare("
             SELECT p.id, p.name, p.description, p.cover_url, p.created_at,
                    (SELECT COUNT(1) FROM playlist_tracks pt WHERE pt.playlist_id = p.id) as track_count
@@ -314,7 +314,7 @@ impl DatabaseManager {
             cover_url.to_string()
         };
 
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
 
         if let Some(id) = requested_id.and_then(sanitize_client_playlist_id) {
             let existing = conn
@@ -371,7 +371,7 @@ impl DatabaseManager {
     }
 
     pub fn delete_playlist(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "DELETE FROM playlist_tracks WHERE playlist_id = ?1",
             params![id],
@@ -381,7 +381,7 @@ impl DatabaseManager {
     }
 
     pub fn get_playlist_tracks(&self, playlist_id: &str) -> Result<Vec<PlaylistTrack>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare(
             "
             SELECT playlist_id, track_id, title, artist, duration, thumbnail, added_at
@@ -414,7 +414,7 @@ impl DatabaseManager {
         if track.added_at == 0 {
             track.added_at = current_timestamp();
         }
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "INSERT OR REPLACE INTO playlist_tracks (playlist_id, track_id, title, artist, duration, thumbnail, added_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -434,7 +434,7 @@ impl DatabaseManager {
     /// Kosongkan daftar lagu satu playlist (dipakai sebelum menulis ulang
     /// hasil impor akun agar lagu yang sudah dihapus dari akun ikut hilang).
     pub fn clear_playlist_tracks(&self, playlist_id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "DELETE FROM playlist_tracks WHERE playlist_id = ?1",
             params![playlist_id],
@@ -451,7 +451,7 @@ impl DatabaseManager {
         description: &str,
         cover_url: &str,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "INSERT INTO playlists (id, name, description, cover_url, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5)
@@ -464,7 +464,7 @@ impl DatabaseManager {
         Ok(())
     }
     pub fn remove_playlist_track(&self, playlist_id: &str, track_id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "DELETE FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2",
             params![playlist_id, track_id],
@@ -474,7 +474,7 @@ impl DatabaseManager {
 
     // --- STATS ---
     pub fn get_stats(&self) -> Result<AppStats> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let favs: i64 = conn.query_row("SELECT COUNT(1) FROM favorites", [], |r| r.get(0))?;
         let pls: i64 = conn.query_row("SELECT COUNT(1) FROM playlists", [], |r| r.get(0))?;
         let hist: i64 = conn.query_row("SELECT COUNT(1) FROM history", [], |r| r.get(0))?;
@@ -488,7 +488,7 @@ impl DatabaseManager {
 
     // --- SETTINGS ---
     pub fn get_setting(&self, key: &str) -> Result<Option<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare("SELECT value FROM settings WHERE key = ?1")?;
         let mut rows = stmt.query(params![key])?;
         if let Some(row) = rows.next()? {
@@ -500,7 +500,7 @@ impl DatabaseManager {
     }
 
     pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
             params![key, value],
@@ -509,14 +509,14 @@ impl DatabaseManager {
     }
 
     pub fn delete_setting(&self, key: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute("DELETE FROM settings WHERE key = ?1", params![key])?;
         Ok(())
     }
 
     /// Semua setting yang key-nya diawali `prefix`, mis. "track_speed:".
     pub fn get_all_settings_with_prefix(&self, prefix: &str) -> Result<Vec<(String, String)>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn.prepare("SELECT key, value FROM settings WHERE key LIKE ?1")?;
         let rows = stmt.query_map(params![format!("{}%", prefix)], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))

@@ -102,106 +102,16 @@ class RushtifyMediaService : MediaLibraryService() {
 
     private var lastPrefetchKey = ""
     private var lastPrefetchSourceId = ""
-    private var crossfadeArmed = false
-    private var sharedCacheFactory: CacheDataSource.Factory? = null
-    private var crossfadePlayer: ExoPlayer? = null
-    private var crossfadeInProgress = false
-    private var crossfadeReadyStarted = false
-    private var crossfadeTargetIndex = C.INDEX_UNSET
-    private var crossfadeStartMs = 0L
-    private var crossfadeDurMs = 5000L
     private var errorRetryKey = ""
     private var errorRetryCount = 0
-
-    private val crossfadeRampRunnable = object : Runnable {
-        override fun run() {
-            if (!crossfadeInProgress || !::player.isInitialized) return
-            val cp = crossfadePlayer ?: run {
-                cancelCrossfadeBlend(restoreVol = true)
-                return
-            }
-            val nowMs = android.os.SystemClock.elapsedRealtime()
-            if (!crossfadeReadyStarted) {
-                if (cp.playbackState == Player.STATE_READY || (nowMs - crossfadeStartMs) >= 2500L) {
-                    crossfadeReadyStarted = true
-                    crossfadeStartMs = nowMs
-                } else {
-                    mainHandler.postDelayed(this, 25L)
-                    return
-                }
-            }
-            val elapsed = (nowMs - crossfadeStartMs).coerceAtLeast(0L)
-            val progress = (elapsed.toFloat() / crossfadeDurMs.coerceAtLeast(1000L)).coerceIn(0f, 1f)
-            val theta = progress * (Math.PI / 2.0)
-            // Equal-power trigonometric crossfade (40fps): musik lama melemah halus, musik baru naik halus tanpa jeda
-            player.volume = kotlin.math.cos(theta).toFloat().coerceIn(0f, 1f)
-            cp.volume = kotlin.math.sin(theta).toFloat().coerceIn(0f, 1f)
-
-            val outgoingEnded = player.playbackState == Player.STATE_ENDED
-            val outgoingSilent = crossfadeReadyStarted && progress >= 0.45f && stemProcessor.currentLufs < -44.0
-            if (progress >= 1f || outgoingEnded || outgoingSilent) {
-                val targetIdx = crossfadeTargetIndex
-                val handoffPos = cp.currentPosition.coerceAtLeast(0L)
-                cancelCrossfadeBlend(restoreVol = false)
-                if (targetIdx in 0 until player.mediaItemCount) {
-                    player.seekTo(targetIdx, handoffPos)
-                    player.volume = 1f
-                    player.play()
-                } else {
-                    player.volume = 1f
-                }
-                return
-            }
-            mainHandler.postDelayed(this, 25L)
-        }
-    }
-
-    private fun cancelCrossfadeBlend(restoreVol: Boolean = true) {
-        mainHandler.removeCallbacks(crossfadeRampRunnable)
-        crossfadeInProgress = false
-        crossfadeReadyStarted = false
-        crossfadeTargetIndex = C.INDEX_UNSET
-        crossfadeArmed = false
-        try {
-            crossfadePlayer?.stop()
-            crossfadePlayer?.release()
-        } catch (_: Throwable) {}
-        crossfadePlayer = null
-        if (restoreVol && ::player.isInitialized) {
-            try { player.volume = 1f } catch (_: Throwable) {}
-        }
-    }
-
-    private fun startCrossfadeBlend(nextIndex: Int, durationMs: Long) {
-        if (crossfadeInProgress || !::player.isInitialized) return
-        val factory = sharedCacheFactory ?: return
-        if (nextIndex !in 0 until player.mediaItemCount) return
-        val nextItem = player.getMediaItemAt(nextIndex)
-        val dur = durationMs.coerceIn(1000L, 20000L)
-        try {
-            val cp = ExoPlayer.Builder(this)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
-                .setHandleAudioBecomingNoisy(false)
-                .setWakeMode(C.WAKE_MODE_NETWORK)
-                .build()
-            cp.volume = 0f
-            cp.skipSilenceEnabled = config.silenceSkip
-            cp.setMediaItem(nextItem)
-            cp.prepare()
-            cp.play()
-            crossfadePlayer = cp
-            crossfadeTargetIndex = nextIndex
-            crossfadeDurMs = dur
-            crossfadeStartMs = android.os.SystemClock.elapsedRealtime()
-            crossfadeReadyStarted = false
-            crossfadeInProgress = true
-            crossfadeArmed = true
-            mainHandler.removeCallbacks(crossfadeRampRunnable)
-            mainHandler.postDelayed(crossfadeRampRunnable, 50L)
-        } catch (_: Throwable) {
-            cancelCrossfadeBlend(restoreVol = true)
-        }
-    }
+    // Mesin crossfade dipisah ke CrossfadeEngine.kt (handoff anti-jeda).
+    private val crossfadeEngine = CrossfadeEngine(
+        context = this,
+        handler = mainHandler,
+        playerSupplier = { if (::player.isInitialized) player else null },
+        configSupplier = { config },
+        lufsSupplier = { stemProcessor.currentLufs.toDouble() },
+    )
 
     private val progressTicker = object : Runnable {
         override fun run() {
@@ -240,18 +150,8 @@ class RushtifyMediaService : MediaLibraryService() {
                                 }
                             }
                         }
-                        // Automix / true 15s overlapping equal-power blend crossfade
-                        val remain = dur - pos
-                        val cfMs = if (cfg.automix && cfg.crossfadeSeconds > 0) (cfg.crossfadeSeconds * 1000L).coerceIn(1000L, 20000L) else 0L
-                        if (cfMs > 0L && remain <= cfMs + 3000L) {
-                            nextDelay = 500L
-                        }
-                        if (cfMs > 0L && !crossfadeInProgress && dur > cfMs + 4000L && remain in 300L..cfMs && p.hasNextMediaItem()) {
-                            startCrossfadeBlend(p.nextMediaItemIndex, remain)
-                        } else if (!crossfadeInProgress && crossfadeArmed && pos < 2000L) {
-                            crossfadeArmed = false
-                            p.volume = 1f
-                        }
+                        // Automix / true 15s overlapping equal-power blend crossfade (mesin di CrossfadeEngine.kt)
+                                                if (crossfadeEngine.tick(p)) nextDelay = 500L
                     }
                 }
             } catch (_: Throwable) {}
@@ -409,9 +309,9 @@ class RushtifyMediaService : MediaLibraryService() {
                         val pos = player.currentPosition
                         val remain = dur - pos
                         if (dur > 15_000L && remain in 400L..20_000L && player.hasNextMediaItem()) {
-                            if (config.automix && config.crossfadeSeconds > 0 && !crossfadeInProgress) {
-                                startCrossfadeBlend(player.nextMediaItemIndex, remain.coerceAtMost(config.crossfadeSeconds * 1000L))
-                            } else if (!crossfadeInProgress) {
+                            if (config.automix && config.crossfadeSeconds > 0 && !crossfadeEngine.isInProgress) {
+                                crossfadeEngine.start(player.nextMediaItemIndex, remain.coerceAtMost(config.crossfadeSeconds * 1000L))
+                            } else if (!crossfadeEngine.isInProgress) {
                                 player.seekToNextMediaItem()
                             }
                         }
@@ -666,7 +566,7 @@ class RushtifyMediaService : MediaLibraryService() {
             .setCache(simpleCache!!)
             .setUpstreamDataSourceFactory(resolvingFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        sharedCacheFactory = cacheFactory
+        crossfadeEngine.cacheFactory = cacheFactory
 
         val isUltraBit = config.wifiQuality == "ultrabit" || config.cellularQuality == "ultrabit"
         val sink = DefaultAudioSink.Builder(this)
@@ -776,14 +676,14 @@ class RushtifyMediaService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             errorRetryCount = 0
             errorRetryKey = ""
-            if (crossfadeInProgress && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
-                cancelCrossfadeBlend(restoreVol = true)
+            if (crossfadeEngine.isInProgress && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                crossfadeEngine.onAutoTransition(player)
             }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying && crossfadeInProgress) {
-                cancelCrossfadeBlend(restoreVol = true)
+            if (!isPlaying && crossfadeEngine.isInProgress) {
+                crossfadeEngine.cancel(restoreVol = true)
             }
         }
 
@@ -1039,7 +939,7 @@ class RushtifyMediaService : MediaLibraryService() {
 
     override fun onDestroy() {
         serviceInstance = null
-        cancelCrossfadeBlend(restoreVol = false)
+        crossfadeEngine.release()
         try { libExecutor.shutdownNow() } catch (_: Throwable) {}
         mainHandler.removeCallbacks(progressTicker)
         try { unregisterReceiver(screenReceiver) } catch (_: Throwable) {}

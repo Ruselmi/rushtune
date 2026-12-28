@@ -352,12 +352,8 @@ object RushtifyApi {
     }
 
     suspend fun downloadTrack(track: TrackItem): Boolean = withContext(Dispatchers.IO) {
-        val raw = httpPostJson("/api/download", JSONObject().apply {
-            put("id", track.id)
-            put("title", track.title)
-            put("artist", track.artist)
-            put("thumbnail", track.safeThumb)
-        }, timeoutMs = 60000)
-        raw.isNotBlank() && !raw.contains("\"error\"")
+        val e = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
+        val raw = httpGet("/api/download?id=" + e(track.id) + "&title=" + e(track.title) + "&artist=" + e(track.artist) + "&duration=" + e(track.duration) + "&thumbnail=" + e(track.safeThumb), timeoutMs = 180000)
+        raw.contains("file_name") && !raw.contains("error")
     }
 }

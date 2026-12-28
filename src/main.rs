@@ -5,6 +5,7 @@ mod ai_providers;
 mod chords;
 mod db;
 mod downloader;
+mod downloads_api;
 mod extras;
 mod innertube;
 mod lastfm;
@@ -793,6 +794,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_else(|| user_data_dir().join("downloads"))
     };
     let _ = fs::create_dir_all(&downloads_dir);
+    // Subfolder Favorit & Lokal di dalam folder unduhan utama (bukan di root).
+    let _ = fs::create_dir_all(downloads_dir.join(downloader::FAVORITES_SUBDIR));
+    let _ = fs::create_dir_all(downloads_dir.join(downloader::LOCAL_SUBDIR));
 
     let state = Arc::new(AppState {
         lyrics: LyricsEngineCore::new(),
@@ -1443,57 +1447,37 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
             send_json(
                 socket,
                 200,
-                &serde_json::json!({ "downloads": list, "count": list.len() }),
+                &downloads_api::downloads_list_json(&list),
             )
             .await;
         }
 
-        "/api/download" => {
+                "/api/download" => {
             let id = params.get("id").cloned().unwrap_or_default();
             let title = params.get("title").cloned().unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
             let duration = params.get("duration").cloned().unwrap_or_default();
             let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
             let stream_url = params.get("stream_url").map(|s| s.as_str());
-
             if id.is_empty() || title.is_empty() {
-                send_json(
-                    socket,
-                    400,
-                    &serde_json::json!({ "error": "Missing id or title parameter" }),
-                )
-                .await;
+                send_json(socket, 400, &serde_json::json!({ "error": "Missing id or title parameter" })).await;
                 return;
             }
-
-            let custom_dir = params
-                .get("download_dir")
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty() && !s.contains('%') && !s.starts_with('~'));
-            let temp_dl = custom_dir.map(downloader::Downloader::new);
-            let active_dl = temp_dl.as_ref().unwrap_or(&state.downloader);
-
-            match active_dl
-                .download_stream(
-                    &state.stream_client,
-                    Some(&state.lyrics),
-                    &id,
-                    &title,
-                    &artist,
-                    &duration,
-                    &thumbnail,
-                    stream_url,
-                )
-                .await
-            {
-                Ok(track) => send_json(socket, 200, &track).await,
-                Err(e) => {
-                    send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await
+            // Target unduhan (folder utama / custom / subfolder Favorit|Lokal)
+            // diputuskan bersama di downloads_api.rs agar desktop & Android sama.
+            let (active_dl, temp_dl) = downloads_api::resolve_download_target(&state.downloader, &params);
+            match active_dl.download_stream(&state.stream_client, Some(&state.lyrics), &id, &title, &artist, &duration, &thumbnail, stream_url).await {
+                Ok(track) => {
+                    if downloads_api::should_mirror(&params) {
+                        if let Some(tdl) = &temp_dl { let _ = state.downloader.mirror_from(tdl, &track.id); }
+                    }
+                    send_json(socket, 200, &track).await
                 }
+                Err(e) => { send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await }
             }
         }
 
-        "/api/downloads/delete" => {
+"/api/downloads/delete" => {
             let id = params.get("id").cloned().unwrap_or_default();
             let ok = state.downloader.delete_download(&id);
             send_json(socket, 200, &serde_json::json!({ "success": ok })).await;

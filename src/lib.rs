@@ -3,6 +3,7 @@ pub mod ai_providers;
 pub mod chords;
 pub mod db;
 pub mod downloader;
+pub mod downloads_api;
 pub mod extras;
 pub mod innertube;
 pub mod lastfm;
@@ -387,8 +388,29 @@ async fn run_rushtify_server_on(listener: TcpListener, db_dir: PathBuf) {
         }
     };
 
-    let downloads_dir = db_dir.join("downloads");
-    let _ = std::fs::create_dir_all(&downloads_dir);
+    // Folder unduhan PUBLIK (terlihat di pengelola file: Music/RushTune) agar
+    // file benar-benar muncul di folder Download/Music HP — bukan hanya di
+    // folder privat aplikasi. Bila folder publik gagal dibuat/ditulis
+    // (scoped storage), pakai folder privat lalu migrasikan file lama bila bisa.
+    let private_downloads_dir = db_dir.join("downloads");
+    let _ = std::fs::create_dir_all(&private_downloads_dir);
+    let downloads_dir = match downloader::public_downloads_dir() {
+        Some(pub_dir) if std::fs::create_dir_all(&pub_dir).is_ok() => {
+            let moved = downloader::migrate_downloads(&private_downloads_dir, &pub_dir);
+            if moved > 0 {
+                eprintln!("[RushTune] Migrasi {} file unduhan lama ke folder publik {:?}", moved, pub_dir);
+            }
+            // Subfolder Favorit & Lokal selalu tersedia di folder unduhan utama.
+            let _ = std::fs::create_dir_all(pub_dir.join(downloader::FAVORITES_SUBDIR));
+            let _ = std::fs::create_dir_all(pub_dir.join(downloader::LOCAL_SUBDIR));
+            pub_dir
+        }
+        _ => {
+            let _ = std::fs::create_dir_all(private_downloads_dir.join(downloader::FAVORITES_SUBDIR));
+            let _ = std::fs::create_dir_all(private_downloads_dir.join(downloader::LOCAL_SUBDIR));
+            private_downloads_dir
+        }
+    };
 
     let state = Arc::new(AppState {
         lyrics: LyricsEngineCore::new(),
@@ -2170,11 +2192,11 @@ async fn handle_request(
             send_json(
                 socket,
                 200,
-                &serde_json::json!({ "downloads": list, "count": list.len() }),
+                &crate::downloads_api::downloads_list_json(&list),
             )
             .await;
         }
-        "/api/download" => {
+                "/api/download" => {
             let id = params.get("id").cloned().unwrap_or_default();
             let title = params.get("title").cloned().unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
@@ -2182,35 +2204,24 @@ async fn handle_request(
             let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
             let stream_url = params.get("stream_url").map(|s| s.as_str());
             if id.is_empty() || title.is_empty() {
-                send_json(
-                    socket,
-                    400,
-                    &serde_json::json!({ "error": "Missing id or title parameter" }),
-                )
-                .await;
+                send_json(socket, 400, &serde_json::json!({ "error": "Missing id or title parameter" })).await;
                 return;
             }
-            match state
-                .downloader
-                .download_stream(
-                    &state.stream_client,
-                    Some(&state.lyrics),
-                    &id,
-                    &title,
-                    &artist,
-                    &duration,
-                    &thumbnail,
-                    stream_url,
-                )
-                .await
-            {
-                Ok(track) => send_json(socket, 200, &track).await,
-                Err(e) => {
-                    send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await
+            // Target unduhan (folder utama / custom / subfolder Favorit|Lokal)
+            // diputuskan bersama di downloads_api.rs agar desktop & Android sama.
+            let (active_dl, temp_dl) = crate::downloads_api::resolve_download_target(&state.downloader, &params);
+            match active_dl.download_stream(&state.stream_client, Some(&state.lyrics), &id, &title, &artist, &duration, &thumbnail, stream_url).await {
+                Ok(track) => {
+                    if crate::downloads_api::should_mirror(&params) {
+                        if let Some(tdl) = &temp_dl { let _ = state.downloader.mirror_from(tdl, &track.id); }
+                    }
+                    send_json(socket, 200, &track).await
                 }
+                Err(e) => { send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await }
             }
         }
-        "/api/downloads/delete" => {
+
+"/api/downloads/delete" => {
             let id = params.get("id").cloned().unwrap_or_default();
             let ok = state.downloader.delete_download(&id);
             send_json(socket, 200, &serde_json::json!({ "success": ok })).await;

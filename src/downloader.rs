@@ -1,4 +1,79 @@
 use crate::resolver;
+
+/// Nama subfolder di dalam folder unduhan untuk lagu Favorit (hasil auto-cache).
+pub const FAVORITES_SUBDIR: &str = "Favorit";
+/// Nama subfolder untuk lagu dari folder Musik Lokal pengguna (cache offline).
+pub const LOCAL_SUBDIR: &str = "Lokal";
+
+/// Folder unduhan publik yang terlihat pengguna di pengelola file HP/desktop.
+/// Android: /storage/emulated/0/Music/RushTune (tanpa izin ditolak scoped
+/// storage; bila gagal, pemanggil tetap memakai folder privat + migrasi).
+/// Desktop: ~/Music/RushTune.
+pub fn public_downloads_dir() -> Option<PathBuf> {
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.trim().is_empty() {
+            return Some(Path::new(&home).join("Music").join("RushTune"));
+        }
+    }
+    if let Ok(userprofile) = std::env::var("USERPROFILE") {
+        if !userprofile.trim().is_empty() {
+            return Some(Path::new(&userprofile).join("Music").join("RushTune"));
+        }
+    }
+    // Android: HOME/USERPROFILE biasanya kosong; pakai /storage/emulated/0.
+    let storage = Path::new("/storage/emulated/0");
+    if storage.exists() {
+        return Some(storage.join("Music").join("RushTune"));
+    }
+    None
+}
+
+/// Pindahkan file unduhan lama dari folder privat ke folder publik (sekali,
+/// best-effort) supaya lagu yang sudah terunduh langsung terlihat di
+/// folder Download/Music HP dan di Unduhan Offline.
+pub fn migrate_downloads(old_dir: &Path, new_dir: &Path) -> usize {
+    if old_dir == new_dir {
+        return 0;
+    }
+    let _ = fs::create_dir_all(new_dir);
+    let mut moved = 0usize;
+    let exts = ["webm", "mp3", "m4a", "flac", "ogg", "wav", "opus"];
+    let audio_exts: Vec<String> = exts.iter().map(|s| s.to_string()).collect();
+    let mut names: Vec<String> = Vec::new();
+    if let Ok(entries) = fs::read_dir(old_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let is_audio = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|x| audio_exts.iter().any(|a| a.eq_ignore_ascii_case(x)))
+                .unwrap_or(false);
+            let name = match path.file_name().and_then(|n| n.to_str()) {
+                Some(n) => n.to_string(),
+                None => continue,
+            };
+            if is_audio || name == "metadata.json" || name.ends_with(".lrc") || name.ends_with(".lyrics.json") {
+                names.push(name);
+            }
+        }
+    }
+    for name in names {
+        let src = old_dir.join(&name);
+        let dst = new_dir.join(&name);
+        if dst.exists() {
+            continue;
+        }
+        if fs::rename(&src, &dst).is_err() {
+            let _ = fs::copy(&src, &dst);
+            let _ = fs::remove_file(&src);
+        }
+        moved += 1;
+    }
+    moved
+}
 use crate::types::LyricDocument;
 use crate::LyricsEngineCore;
 use futures::StreamExt;
@@ -64,11 +139,17 @@ pub fn convert_doc_to_lrc(doc: &LyricDocument) -> String {
     out
 }
 
+#[derive(Clone)]
 pub struct Downloader {
     pub downloads_dir: PathBuf,
 }
 
 impl Downloader {
+    /// Klon murah (hanya path) untuk resolve_download_target di downloads_api.rs.
+    pub fn clone_downloader(&self) -> Self {
+        Self { downloads_dir: self.downloads_dir.clone() }
+    }
+
     pub fn new<P: AsRef<Path>>(dir: P) -> Self {
         let p = dir.as_ref().to_path_buf();
         if !p.exists() {
@@ -87,10 +168,20 @@ impl Downloader {
                 }
             }
         }
-        // Fallback: pindai file audio langsung di folder unduhan bila metadata.json kosong/belum sinkron
+        // Fallback: pindai file audio langsung di folder unduhan bila metadata.json kosong/belum sinkron.
+        // Subfolder Favorit/Lokal ikut dipindai supaya lagu favorit & lokal
+        // yang ter-cache di sana tetap muncul di Unduhan Offline/Koleksi.
         let mut known_files: std::collections::HashSet<String> =
             list.iter().map(|t| t.file_name.to_lowercase()).collect();
-        if let Ok(entries) = fs::read_dir(&self.downloads_dir) {
+        let mut scan_dirs: Vec<(PathBuf, Option<&'static str>)> = vec![(self.downloads_dir.clone(), None)];
+        for sub in [FAVORITES_SUBDIR, LOCAL_SUBDIR] {
+            let d = self.downloads_dir.join(sub);
+            if d.is_dir() {
+                scan_dirs.push((d, Some(if sub == FAVORITES_SUBDIR { "Favorit" } else { "Lokal" })));
+            }
+        }
+        for (scan_dir, scope) in scan_dirs {
+            if let Ok(entries) = fs::read_dir(&scan_dir) {
             let mut added = false;
             for entry in entries.flatten() {
                 let path = entry.path();
@@ -118,17 +209,26 @@ impl Downloader {
                     None => ("Musik Unduhan".to_string(), stem.trim().to_string()),
                 };
                 let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                // Lirik bisa sefolder dengan audio (subfolder Favorit/Lokal ikut dicek).
                 let lrc_name = format!("{}.lrc", stem);
-                let has_lyrics = self.downloads_dir.join(&lrc_name).exists();
+                let has_lyrics = scan_dir.join(&lrc_name).exists()
+                    || self.downloads_dir.join(&lrc_name).exists();
                 let id = format!("local_{}", fname.chars().filter(|c| c.is_alphanumeric()).take(16).collect::<String>());
                 known_files.insert(fname.to_lowercase());
+                // file_name memakai path relatif terhadap downloads_dir agar
+                // handler /downloads/<file> bisa membuka file di subfolder.
+                let rel_name = match scope {
+                    Some("Favorit") => format!("{}/{}", FAVORITES_SUBDIR, fname),
+                    Some("Lokal") => format!("{}/{}", LOCAL_SUBDIR, fname),
+                    _ => fname,
+                };
                 list.push(DownloadedTrack {
                     id,
                     title,
                     artist,
                     duration: String::new(),
                     thumbnail: String::new(),
-                    file_name: fname,
+                    file_name: rel_name,
                     file_size: size,
                     download_date: "Offline".to_string(),
                     has_lyrics,
@@ -139,8 +239,44 @@ impl Downloader {
             if added {
                 self.save_metadata(&list);
             }
+            }
         }
         list
+    }
+
+    /// Salin hasil unduhan dari folder custom (param download_dir) ke folder
+    /// unduhan utama + daftarkan di metadata.json utama. Tanpa ini, lagu yang
+    /// diunduh ke folder custom tidak pernah muncul di Unduhan Offline/Koleksi
+    /// dan tidak bisa diputar lewat /downloads/<file>.
+    pub fn mirror_from(&self, other: &Downloader, track_id: &str) -> bool {
+        let src_list = other.list_downloads();
+        let Some(track) = src_list.iter().find(|t| t.id == track_id).cloned() else {
+            return false;
+        };
+        let src_file = other.downloads_dir.join(&track.file_name);
+        let dst_file = self.downloads_dir.join(&track.file_name);
+        if track.file_name.contains('/') {
+            if let Some(parent) = dst_file.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+        }
+        if src_file.exists() && !dst_file.exists() {
+            if fs::copy(&src_file, &dst_file).is_err() {
+                return false;
+            }
+        }
+        if let Some(lrc) = &track.lyrics_file {
+            let s = other.downloads_dir.join(lrc);
+            let d = self.downloads_dir.join(lrc);
+            if s.exists() && !d.exists() {
+                let _ = fs::copy(&s, &d);
+            }
+        }
+        let mut current = self.list_downloads();
+        current.retain(|t| t.id != track.id);
+        current.insert(0, track);
+        self.save_metadata(&current);
+        true
     }
 
     pub fn save_metadata(&self, list: &[DownloadedTrack]) {
