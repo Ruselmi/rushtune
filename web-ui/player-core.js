@@ -125,8 +125,8 @@ export class PlayerCore {
       spotifyClientId: '',
       backendInstance: 'official',
       sponsorBlockEnabled: true,
-      crossfadeSeconds: 5,
-      crossfadeDuration: 5,
+      crossfadeSeconds: 15,
+      crossfadeDuration: 15,
       autoEqProfile: 'off',
       smartPrecacheNext: true,
       // Tahap 1 — Engine Audio Metrolist (native Android + desktop)

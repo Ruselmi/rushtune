@@ -1027,13 +1027,19 @@
 
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
 
-              <button id="localImportBtn" class="action-btn highlight" type="button">Impor File Musik</button>
+              <button id="localFolderBtn" class="action-btn highlight" type="button">Daftarkan Folder</button>
+
+              <button id="localImportBtn" class="action-btn" type="button">Impor File Musik</button>
+
+              <input type="file" id="localFolderInput" webkitdirectory directory multiple style="display:none;">
 
               <input type="file" id="localFileInput" accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus" multiple style="display:none;">
 
             </div>
 
           </div>
+
+          <div id="localRegisteredFolders" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"></div>
 
           <div id="localDeck" class="local-deck" aria-live="polite">
 

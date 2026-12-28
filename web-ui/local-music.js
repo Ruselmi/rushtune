@@ -631,6 +631,55 @@ function wireLocalUi() {
   if (importBtn && input) importBtn.addEventListener('click', () => input.click());
   if (input) input.addEventListener('change', () => { importFiles(input.files); input.value = ''; });
 
+  const FOLDERS_KEY = 'rushtune_local_folders';
+  const loadFolders = () => {
+    try { const arr = JSON.parse(localStorage.getItem(FOLDERS_KEY) || '[]'); return Array.isArray(arr) ? arr : []; } catch (_) { return []; }
+  };
+  const saveFolders = (arr) => {
+    try { localStorage.setItem(FOLDERS_KEY, JSON.stringify(arr)); } catch (_) {}
+  };
+  const renderFolders = () => {
+    const wrap = lel('localRegisteredFolders');
+    if (!wrap) return;
+    const folders = loadFolders();
+    wrap.innerHTML = '';
+    folders.forEach((f, idx) => {
+      const chip = document.createElement('span');
+      chip.className = 'filter-chip active';
+      chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;';
+      chip.innerHTML = `<span>${lesc(f.name)} (${f.count || 0})</span><button type="button" aria-label="Hapus folder" style="background:none;border:0;color:inherit;cursor:pointer;font-size:13px;line-height:1;">&times;</button>`;
+      chip.querySelector('button')?.addEventListener('click', () => {
+        const list = loadFolders();
+        list.splice(idx, 1);
+        saveFolders(list);
+        renderFolders();
+      });
+      wrap.appendChild(chip);
+    });
+  };
+  renderFolders();
+
+  const folderBtn = lel('localFolderBtn');
+  const folderInput = lel('localFolderInput');
+  if (folderBtn && folderInput) folderBtn.addEventListener('click', () => folderInput.click());
+  if (folderInput) {
+    folderInput.addEventListener('change', () => {
+      const files = Array.from(folderInput.files || []);
+      const audioFiles = files.filter(f => (f.type && f.type.startsWith('audio/')) || AUDIO_EXT_RE.test(f.name || ''));
+      if (files.length) {
+        const rel = files[0].webkitRelativePath || '';
+        const folderName = rel.split('/')[0] || 'Folder Musik';
+        const list = loadFolders().filter(x => x.name !== folderName);
+        list.unshift({ name: folderName, count: audioFiles.length, addedAt: Date.now() });
+        saveFolders(list.slice(0, 20));
+        renderFolders();
+      }
+      if (audioFiles.length) importFiles(audioFiles);
+      else showToast('Tidak ada file audio di folder tersebut.');
+      folderInput.value = '';
+    });
+  }
+
   const view = lel('view-local');
   if (view) {
     ['dragenter', 'dragover'].forEach(evt => view.addEventListener(evt, (e) => {
