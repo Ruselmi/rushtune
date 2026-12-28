@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -33,8 +36,8 @@ android {
         create("release") {
             val ksPropsFile = rootProject.file("keystore.properties")
             if (ksPropsFile.exists()) {
-                val props = java.util.Properties().apply {
-                    java.io.FileInputStream(ksPropsFile).use { load(it) }
+                val props = Properties().apply {
+                    FileInputStream(ksPropsFile).use { load(it) }
                 }
                 storeFile = file(props.getProperty("storeFile"))
                 storePassword = props.getProperty("storePassword")
