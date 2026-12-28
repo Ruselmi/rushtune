@@ -21202,12 +21202,12 @@ lyricsEngine.onNoLyrics = async (track) => {
       { id: 'minimal', name: 'Minimal (Tidak Ada Animasi)', value: 'minimal' }
     ],
     appIcons: [
-      { id: 'emerald', name: 'Emerald Neon', bg: '#08140d', fg: '#1ed760' },
-      { id: 'amoled', name: 'Obsidian AMOLED', bg: '#000000', fg: '#ffffff' },
-      { id: 'crimson', name: 'Crimson Pulse', bg: '#1c070c', fg: '#ff3b5c' },
-      { id: 'cyan', name: 'Cyber Cyan', bg: '#04151c', fg: '#00e5ff' },
-      { id: 'violet', name: 'Royal Violet', bg: '#14091f', fg: '#a855f7' },
-      { id: 'gold', name: 'Gold Vinyl', bg: '#1a1204', fg: '#f59e0b' }
+      { id: 'default', name: 'Emerald Neon', bg: '#08140d', fg: '#1ed760', fg2: '#10b981' },
+      { id: 'amoled', name: 'Obsidian AMOLED', bg: '#000000', fg: '#ffffff', fg2: '#a1a1aa' },
+      { id: 'crimson', name: 'Crimson Pulse', bg: '#1c070c', fg: '#ff3b5c', fg2: '#be123c' },
+      { id: 'cyan', name: 'Cyber Cyan', bg: '#04151c', fg: '#00e5ff', fg2: '#0284c7' },
+      { id: 'violet', name: 'Royal Violet', bg: '#14091f', fg: '#a855f7', fg2: '#6d28d9' },
+      { id: 'gold', name: 'Gold Vinyl', bg: '#1a1204', fg: '#f59e0b', fg2: '#b45309' }
     ],
     hexToRgb(hex) {
       const clean = String(hex || '').replace('#', '').trim();
@@ -21217,7 +21217,8 @@ lyricsEngine.onNoLyrics = async (track) => {
       return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
     },
     buildAppIconUri(icon) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="30" fill="${icon.bg}"/><circle cx="64" cy="64" r="46" fill="none" stroke="${icon.fg}" stroke-width="5" opacity="0.28"/><path d="M44 92V36h26c15 0 24 8 24 20 0 10-6 17-16 19l18 17H76L60 76h-4v16H44zm12-28h13c8 0 13-3 13-9s-5-8-13-8H56v17z" fill="${icon.fg}"/></svg>`;
+      const fg2 = icon.fg2 || icon.fg;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><rect width="108" height="108" rx="26" fill="${icon.bg}"/><circle cx="50" cy="50" r="42" fill="${icon.bg}" stroke="${icon.fg}" stroke-width="4.5"/><path d="M28 76V28h28c12 0 20 6 20 16 0 9-7 14-17 16l15 16H60L47 62h-7v14H28zm12-24h14c6 0 10-2 10-6s-4-6-10-6H40v12z" fill="${icon.fg}"/><circle cx="78" cy="27" r="3.8" fill="${icon.fg}"/><circle cx="84" cy="38" r="2.8" fill="${fg2}"/></svg>`;
       return 'data:image/svg+xml,' + encodeURIComponent(svg);
     },
     init() {
@@ -21260,7 +21261,8 @@ lyricsEngine.onNoLyrics = async (track) => {
 
       // App Icons
       const io = document.getElementById('appIconOptions');
-      const curIcon = localStorage.getItem('rushtify_app_icon') || 'emerald';
+      const rawCurIcon = (localStorage.getItem('rushtify_app_icon') || 'default').toLowerCase();
+      const curIcon = (rawCurIcon === 'emerald' || rawCurIcon === 'classic') ? 'default' : rawCurIcon;
       if (io) io.innerHTML = this.appIcons.map(ic => `
         <button type="button" class="app-icon-btn${curIcon === ic.id ? ' active' : ''}" data-app-icon="${ic.id}">
           <img src="${this.buildAppIconUri(ic)}" alt="${ic.name}" style="width:40px;height:40px;border-radius:10px;display:block;">
@@ -21382,15 +21384,21 @@ lyricsEngine.onNoLyrics = async (track) => {
       if (!silent) showToast(`Density: ${d.name}`);
     },
     setAppIcon(iconId, silent = false) {
-      const ic = this.appIcons.find(i => i.id === iconId);
+      const raw = String(iconId || 'default').toLowerCase();
+      const normId = (raw === 'emerald' || raw === 'classic' || raw === 'default') ? 'default' : raw;
+      const ic = this.appIcons.find(i => i.id === normId) || this.appIcons[0];
       if (!ic) return;
-      localStorage.setItem('rushtify_app_icon', iconId);
+      localStorage.setItem('rushtify_app_icon', ic.id);
       const uri = this.buildAppIconUri(ic);
       document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(link => { link.href = uri; });
       document.querySelectorAll('.brand-badge-logo img, .top-brand-logo-img, .mobile-top-bar img, img[alt*="RushTune"]').forEach(img => { img.src = uri; });
-      document.querySelectorAll('.app-icon-btn').forEach(b => b.classList.toggle('active', b.dataset.appIcon === iconId));
+      document.querySelectorAll('.app-icon-btn').forEach(b => b.classList.toggle('active', b.dataset.appIcon === ic.id));
+      document.querySelectorAll('#appIconGrid [data-icon-id]').forEach(b => b.classList.toggle('is-active', b.dataset.iconId === ic.id));
       if (!silent && window.AndroidApp && typeof window.AndroidApp.setAppIcon === 'function') {
-        try { window.AndroidApp.setAppIcon(iconId); } catch (_) {}
+        try { window.AndroidApp.setAppIcon(ic.id); } catch (_) {}
+      }
+      if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+        try { window.__TAURI__.core.invoke('set_app_icon', { iconId: ic.id }).catch(() => {}); } catch (_) {}
       }
       if (!silent) showToast(`Ikon aplikasi diubah ke ${ic.name}`);
     },
@@ -21410,6 +21418,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       }
     }
   };
+  window.ThemeManager = ThemeManager;
 
   // ===== WIDGETS & SHORTCUTS =====
   const WidgetManager = {

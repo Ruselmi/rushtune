@@ -508,8 +508,25 @@ export class PlayerCore {
       }).catch(() => {});
     }
 
-    const avgEnergyPre = remaining <= xSec + 4 ? getAvgEnergy() : null;
-    const earlyTrailingSilence = avgEnergyPre !== null && avgEnergyPre < 3 && remaining > 0.8 && remaining <= xSec + 4;
+    const avgEnergyPre = remaining <= 18 ? getAvgEnergy() : (curSec < 10 ? getAvgEnergy() : null);
+    if (this.settings.skipSilenceEnabled !== false && avgEnergyPre !== null && avgEnergyPre < 3) {
+      this._silentTickCount = (this._silentTickCount || 0) + 1;
+      if (this._silentTickCount >= 2) {
+        if (curSec >= 0.5 && curSec < 10 && durSec > 20) {
+          this.audio.currentTime = Math.min(durSec - 1, curSec + 1.2);
+          this._silentTickCount = 0;
+          return;
+        }
+        if (durSec > 20 && remaining <= 18 && remaining > 0.6 && xSec <= 0) {
+          this._silentTickCount = 0;
+          this.next(false);
+          return;
+        }
+      }
+    } else {
+      this._silentTickCount = 0;
+    }
+    const earlyTrailingSilence = this.settings.skipSilenceEnabled !== false && avgEnergyPre !== null && avgEnergyPre < 3 && remaining > 0.6 && remaining <= 18 && durSec > 20;
     if (xSec <= 0 || durSec <= xSec + 4 || (!earlyTrailingSilence && remaining > xSec) || remaining <= 0.2) return;
 
     this.crossfading = true;
@@ -3110,17 +3127,16 @@ export class PlayerCore {
     if (needsDsp) {
       this.ensureAudioContext();
     }
-    if (track.thumbnail) {
-      this.extractM3DynamicColors(track.thumbnail);
-    }
     const playSession = ++this.playCounter;
     this.activePlayId = playSession;
 
-    // Immediately stop previous audio when user switches tracks
-    try {
-      this.audio.pause();
-      this.audio.currentTime = 0;
-    } catch (_) {}
+    // Immediately stop previous audio when user switches tracks (skip on hybrid to avoid conflicting IPC)
+    if (!this.hybrid) {
+      try {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+      } catch (_) {}
+    }
 
     if (this._crossfadeTimer) {
       clearInterval(this._crossfadeTimer);
@@ -3152,13 +3168,19 @@ export class PlayerCore {
     }
 
     this.onTrackChange(track);
-    this.submitListenBrainz(track, 'playing_now');
-    this._updateDiscordPresence(track);
     this._scrobbledThisPlay = false;
-    this.savePersistentQueue(false);
-    this.fetchSponsorBlockSegments(track.id);
     this.updateMediaSession(track);
     this.onLoading(true);
+    setTimeout(() => {
+      if (this.activePlayId !== playSession) return;
+      try {
+        if (track.thumbnail) this.extractM3DynamicColors(track.thumbnail);
+        this.submitListenBrainz(track, 'playing_now');
+        this._updateDiscordPresence(track);
+        this.savePersistentQueue(false);
+        this.fetchSponsorBlockSegments(track.id);
+      } catch (_) {}
+    }, 120);
 
     if (typeof queueIndexHint === 'number' && queueIndexHint >= 0 && queueIndexHint < this.queue.length) {
       this.queueIndex = queueIndexHint;
@@ -3238,10 +3260,11 @@ export class PlayerCore {
     if (this.hybrid) {
       // Hybrid Media3: ExoPlayer (proses :audio) memutar antrean ini; <audio> hanya virtual.
       this.audio._setPendingPayload(this._hybridQueuePayload(true, 0));
+    } else {
+      try {
+        this.audio.pause();
+      } catch (_) {}
     }
-    try {
-      this.audio.pause();
-    } catch (_) {}
     this.audio.src = targetSrc;
     const playPromise = this.audio.play();
     if (playPromise !== undefined) {

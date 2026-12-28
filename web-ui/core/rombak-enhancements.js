@@ -1543,7 +1543,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 11. LYRICS BACKGROUND MODES (GRADIENT | COVER | CUSTOM COLOR)
+  // 11. LYRICS BACKGROUND MODES (6 MODES + BLUR + DIM + SWATCHES)
   // -------------------------------------------------------------------------
   function initLyricsBackgroundModes() {
     const overlay = document.getElementById('lyricsOverlay');
@@ -1551,12 +1551,21 @@
 
     const BG_MODE_KEY = 'rushtune_lyrics_bg_mode';
     const BG_COLOR_KEY = 'rushtune_lyrics_bg_color';
+    const BG_BLUR_KEY = 'rushtune_lyrics_bg_blur';
+    const BG_DIM_KEY = 'rushtune_lyrics_bg_dim';
+    const VALID_MODES = ['gradient', 'mesh', 'cover', 'vinyl', 'amoled', 'custom'];
+    const SWATCHES = ['#0b0f17', '#071a12', '#1f0a14', '#081726', '#170d29', '#000000'];
 
     const layer = document.createElement('div');
     layer.id = 'lyricsBgLayer';
     layer.className = 'lyrics-bg-layer';
     layer.innerHTML =
       '<div class="lyrics-bg-gradient"></div>' +
+      '<div class="lyrics-bg-mesh">' +
+        '<span class="lbg-orb lbg-orb-1"></span>' +
+        '<span class="lbg-orb lbg-orb-2"></span>' +
+        '<span class="lbg-orb lbg-orb-3"></span>' +
+      '</div>' +
       '<img id="lyricsBgCoverImg" class="lyrics-bg-cover-img" src="/icon-512.png" alt="">' +
       '<div class="lyrics-bg-scrim"></div>';
     overlay.insertBefore(layer, overlay.firstChild);
@@ -1568,18 +1577,37 @@
       const hero = document.getElementById('lyricsHeroCover');
       const src = (t && (t.thumbnail || t.cover)) || (hero && hero.getAttribute('src')) || '/icon-512.png';
       if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      const playing = !!(window.player && window.player.isPlaying);
+      overlay.classList.toggle('lbg-playing', playing);
     }
 
-    function applyBg(mode, color) {
-      const m = (mode === 'cover' || mode === 'custom') ? mode : 'gradient';
+    function applyBg(mode, color, blurPx, dimPct) {
+      const rawM = String(mode || localStorage.getItem(BG_MODE_KEY) || 'mesh');
+      const m = VALID_MODES.includes(rawM) ? rawM : 'gradient';
       const c = color || localStorage.getItem(BG_COLOR_KEY) || '#111827';
+      const bVal = blurPx !== undefined && blurPx !== null ? Number(blurPx) : Number(localStorage.getItem(BG_BLUR_KEY) ?? 24);
+      const blur = Math.max(0, Math.min(48, Number.isFinite(bVal) ? bVal : 24));
+      const dVal = dimPct !== undefined && dimPct !== null ? Number(dimPct) : Number(localStorage.getItem(BG_DIM_KEY) ?? 58);
+      const dim = Math.max(20, Math.min(90, Number.isFinite(dVal) ? dVal : 58));
+
       localStorage.setItem(BG_MODE_KEY, m);
       localStorage.setItem(BG_COLOR_KEY, c);
+      localStorage.setItem(BG_BLUR_KEY, String(blur));
+      localStorage.setItem(BG_DIM_KEY, String(dim));
+
       overlay.setAttribute('data-lyrics-bg', m);
       overlay.style.setProperty('--lyrics-custom-bg', c);
-      if (m === 'cover') syncBgCover();
+      overlay.style.setProperty('--lbg-blur', blur + 'px');
+      overlay.style.setProperty('--lbg-scrim-alpha', (dim / 100).toFixed(2));
+      if (m === 'cover' || m === 'vinyl') syncBgCover();
+
       document.querySelectorAll('[data-lbg-mode]').forEach(b => b.classList.toggle('is-active', b.getAttribute('data-lbg-mode') === m));
       document.querySelectorAll('.lbg-color-input').forEach(inp => { inp.value = c; });
+      document.querySelectorAll('.lbg-swatch').forEach(sw => sw.classList.toggle('is-active', sw.getAttribute('data-color') === c.toLowerCase()));
+      document.querySelectorAll('.lbg-blur-slider').forEach(s => { s.value = String(blur); });
+      document.querySelectorAll('.lbg-blur-val').forEach(v => { v.textContent = blur + 'px'; });
+      document.querySelectorAll('.lbg-dim-slider').forEach(s => { s.value = String(dim); });
+      document.querySelectorAll('.lbg-dim-val').forEach(v => { v.textContent = dim + '%'; });
     }
     window.applyLyricsBgMode = applyBg;
 
@@ -1587,26 +1615,54 @@
     if (heroTitle && typeof MutationObserver !== 'undefined') {
       new MutationObserver(syncBgCover).observe(heroTitle, { childList: true, characterData: true, subtree: true });
     }
+    setInterval(() => {
+      if (overlay.classList.contains('visible') && overlay.getAttribute('data-lyrics-bg') === 'vinyl') {
+        overlay.classList.toggle('lbg-playing', !!(window.player && window.player.isPlaying));
+      }
+    }, 1000);
 
     function buildControlBlock() {
+      const curColor = esc(localStorage.getItem(BG_COLOR_KEY) || '#111827');
+      const curBlur = Number(localStorage.getItem(BG_BLUR_KEY) ?? 24);
+      const curDim = Number(localStorage.getItem(BG_DIM_KEY) ?? 58);
       const box = document.createElement('div');
       box.className = 'lbg-control-block';
       box.innerHTML =
         '<div class="lbg-label">Latar Belakang Lirik</div>' +
         '<div class="lbg-pill-row">' +
           '<button type="button" class="lbg-pill" data-lbg-mode="gradient">Gradien</button>' +
-          '<button type="button" class="lbg-pill" data-lbg-mode="cover">Gambar Musik</button>' +
-          '<button type="button" class="lbg-pill" data-lbg-mode="custom">Warna Kustom</button>' +
+          '<button type="button" class="lbg-pill" data-lbg-mode="mesh">Aurora</button>' +
+          '<button type="button" class="lbg-pill" data-lbg-mode="cover">Gambar</button>' +
+          '<button type="button" class="lbg-pill" data-lbg-mode="vinyl">Vinyl</button>' +
+          '<button type="button" class="lbg-pill" data-lbg-mode="amoled">AMOLED</button>' +
+          '<button type="button" class="lbg-pill" data-lbg-mode="custom">Warna</button>' +
         '</div>' +
-        '<label class="lbg-color-row"><span>Pilih Warna Kustom</span><input type="color" class="lbg-color-input" value="' + esc(localStorage.getItem(BG_COLOR_KEY) || '#111827') + '"></label>';
+        '<label class="lbg-slider-row"><span>Blur</span><input type="range" class="lbg-blur-slider" min="0" max="48" value="' + curBlur + '"><em class="lbg-blur-val">' + curBlur + 'px</em></label>' +
+        '<label class="lbg-slider-row"><span>Gelap</span><input type="range" class="lbg-dim-slider" min="20" max="90" value="' + curDim + '"><em class="lbg-dim-val">' + curDim + '%</em></label>' +
+        '<div class="lbg-swatches">' +
+          SWATCHES.map(col => '<button type="button" class="lbg-swatch" data-color="' + col + '" style="background:' + col + ';" title="' + col + '"></button>').join('') +
+          '<input type="color" class="lbg-color-input" value="' + curColor + '" title="Pilih warna kustom">' +
+        '</div>';
       box.querySelectorAll('[data-lbg-mode]').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           applyBg(btn.getAttribute('data-lbg-mode'));
         });
       });
+      box.querySelectorAll('.lbg-swatch').forEach(sw => {
+        sw.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyBg('custom', sw.getAttribute('data-color'));
+        });
+      });
       box.querySelector('.lbg-color-input')?.addEventListener('input', (e) => {
         applyBg('custom', e.target.value);
+      });
+      box.querySelector('.lbg-blur-slider')?.addEventListener('input', (e) => {
+        applyBg(null, null, Number(e.target.value), null);
+      });
+      box.querySelector('.lbg-dim-slider')?.addEventListener('input', (e) => {
+        applyBg(null, null, null, Number(e.target.value));
       });
       return box;
     }
@@ -1625,7 +1681,12 @@
       subApp.appendChild(card);
     }
 
-    applyBg(localStorage.getItem(BG_MODE_KEY) || 'gradient', localStorage.getItem(BG_COLOR_KEY) || '#111827');
+    applyBg(
+      localStorage.getItem(BG_MODE_KEY) || 'mesh',
+      localStorage.getItem(BG_COLOR_KEY) || '#111827',
+      localStorage.getItem(BG_BLUR_KEY) ?? 24,
+      localStorage.getItem(BG_DIM_KEY) ?? 58
+    );
   }
 
   // -------------------------------------------------------------------------

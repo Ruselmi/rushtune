@@ -2753,14 +2753,15 @@ class MainActivity : AppCompatActivity() {
     // Native JavaScript Interface
     inner class AndroidBridge {
         @JavascriptInterface
-        fun setAppIcon(iconId: String) {
+        fun setAppIcon(iconId: String): Boolean {
             val prefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
             val prev = prefs.getString("app_icon_id", "default") ?: "default"
             val norm = when (iconId.lowercase()) {
                 "amoled", "crimson", "cyan", "violet", "gold" -> iconId.lowercase()
+                "emerald", "classic", "default" -> "default"
                 else -> "default"
             }
-            if (prev == norm) return
+            if (prev == norm) return true
             prefs.edit().putString("app_icon_id", norm).apply()
             val aliases = mapOf(
                 "default" to "com.aster.music.LauncherDefault",
@@ -2773,20 +2774,27 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 try {
                     val pm = packageManager
+                    val targetCls = aliases[norm] ?: return@runOnUiThread
+                    // Enable target alias FIRST so launcher never loses entry point
+                    pm.setComponentEnabledSetting(
+                        android.content.ComponentName(packageName, targetCls),
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP
+                    )
                     aliases.forEach { (id, cls) ->
-                        val state = if (id == norm) {
-                            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        } else {
-                            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                        if (id != norm) {
+                            pm.setComponentEnabledSetting(
+                                android.content.ComponentName(packageName, cls),
+                                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                android.content.pm.PackageManager.DONT_KILL_APP
+                            )
                         }
-                        pm.setComponentEnabledSetting(
-                            android.content.ComponentName(packageName, cls),
-                            state,
-                            android.content.pm.PackageManager.DONT_KILL_APP
-                        )
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    android.util.Log.w("RushTune", "setAppIcon failed: ${e.message}")
+                }
             }
+            return true
         }
 
         @JavascriptInterface

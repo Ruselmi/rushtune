@@ -12,7 +12,7 @@
       cropAlbumArt: false,
       hidePlayerThumb: false,
       swipeThumb: true,
-      appIcon: 'classic',
+      appIcon: 'default',
       lyricsAlign: 'center',
       lyricsFontSize: 22,
       lyricsLineHeight: 1.45,
@@ -65,14 +65,15 @@
       b.classList.toggle('is-active', b.dataset.value === (p.sliderStyle || 'default'));
     });
     document.querySelectorAll('#appIconGrid [data-icon-id]').forEach(b => {
-      b.classList.toggle('is-active', b.dataset.iconId === (p.appIcon || 'classic'));
+      const cur = (p.appIcon === 'classic' || p.appIcon === 'emerald') ? 'default' : (p.appIcon || 'default');
+      b.classList.toggle('is-active', b.dataset.iconId === cur);
     });
   }
 
   const initPrefs = Object.assign({
     liquidGlass: false, miniPlayerStyle: 'default', sliderStyle: 'default',
     cropAlbumArt: false, hidePlayerThumb: false, swipeThumb: true,
-    appIcon: 'classic', lyricsAlign: 'center', lyricsFontSize: 22,
+    appIcon: 'default', lyricsAlign: 'center', lyricsFontSize: 22,
     lyricsLineHeight: 1.45, lyricsGlow: true, lyricsAnim: 'fade'
   }, loadStylePrefs());
   applyStylePrefs(initPrefs);
@@ -123,11 +124,19 @@
       const b = e.target.closest('[data-icon-id]');
       if (!b) return;
       const iconId = b.dataset.iconId;
-      saveStylePrefs({ appIcon: iconId });
-      if (window.AndroidApp && typeof window.AndroidApp.setAppIcon === 'function') {
-        try { window.AndroidApp.setAppIcon(iconId); } catch (_) {}
+      const normId = (iconId === 'classic' || iconId === 'emerald') ? 'default' : iconId;
+      saveStylePrefs({ appIcon: normId });
+      if (window.ThemeManager && typeof window.ThemeManager.setAppIcon === 'function') {
+        window.ThemeManager.setAppIcon(normId);
+        return;
       }
-      if (typeof showToast === 'function') showToast('Ikon aplikasi dipilih: ' + iconId);
+      if (window.AndroidApp && typeof window.AndroidApp.setAppIcon === 'function') {
+        try { window.AndroidApp.setAppIcon(normId); } catch (_) {}
+      }
+      if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+        try { window.__TAURI__.core.invoke('set_app_icon', { iconId: normId }).catch(() => {}); } catch (_) {}
+      }
+      if (typeof showToast === 'function') showToast('Ikon aplikasi dipilih: ' + normId);
     });
   }
 })();

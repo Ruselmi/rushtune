@@ -327,6 +327,74 @@ fn find_engine() -> Option<PathBuf> {
     None
 }
 
+fn render_app_icon_rgba(icon_id: &str) -> Vec<u8> {
+    let (bg, fg): ([u8; 3], [u8; 3]) = match icon_id.to_ascii_lowercase().as_str() {
+        "amoled" => ([0, 0, 0], [255, 255, 255]),
+        "crimson" => ([28, 7, 12], [255, 59, 92]),
+        "cyan" => ([4, 21, 28], [0, 229, 255]),
+        "violet" => ([20, 9, 31], [168, 85, 247]),
+        "gold" => ([26, 18, 4], [245, 158, 11]),
+        _ => ([8, 20, 13], [30, 215, 96]),
+    };
+    let size = 64usize;
+    let mut buf = vec![0u8; size * size * 4];
+    for y in 0..size {
+        for x in 0..size {
+            let fx = (x as f32 + 0.5) / size as f32 * 100.0;
+            let fy = (y as f32 + 0.5) / size as f32 * 100.0;
+            let dx = fx - 50.0;
+            let dy = fy - 50.0;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist > 48.0 {
+                continue;
+            }
+            let mut r = bg[0];
+            let mut g = bg[1];
+            let mut b = bg[2];
+            let mut a = 255u8;
+            if dist > 46.5 {
+                let t = ((48.0 - dist) / 1.5).clamp(0.0, 1.0);
+                a = (t * 255.0) as u8;
+            }
+            // Outer neon ring
+            if (41.5..=46.0).contains(&dist) {
+                r = fg[0];
+                g = fg[1];
+                b = fg[2];
+            }
+            // Bold R glyph approximation
+            let in_stem = (28.0..=39.5).contains(&fx) && (27.0..=75.0).contains(&fy);
+            let in_top_bar = (28.0..=62.0).contains(&fx) && (27.0..=38.0).contains(&fy);
+            let in_mid_bar = (28.0..=62.0).contains(&fx) && (48.0..=58.0).contains(&fy);
+            let bd = ((fx - 58.0).powi(2) + (fy - 42.5).powi(2)).sqrt();
+            let in_bowl = fx >= 55.0 && (7.5..=15.5).contains(&bd);
+            let leg_line = (fx - 45.0) - (fy - 55.0) * 1.05;
+            let in_leg = fy >= 54.0 && fy <= 75.0 && fx >= 44.0 && fx <= 73.0 && leg_line.abs() <= 6.2;
+            // Two speed dots
+            let d1 = ((fx - 76.0).powi(2) + (fy - 27.0).powi(2)).sqrt();
+            let d2 = ((fx - 82.0).powi(2) + (fy - 37.5).powi(2)).sqrt();
+            if in_stem || in_top_bar || in_mid_bar || in_bowl || in_leg || d1 <= 3.5 || d2 <= 2.9 {
+                r = fg[0];
+                g = fg[1];
+                b = fg[2];
+            }
+            let idx = (y * size + x) * 4;
+            buf[idx] = r;
+            buf[idx + 1] = g;
+            buf[idx + 2] = b;
+            buf[idx + 3] = a;
+        }
+    }
+    buf
+}
+
+#[tauri::command]
+fn set_app_icon(window: tauri::WebviewWindow, icon_id: String) -> Result<(), String> {
+    let rgba = render_app_icon_rgba(&icon_id);
+    let img = tauri::image::Image::new_owned(rgba, 64, 64);
+    window.set_icon(img).map_err(|e| e.to_string())
+}
+
 fn spawn_engine(engine: &Path) -> std::io::Result<Child> {
     let mut cmd = Command::new(engine);
     // Folder kerja = folder engine supaya database & web-ui ditemukan konsisten.
@@ -368,6 +436,7 @@ fn main() {
     }
 
     let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![set_app_icon])
         .setup(move |app| {
             app.manage(Engine(Mutex::new(engine_child)));
 

@@ -401,6 +401,23 @@ class RushtifyMediaService : MediaLibraryService() {
         )
         stemProcessor.onSilenceDetected = { ms ->
             Log.d(TAG, "Silence terdeteksi ${ms} ms")
+            if (config.silenceSkip && ms >= 1400L) {
+                mainHandler.post {
+                    try {
+                        if (!::player.isInitialized || !player.isPlaying) return@post
+                        val dur = player.duration
+                        val pos = player.currentPosition
+                        val remain = dur - pos
+                        if (dur > 15_000L && remain in 400L..20_000L && player.hasNextMediaItem()) {
+                            if (config.automix && config.crossfadeSeconds > 0 && !crossfadeInProgress) {
+                                startCrossfadeBlend(player.nextMediaItemIndex, remain.coerceAtMost(config.crossfadeSeconds * 1000L))
+                            } else if (!crossfadeInProgress) {
+                                player.seekToNextMediaItem()
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+            }
         }
 
         buildCache(config.cacheSizeMb)
@@ -657,9 +674,9 @@ class RushtifyMediaService : MediaLibraryService() {
             .setEnableAudioTrackPlaybackParams(false)
             .setAudioProcessors(if (withDsp) arrayOf(stemProcessor) else emptyArray())
             .build()
-        // API 29+: 0 = non-offload (DSP aktif), 1 = Hardware Audio Offload preferred
+        // API 29+: 0 = non-offload (DSP / skipSilence aktif), 1 = Hardware Audio Offload preferred
         if (android.os.Build.VERSION.SDK_INT >= 29) {
-            sink.setOffloadMode(if (withDsp || !config.audioOffload) 0 else 1)
+            sink.setOffloadMode(if (withDsp || config.silenceSkip || !config.audioOffload) 0 else 1)
         }
         audioSink = sink
 
@@ -896,7 +913,7 @@ class RushtifyMediaService : MediaLibraryService() {
         if (needDsp != sinkUsesDsp || sizeChanged || forceRebuildSink) {
             rebuildPlayerKeepingPosition(needDsp)
         } else if (android.os.Build.VERSION.SDK_INT >= 29) {
-            audioSink?.setOffloadMode(if (needDsp || !newConfig.audioOffload) 0 else 1)
+            audioSink?.setOffloadMode(if (needDsp || newConfig.silenceSkip || !newConfig.audioOffload) 0 else 1)
         }
         Log.d(TAG, "AudioEngine config: cache=${newConfig.cacheSizeMb}MB wifi=${newConfig.wifiQuality} cellular=${newConfig.cellularQuality} dsp=$needDsp offload=${newConfig.audioOffload} autoSkip=${newConfig.autoSkipOnError}")
     }

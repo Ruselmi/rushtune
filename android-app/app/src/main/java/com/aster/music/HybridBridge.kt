@@ -222,8 +222,8 @@ class HybridBridge(
             JSONObject(payloadJson).optLong("seq", activeSeq + 1)
         } catch (_: Throwable) { activeSeq + 1 }
         activeSeq = seq
-        val c = controller
-        if (c == null) {
+        val ctrl = controller
+        if (ctrl == null) {
             // MediaController belum siap: simpan perintah terakhir agar dijalankan
             // begitu controller tersambung, bukan dibuang diam-diam.
             pendingPlay = payloadJson
@@ -231,46 +231,48 @@ class HybridBridge(
         }
         pendingPlay = null
         debouncedPlayRunnable?.let { main.removeCallbacks(it) }
-        val r = Runnable {
-            debouncedPlayRunnable = null
-            if (released || seq < activeSeq) return@Runnable
-            val ctrl = controller ?: return@Runnable
-            try {
-                val o = JSONObject(payloadJson)
-                val items = parseItems(o)
-                if (items.isEmpty()) return@Runnable
-                val index = o.optInt("index", 0).coerceIn(0, items.size - 1)
-                val pos = o.optLong("positionMs", 0L).coerceAtLeast(0L)
-                applyModes(ctrl, o.optString("repeat", "off"), o.optBoolean("shuffle", false))
-                targetVolume = o.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f)
-                val shouldPlay = o.optBoolean("play", true)
-                val speed = o.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
-                val wasPlaying = ctrl.isPlaying
-                val startNext: () -> Unit = {
-                    if (!released && seq >= activeSeq) {
-                        val c2 = controller
-                        if (c2 != null) {
-                            c2.setMediaItems(items, index, pos)
-                            c2.volume = if (shouldPlay && wasPlaying) 0.02f else targetVolume
-                            c2.playbackParameters = PlaybackParameters(speed, c2.playbackParameters.pitch)
-                            c2.prepare()
-                            c2.playWhenReady = shouldPlay
-                            if (shouldPlay) rampVolume(if (wasPlaying) 0.02f else 0.15f, targetVolume, 380L)
-                            push("track", force = true)
-                        }
-                    }
-                }
-                if (wasPlaying && shouldPlay) {
-                    rampVolume(ctrl.volume, 0.02f, 180L) { startNext() }
-                } else {
-                    startNext()
-                }
-            } catch (t: Throwable) {
-                Log.w(TAG, "hybridPlay: ${t.message}")
+        debouncedPlayRunnable = null
+        cancelVolumeRamp()
+        if (released || seq < activeSeq) return@onMain
+        try {
+            val o = JSONObject(payloadJson)
+            val items = parseItems(o)
+            if (items.isEmpty()) return@onMain
+            val index = o.optInt("index", 0).coerceIn(0, items.size - 1)
+            val pos = o.optLong("positionMs", 0L).coerceAtLeast(0L)
+            applyModes(ctrl, o.optString("repeat", "off"), o.optBoolean("shuffle", false))
+            targetVolume = o.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f)
+            val shouldPlay = o.optBoolean("play", true)
+            val speed = o.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
+            val targetId = items[index].mediaId
+            ctrl.volume = targetVolume
+            ctrl.playbackParameters = PlaybackParameters(speed, ctrl.playbackParameters.pitch)
+
+            // 0ms Fast-Path: gunakan item next/prev yang sudah di-buffer ExoPlayer
+            val nextIdx = ctrl.nextMediaItemIndex
+            val prevIdx = ctrl.previousMediaItemIndex
+            val fastNext = pos == 0L && ctrl.hasNextMediaItem() &&
+                nextIdx in 0 until ctrl.mediaItemCount &&
+                ctrl.getMediaItemAt(nextIdx).mediaId == targetId
+            val fastPrev = !fastNext && pos == 0L && ctrl.hasPreviousMediaItem() &&
+                prevIdx in 0 until ctrl.mediaItemCount &&
+                ctrl.getMediaItemAt(prevIdx).mediaId == targetId
+
+            if (fastNext) {
+                ctrl.seekToNextMediaItem()
+                ctrl.playWhenReady = shouldPlay
+            } else if (fastPrev) {
+                ctrl.seekToPreviousMediaItem()
+                ctrl.playWhenReady = shouldPlay
+            } else {
+                ctrl.setMediaItems(items, index, pos)
+                ctrl.prepare()
+                ctrl.playWhenReady = shouldPlay
             }
+            push("track", force = true)
+        } catch (t: Throwable) {
+            Log.w(TAG, "hybridPlay: ${t.message}")
         }
-        debouncedPlayRunnable = r
-        main.postDelayed(r, 75L)
     }
 
     /**
@@ -346,33 +348,23 @@ class HybridBridge(
     fun next() = onMain {
         val c = controller ?: return@onMain
         if (!c.hasNextMediaItem()) return@onMain
-        if (c.isPlaying) {
-            rampVolume(c.volume, 0.02f, 160L) {
-                val c2 = controller ?: return@rampVolume
-                if (c2.hasNextMediaItem()) {
-                    c2.seekToNextMediaItem()
-                    rampVolume(0.02f, targetVolume, 360L)
-                }
-            }
-        } else {
-            c.seekToNextMediaItem()
-        }
+        cancelVolumeRamp()
+        c.volume = targetVolume
+        c.seekToNextMediaItem()
+        c.play()
+        push("track", force = true)
     }
 
     fun prev() = onMain {
         val c = controller ?: return@onMain
+        cancelVolumeRamp()
+        c.volume = targetVolume
         if (c.currentPosition > 3000L || !c.hasPreviousMediaItem()) {
             c.seekTo(0L)
-        } else if (c.isPlaying) {
-            rampVolume(c.volume, 0.02f, 160L) {
-                val c2 = controller ?: return@rampVolume
-                if (c2.hasPreviousMediaItem()) {
-                    c2.seekToPreviousMediaItem()
-                    rampVolume(0.02f, targetVolume, 360L)
-                }
-            }
         } else {
             c.seekToPreviousMediaItem()
+            c.play()
+            push("track", force = true)
         }
     }
 
