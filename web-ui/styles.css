@@ -501,12 +501,12 @@ body {
               visibility 0.18s ease;
 }
 .pro-modal.entering,
-.full-video-overlay.entering,
-.lyrics-overlay.entering {
+.pro-modal.leaving {
   opacity: 0;
-  transform: scale(0.95);
+  transform: translate(-50%, -50%) scale(0.95);
 }
-.pro-modal.leaving,
+.full-video-overlay.entering,
+.lyrics-overlay.entering,
 .full-video-overlay.leaving,
 .lyrics-overlay.leaving {
   opacity: 0;
@@ -20317,8 +20317,7 @@ html[data-rt-refresh="high"] .view-section.page-view {
    ROMBAK TAHAP 3–5: GPU SPRING TRANSITIONS & ENHANCEMENTS
    ============================================================================ */
 html:not(.reduce-motion):not(.perf-lite) .view-section.active,
-html:not(.reduce-motion):not(.perf-lite) .settings-subpage.active,
-html:not(.reduce-motion):not(.perf-lite) .pro-modal.open {
+html:not(.reduce-motion):not(.perf-lite) .settings-subpage.active {
   animation: rtSpringIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 html:not(.reduce-motion):not(.perf-lite) #lyricsOverlay.visible {
@@ -20983,7 +20982,6 @@ html.reduce-motion .utm-action-btn {
 html:not(.perf-lite):not(.reduce-motion) .view-section.active {
   animation: rtMacViewEnter 280ms var(--rt-spring) both;
 }
-html:not(.perf-lite):not(.reduce-motion) .pro-modal.open,
 html:not(.perf-lite):not(.reduce-motion) #stageMoreDropdownMenu:not(.hidden),
 html:not(.perf-lite):not(.reduce-motion) #dockMoreMenu:not(.hidden),
 html:not(.perf-lite):not(.reduce-motion) #topMoreMenu:not(.hidden) {
@@ -21588,7 +21586,15 @@ html.reduce-motion .ws-bar-fill {
   from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.86); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
+@keyframes rtModalCenterIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 16px)) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
 html:not(.perf-lite):not(.reduce-motion) .pro-modal.open,
+html:not(.perf-lite):not(.reduce-motion) .pro-modal.show {
+  animation: rtModalCenterIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center center;
+}
 html:not(.perf-lite):not(.reduce-motion) #wrappedStoryOverlay.open,
 html:not(.perf-lite):not(.reduce-motion) #npRelatedPanel:not([hidden]) {
   animation: rtFolderOpen 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
