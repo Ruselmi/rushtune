@@ -12,7 +12,7 @@
         android:layout_width="42dp"
         android:layout_height="42dp"
         android:src="@mipmap/ic_launcher_round"
-        android:contentDescription="Rushtify" />
+        android:contentDescription="RushTune" />
 
     <TextView
         android:id="@+id/widget_title"
@@ -21,7 +21,7 @@
         android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Rushtify"
+        android:text="RushTune"
         android:textColor="#FFFFFF"
         android:textSize="14sp"
         android:textStyle="bold" />

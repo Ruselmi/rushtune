@@ -164,7 +164,7 @@ fn handle_new_window(
     }
 
     let n = POPUP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let label = format!("rushtify-popup-{n}");
+    let label = format!("rushtune-popup-{n}");
     let title = if is_yt_auth {
         "Login YouTube Music / Google"
     } else {
@@ -222,7 +222,7 @@ fn handle_new_window(
     match builder.build() {
         Ok(window) => NewWindowResponse::Create { window },
         Err(e) => {
-            eprintln!("[Rushtify] Gagal membuat jendela popup login: {e}");
+            eprintln!("[RushTune] Gagal membuat jendela popup login: {e}");
             NewWindowResponse::Deny
         }
     }
@@ -281,11 +281,11 @@ fn find_engine() -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = vec![here.clone(), here.join(".."), cwd.clone(), cwd.join("..")];
     dirs.dedup();
 
-    let names = ["rushtify-engine.exe", "rushtify.exe"];
+    let names = ["rushtune-engine.exe", "rushtune.exe", "rushtify-engine.exe", "rushtify.exe"];
 
     // Utamakan folder yang juga punya web-ui atau database (instalasi nyata).
     for d in &dirs {
-        let looks_like_app = d.join("web-ui").exists() || d.join("rushtify.db").exists();
+        let looks_like_app = d.join("web-ui").exists() || d.join("rushtune.db").exists() || d.join("rushtify.db").exists();
         if !looks_like_app {
             continue;
         }
@@ -341,9 +341,9 @@ fn main() {
                 Ok(child) => {
                     engine_child = Some(child);
                 }
-                Err(e) => eprintln!("[Rushtify] Gagal menjalankan engine {}: {e}", engine.display()),
+                Err(e) => eprintln!("[RushTune] Gagal menjalankan engine {}: {e}", engine.display()),
             },
-            None => eprintln!("[Rushtify] Binary engine tidak ditemukan di folder aplikasi."),
+            None => eprintln!("[RushTune] Binary engine tidak ditemukan di folder aplikasi."),
         }
     }
 
@@ -369,10 +369,10 @@ fn main() {
                         handle_new_window(&popup_app, url, features)
                     });
                     if let Err(e) = builder.build() {
-                        eprintln!("[Rushtify] Gagal membuat jendela utama: {e}");
+                        eprintln!("[RushTune] Gagal membuat jendela utama: {e}");
                     }
                 }
-                Err(e) => eprintln!("[Rushtify] Konfigurasi jendela utama tidak valid: {e}"),
+                Err(e) => eprintln!("[RushTune] Konfigurasi jendela utama tidak valid: {e}"),
             }
 
             let handle = app.handle().clone();
@@ -392,11 +392,11 @@ fn main() {
                         match target_url.parse::<Url>() {
                             Ok(url) => {
                                 if let Err(e) = win.navigate(url) {
-                                    eprintln!("[Rushtify] Gagal membuka UI: {e}");
+                                    eprintln!("[RushTune] Gagal membuka UI: {e}");
                                     let _ = win.eval("window.__rushtifyTimeout && window.__rushtifyTimeout()");
                                 }
                             }
-                            Err(e) => eprintln!("[Rushtify] URL tidak valid: {e}"),
+                            Err(e) => eprintln!("[RushTune] URL tidak valid: {e}"),
                         }
                     } else {
                         let _ = win.eval("window.__rushtifyTimeout && window.__rushtifyTimeout()");

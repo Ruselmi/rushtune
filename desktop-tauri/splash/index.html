@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rushtify</title>
+<title>RushTune</title>
 <style>
   :root { color-scheme: dark; }
   html, body { height: 100%; margin: 0; }
@@ -28,14 +28,14 @@
 </style>
 </head>
 <body>
-  <div class="logo">Rushtify</div>
+  <div class="logo">RushTune</div>
   <div class="bar"><i></i></div>
   <div class="status" id="status">Menyiapkan mesin musik lokal…</div>
   <script>
     window.__rushtifyTimeout = function () {
       document.body.classList.add('error');
       document.getElementById('status').textContent =
-        'Mesin Rushtify belum merespons di 127.0.0.1:7180. Tutup jendela ini lalu buka ulang, atau periksa apakah rushtify-engine.exe ada di folder yang sama.';
+        'Mesin RushTune belum merespons di 127.0.0.1:7180. Tutup jendela ini lalu buka ulang, atau periksa apakah rushtune-engine.exe ada di folder yang sama.';
     };
   </script>
 </body>

@@ -18,7 +18,7 @@
             android:layout_width="54dp"
             android:layout_height="54dp"
             android:src="@mipmap/ic_launcher_round"
-            android:contentDescription="Rushtify" />
+            android:contentDescription="RushTune" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -43,7 +43,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Rushtify"
+                android:text="RushTune"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold" />

@@ -62,7 +62,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Rushtify"
+            android:text="RushTune"
             android:textColor="#B3B3B3"
             android:textSize="12sp"
             android:textStyle="bold" />
