@@ -158,11 +158,27 @@
 
   function openDownload(platform) {
     renderPlatform(platform || "android");
-    if (dialog && typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    } else if (dialog) {
-      dialog.setAttribute("open", "");
+    if (dialog) {
+      dialog.hidden = false;
+      document.body.style.overflow = "hidden";
+      var closeBtn = dialog.querySelector("[data-close-download]");
+      if (closeBtn) closeBtn.focus();
     }
+  }
+  function closeDownload() {
+    if (dialog) dialog.hidden = true;
+    document.body.style.overflow = "";
+  }
+  if (dialog) {
+    dialog.addEventListener("click", function (e) {
+      if (e.target === dialog) closeDownload();
+    });
+    document.querySelectorAll("[data-close-download]").forEach(function (btn) {
+      btn.addEventListener("click", closeDownload);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !dialog.hidden) closeDownload();
+    });
   }
   document.querySelectorAll("[data-open-download]").forEach(function (btn) {
     btn.addEventListener("click", function () {

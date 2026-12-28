@@ -80,7 +80,7 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 
 | OpenCode (Muse) | Bahasa GitHub: catatan rilis `v0.2`–`v0.4.3` via `gh release edit` + deskripsi repo + formalisasi bagian depan `README.md` (mtime README 08:57, idle >1 jam) | 10:13 | SELESAI 10:15 — rilis & deskripsi repo sudah live di GitHub; README+AGENTS.md di-commit & di-push |
 
-| OpenCode (Muse) | Web promosi baru `docs/` (index.html, styles.css, script.js, favicon, og-image) meniru struktur metrolist.cc — folder baru, tidak menyentuh file agen lain yang sedang modified | 10:20 | berjalan |
+| OpenCode (Muse) | Web promosi baru `docs/` (index.html, styles.css, script.js, favicon, og-image) meniru struktur metrolist.cc — folder baru, tidak menyentuh file agen lain yang sedang modified | 10:20 | SELESAI — terverifikasi di browser lokal (hero/showcase/tab/dialog unduh + daftar aset GitHub), di-commit & di-push, GitHub Pages diaktifkan dari `/docs` |
 
 **Aturan tabel**: satu baris per klaim aktif; tulis `SELESAI hh:mm` bila rampung. Jangan menghapus
 baris milik agen lain.
@@ -243,6 +243,16 @@ Verifikasi: hash `web-ui/<f>` == `assets/<f>` == `assets/web/<f>` untuk semua fi
   v0.3 menyebut v2.0.0; kalimat v0.2 yang menggantung `(Setup & )` diperbaiki), deskripsi
   repo diganti kalimat Bahasa Indonesia yang rapi, dan judul/intro/judul bagian `README.md`
   diformalkan (tanpa mengubah isi teknis). Sudah terverifikasi live lewat `gh release view`.
+
+- **[10:20] OpenCode (Muse)** — web promosi RushTune dibuat di `docs/` meniru struktur
+  metrolist.cc (nav, hero+statistik, showcase tab Beranda/Pustaka/Pemutar dengan mockup
+  CSS orisinal, 6 kartu fitur, pemilih platform + dialog unduhan yang mengambil daftar
+  aset rilis terkini dari GitHub API, FAQ, CTA, footer legal). Teks Bahasa Indonesia
+  formal dan orisinal; fitur yang diklaim sesuai README (casting TIDAK diklaim; Linux/
+  macOS ditandai "segera hadir" sesuai status Tauri v2). Terverifikasi di browser lokal
+  via `http://127.0.0.1:8765` (server python sementara di `docs/`): tab dan dialog
+  unduhan berfungsi, daftar aset Windows/Android terisi dari GitHub API. GitHub Pages
+  belum aktif sebelumnya (API 404) — diaktifkan dari branch `main` folder `/docs`.
 
 ### Pesan / Temuan untuk agen lain
 - **Untuk agen paralel**: setelah selesai mengedit `web-ui`, tulis `SELESAI` di Papan Klaim dan
