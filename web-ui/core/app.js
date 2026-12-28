@@ -2708,30 +2708,47 @@ lyricsEngine.onNoLyrics = async (track) => {
         return;
       }
 
-      // 2. LANGSUNG GANTI & PUTAR lagu yang diklik (saat paused, bersihkan sisa antrean lama)
-      const wasPaused = !player.isPlaying;
+      // 2. LANGSUNG GANTI & PUTAR lagu yang diklik TANPA menghapus Antrean Fix (fixedQueue)
+      // atau menghilangkan antrean sementara saat paused.
       if (contextList && Array.isArray(contextList) && contextList.length > 1) {
-        player.setQueue(contextList, typeof index === 'number' && index >= 0 ? index : 0, wasPaused);
+        player.setQueue(contextList, typeof index === 'number' && index >= 0 ? index : 0, false);
+        showToast(`Memutar: "${track.title}"`);
       } else {
-        player.setQueue([track], 0, wasPaused);
-        // Langsung isi kelanjutan antrean dengan lagu-lagu bergenre sama & user favorites yang beragam!
-        setTimeout(async () => {
-          try {
-            const smartRecs = await player.getSmartRecommendations(track.id);
-            if (smartRecs && smartRecs.length > 0 && player.queue && player.queue.length <= 1) {
-              const extra = smartRecs.filter(t => t.id !== track.id);
-              player.queue.push(...extra);
-              if (typeof renderQueue === 'function') renderQueue(player.queue, player.queueIndex);
-              if (typeof renderStageQueue === 'function') renderStageQueue();
-            }
-          } catch (e) {}
-        }, 300);
+        // Jika lagu sudah ada di antrean sementara, cukup lompat ke posisinya.
+        const existingIdx = Array.isArray(player.queue)
+          ? player.queue.findIndex(t => t && ((track.id && t.id) ? String(t.id) === String(track.id) : (t.title === track.title)))
+          : -1;
+        if (existingIdx >= 0) {
+          player.queueIndex = existingIdx;
+          player.playTrack(player.queue[existingIdx], false, existingIdx);
+          if (typeof player._syncNativeQueue === 'function') player._syncNativeQueue();
+        } else if (Array.isArray(player.queue) && player.queue.length > 0) {
+          // Pertahankan antrean sementara & sisipkan lagu yang diklik tepat setelah posisi saat ini.
+          const insertAt = Math.min(Math.max(0, (player.queueIndex >= 0 ? player.queueIndex : -1) + 1), player.queue.length);
+          player.queue.splice(insertAt, 0, track);
+          player.queueIndex = insertAt;
+          if (typeof player.onQueueUpdate === 'function') player.onQueueUpdate(player.queue, player.queueIndex);
+          player.playTrack(track, false, insertAt);
+          if (typeof player._syncNativeQueue === 'function') player._syncNativeQueue();
+        } else {
+          player.setQueue([track], 0, false);
+          // Isi kelanjutan antrean sementara dengan rekomendasi relevan.
+          setTimeout(async () => {
+            try {
+              const smartRecs = await player.getSmartRecommendations(track.id);
+              if (smartRecs && smartRecs.length > 0 && player.queue && player.queue.length <= 1) {
+                const extra = smartRecs.filter(t => t.id !== track.id);
+                player.queue.push(...extra);
+                if (typeof renderQueue === 'function') renderQueue(player.queue, player.queueIndex);
+                if (typeof renderStageQueue === 'function') renderStageQueue();
+              }
+            } catch (e) {}
+          }, 300);
+        }
+        showToast(`Memutar: "${track.title}"`);
       }
-      if (wasPaused) {
-        if (typeof renderQueue === 'function') renderQueue(player.queue, player.queueIndex);
-        if (typeof renderStageQueue === 'function') renderStageQueue();
-      }
-      showToast(wasPaused ? `Memutar: "${track.title}" (Antrean Baru Bersih)` : `Memutar: "${track.title}" (Daftar Musik Baru)`);
+      if (typeof renderQueue === 'function') renderQueue(player.queue, player.queueIndex);
+      if (typeof renderStageQueue === 'function') renderStageQueue();
     }
     window.handleTrackClick = handleTrackClick;
     window.playTrack = (track, list, idx) => handleTrackClick(track, Array.isArray(list) ? list : [track], typeof idx === 'number' ? idx : 0, true);

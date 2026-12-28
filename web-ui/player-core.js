@@ -3611,6 +3611,7 @@ export class PlayerCore {
       this.queueIndex = idx;
     }
     this.onQueueUpdate(this.queue, this.queueIndex);
+    if (typeof this._syncNativeQueue === 'function') this._syncNativeQueue();
     if (targetTrack) {
       this.playTrack(targetTrack, false, this.queueIndex);
     }
