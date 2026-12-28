@@ -38,7 +38,7 @@ class StemAudioProcessor : BaseAudioProcessor() {
 
     @Volatile var dseeBweEnabled: Boolean = true
     @Volatile var bweStrengthPct: Int = 50
-    @Volatile var normalizationEnabled: Boolean = true
+    @Volatile var normalizationEnabled: Boolean = false
     @Volatile var loudnessTarget: Double = -14.0
     @Volatile var silenceDetectEnabled: Boolean = false
     @Volatile var lowPowerMode: Boolean = false // layar mati / Mode 12 MB → zero-copy offload

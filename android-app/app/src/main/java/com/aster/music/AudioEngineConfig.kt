@@ -30,7 +30,7 @@ data class AudioEngineConfig(
     val audioOffload: Boolean = true,
     val dseeBwe: Boolean = false,            // Hybrid DSEE-Lite + 4-Layer Neural BWE Lite (default OFF)
     val bweStrengthPct: Int = 50,            // 0..100% kekuatan AI peningkat bitrate lokal
-    val volumeNormalization: Boolean = true,
+    val volumeNormalization: Boolean = false,
     val loudnessTarget: Double = -14.0,      // EBU R128 target LUFS
     val silenceSkip: Boolean = true,
     val automix: Boolean = true,

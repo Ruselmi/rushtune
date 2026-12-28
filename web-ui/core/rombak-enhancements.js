@@ -971,7 +971,7 @@
       if (box.classList.contains('visible')) {
         box.textContent =
           'RushTune Rombak (Tahap 1–5)\n' +
-          '• Engine Audio Metrolist: ResolvingDataSource + SimpleCache 250 MB disk + parallel race + silent retry 2x\n' +
+          '• Engine Audio RushTune: ResolvingDataSource + SimpleCache 250 MB disk + parallel race + silent retry 2x\n' +
           '• Hybrid DSEE-Lite DSP + 4-Layer Neural BWE Lite + Bluetooth AAC Auto-Match + Output Switcher\n' +
           '• Modular core/ & lazy/ (index.html 1.3 MB → 416 KB)\n' +
           '• Now Playing 3-Tab (Antrean · Lirik · Terkait), swipe sampul, Menu ⋮ seragam, Swipe-to-Queue\n' +

@@ -81,7 +81,7 @@ export class PlayerCore {
     this.isPlaying = false;
     this.isMuted = false;
     this.lastVolume = 0.9;
-    this.normalizationEnabled = true;
+    this.normalizationEnabled = false;
     this.autoRadioEnabled = true;
     this.shuffleMode = localStorage.getItem('rushtify_shuffle_mode') === 'true';
     this.repeatMode = 'off'; // 'off', 'all', 'one'
@@ -134,8 +134,8 @@ export class PlayerCore {
       cellularQuality: 'saver',
       autoSkipOnError: false,
       audioOffload: true,
-      dseeBwe: true,
-      volumeNormalization: true,
+      dseeBwe: false,
+      volumeNormalization: false,
       loudnessTarget: -14,
       bluetoothAacMatch: true,
       automix: true,

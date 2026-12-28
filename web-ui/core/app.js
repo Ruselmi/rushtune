@@ -13320,8 +13320,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         setVal('engineCacheMb', s2.cacheSizeMb || s2.tempCacheLimitMb || 250);
         setChk('engineAutoSkip', s2.autoSkipOnError === true);
         setChk('engineOffload', s2.audioOffload !== false);
-        setChk('engineDseeBwe', s2.dseeBwe !== false);
-        setChk('engineNormalize', s2.volumeNormalization !== false);
+        setChk('engineDseeBwe', s2.dseeBwe === true);
+        setChk('engineNormalize', s2.volumeNormalization === true);
         setChk('engineBtAac', s2.bluetoothAacMatch !== false);
         setVal('engineLoudnessTarget', s2.loudnessTarget !== undefined && s2.loudnessTarget !== null ? s2.loudnessTarget : -14);
         setChk('engineAutomix', s2.automix !== false);

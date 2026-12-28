@@ -2194,7 +2194,7 @@
             <div class="settings-grid-row">
               <div class="settings-item-info">
                 <span class="settings-item-title">Gaya Pemutar Mini</span>
-                <span class="settings-item-desc">Pilih tampilan mini-player: standar, pil melayang ala Metrolist, atau Liquid Glass</span>
+                <span class="settings-item-desc">Pilih tampilan mini-player: standar, pil melayang modern, atau Liquid Glass</span>
               </div>
               <div class="segmented-control" data-setting="miniPlayerStyle" role="radiogroup" aria-label="Gaya pemutar mini">
                 <button type="button" class="segmented-option is-active" data-value="default" role="radio" aria-checked="true">Standar</button>
@@ -2333,7 +2333,7 @@
           <div class="settings-section-card" id="cardEngineAudioMetrolist">
             <div class="settings-section-title">
               <span>⚡</span>
-              <span>Engine Audio Metrolist · Direct Stream & DSP</span>
+              <span>Engine Audio RushTune · Direct Stream & DSP</span>
             </div>
             <p style="font-size:12px; color:var(--md-sys-color-on-surface-variant); margin-bottom:12px;">
               Putar langsung dari googlevideo.com (tanpa proxy), cache disk LRU <b>250 MB</b>, parallel InnerTube client race, silent retry 2× anti-auto-skip, Hardware Audio Offload, dan Hybrid DSEE-Lite + 4-Layer Neural BWE Lite.
@@ -2404,7 +2404,7 @@
                 <span class="settings-item-desc">Low–mid &lt; 8 kHz asli, ekstensi 8–20 kHz ringan tanpa ONNX/TFLite</span>
               </div>
               <label class="toggle-switch">
-                <input type="checkbox" id="engineDseeBwe" checked>
+                <input type="checkbox" id="engineDseeBwe">
                 <span class="toggle-slider"></span>
               </label>
             </div>
@@ -2414,7 +2414,7 @@
                 <span class="settings-item-desc">Target -14 LUFS + soft limiter anti-clipping</span>
               </div>
               <label class="toggle-switch">
-                <input type="checkbox" id="engineNormalize" checked>
+                <input type="checkbox" id="engineNormalize">
                 <span class="toggle-slider"></span>
               </label>
             </div>
@@ -3001,7 +3001,7 @@
 
               <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
 
-                <button id="btnYtWebViewLogin" class="action-btn highlight" title="Login 1-Klik langsung via YouTube Music (seperti Metrolist)">Login YouTube Music</button>
+                <button id="btnYtWebViewLogin" class="action-btn highlight" title="Login 1-Klik langsung via YouTube Music (langsung di RushTune)">Login YouTube Music</button>
 
                 <button id="btnAutoCaptureClipboard" class="action-btn" title="Ambil otomatis Cookie/SAPISID dari clipboard"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> Auto-Ambil Cookie</button>
 
@@ -3134,7 +3134,7 @@
                 <span class="settings-item-desc">Menyelaraskan tingkat kenyaringan seluruh lagu secara otomatis ke -14 LUFS agar tidak ada lonjakan volume tiba-tiba</span>
               </div>
               <label class="toggle-switch">
-                <input type="checkbox" id="checkEbuNormalizer" checked>
+                <input type="checkbox" id="checkEbuNormalizer">
                 <span class="toggle-slider"></span>
               </label>
             </div>
@@ -3288,7 +3288,7 @@
 
               <div class="settings-item-info">
 
-                <span class="settings-item-title">Filter Konten (Metrolist)</span>
+                <span class="settings-item-title">Filter Konten</span>
 
                 <span class="settings-item-desc">Saring lagu AI-generated atau konten eksplisit dari hasil dan rekomendasi</span>
 
@@ -3312,7 +3312,7 @@
 
                 <span class="settings-item-title">ListenBrainz Scrobbling</span>
 
-                <span class="settings-item-desc">Kirim riwayat putar lagu otomatis ke akun ListenBrainz (Metrolist parity)</span>
+                <span class="settings-item-desc">Kirim riwayat putar lagu otomatis ke akun ListenBrainz (otomatis dari RushTune)</span>
 
               </div>
 
@@ -4999,7 +4999,7 @@
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
         <input type="file" id="inputImportPlaylistFile" accept=".m3u,.m3u8,.pls,.csv,.json,.txt" style="display:none;">
         <button type="button" id="btnPickImportFile" class="action-btn" style="font-size:12px;" onclick="document.getElementById('inputImportPlaylistFile')?.click()">Pilih File (.m3u, .pls, .csv, .json)</button>
-        <span style="font-size:11px;color:var(--text-muted);">Mendukung ekspor Metrolist &amp; 30+ klien</span>
+        <span style="font-size:11px;color:var(--text-muted);">Mendukung ekspor RushTune &amp; 30+ klien</span>
       </div>
       <textarea id="inputImportM3uText" rows="5" class="search-input" placeholder="Format baris per lagu:&#10;Sheila On 7 - Dan&#10;Tulus - Hati-Hati di Jalan&#10;Slank - I Miss U But I Hate U" style="width: 100%; margin-bottom: 12px; background: rgba(255,255,255,0.06); color: #fff; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); font-family: monospace;"></textarea>
     </div>
@@ -5030,7 +5030,7 @@
         </div>
         <div class="rewind-top-actions">
           <select id="wrappedYearSelect" class="select-dark rewind-year-select" aria-label="Pilih tahun laporan"></select>
-          <button id="btnOpenWrappedStory" type="button" class="rewind-share-btn" title="Mode Story interaktif ala Metrolist" onclick="window.RushTuneWrappedStory && window.RushTuneWrappedStory.open()"><span>Mode Story</span></button>
+          <button id="btnOpenWrappedStory" type="button" class="rewind-share-btn" title="Mode Story interaktif RushTune" onclick="window.RushTuneWrappedStory && window.RushTuneWrappedStory.open()"><span>Mode Story</span></button>
           <button id="btnRewindAuto" class="rewind-icon-btn" title="Putar otomatis: pindah bab tiap 9 detik" aria-label="Putar otomatis bab" aria-pressed="false">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
           </button>
@@ -5214,7 +5214,7 @@
             <strong style="font-size:13px;">Google / YouTube Music</strong>
             <span id="accGoogleStatus" style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.08);color:var(--text-muted);">Belum Login</span>
           </div>
-          <p style="margin:0;font-size:11px;color:var(--text-muted);line-height:1.4;">Auto-login via WebView / Cookie SAPISID seperti Metrolist.</p>
+          <p style="margin:0;font-size:11px;color:var(--text-muted);line-height:1.4;">Auto-login via WebView / Cookie SAPISID langsung di RushTune.</p>
           <button type="button" id="btnAccGoogleLogin" class="action-btn highlight" style="margin-top:auto;">Login Google / YT Music</button>
         </div>
 
