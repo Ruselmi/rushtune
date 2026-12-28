@@ -324,15 +324,17 @@ class InnerTubeStreamResolver(private val context: Context) {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
-                connectTimeout = 1500
-                readTimeout = 1500
+                connectTimeout = 900
+                readTimeout = 900
                 setRequestProperty("Range", "bytes=0-0")
                 if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
             }
             val code = conn.responseCode
-            code == 200 || code == 206
+            // Hanya tolak jika server secara eksplisit memblokir (403/410)
+            !(code == 403 || code == 410)
         } catch (_: Throwable) {
-            false
+            // Timeout/gangguan sesaat jangan menggugurkan URL valid
+            true
         } finally {
             conn?.disconnect()
         }

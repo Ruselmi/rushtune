@@ -66,3 +66,5 @@ dist/release-v2.0.0/
 android-app/app/src/main/assets/
 desktop-tauri/resources/*
 !desktop-tauri/resources/.gitkeep
+desktop-tauri/.cargo/config.toml
+.cargo/config.toml

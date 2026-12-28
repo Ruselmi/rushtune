@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#121116"/>
+  <rect x="90" y="150" width="130" height="130" rx="48" fill="#4ae3a5"/>
+  <text x="155" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="72" font-weight="800" fill="#06301f" text-anchor="middle">♪</text>
+  <text x="90" y="370" font-family="Segoe UI, Arial, sans-serif" font-size="76" font-weight="800" fill="#ece9f2">RushTune</text>
+  <text x="90" y="445" font-family="Segoe UI, Arial, sans-serif" font-size="40" fill="#4ae3a5">Musik favoritmu, tanpa gangguan.</text>
+  <text x="90" y="520" font-family="Segoe UI, Arial, sans-serif" font-size="28" fill="#b3aec0">Pemutar YouTube Music untuk Android dan Windows — gratis dan sumber terbuka.</text>
+</svg>

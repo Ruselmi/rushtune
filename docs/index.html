@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121116" />
+  <title>RushTune · Musik favoritmu, tanpa gangguan</title>
+  <meta name="description" content="RushTune adalah pemutar YouTube Music gratis dan sumber terbuka untuk Android dan Windows. Tanpa iklan, lirik tersinkron, dengar bersama, pemisah stem AI, dan unduhan offline." />
+  <meta property="og:title" content="RushTune · Musik favoritmu, tanpa gangguan" />
+  <meta property="og:description" content="Pemutar YouTube Music yang ringan dan cepat untuk Android dan Windows. Tanpa iklan, lirik tersinkron, offline, dan dengar bersama." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="og-image.svg" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"RushTune","url":"https://github.com/Ruselmi/rushtune","description":"Pemutar YouTube Music gratis dan sumber terbuka untuk Android dan Windows dengan lirik tersinkron, offline, dan dengar bersama.","applicationCategory":"MultimediaApplication","operatingSystem":"Android, Windows","installUrl":"https://github.com/Ruselmi/rushtune/releases/latest","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"IDR"}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Lewati ke konten utama</a>
+
+  <header class="navbar">
+    <div class="container navbar__inner">
+      <a class="brand" href="#" aria-label="RushTune — beranda">
+        <span class="brand__mark" aria-hidden="true">♪</span>
+        <span>RushTune</span>
+      </a>
+      <nav class="navbar__links" aria-label="Navigasi utama">
+        <a href="#showcase">Tampilan</a>
+        <a href="#features">Fitur</a>
+        <a href="#platforms">Platform</a>
+        <a href="https://github.com/Ruselmi/rushtune#cara-menjalankan-di-windows" target="_blank" rel="noopener">Panduan</a>
+        <a href="#faq">FAQ</a>
+        <button class="btn btn-filled btn-sm" type="button" data-open-download="android">⬇ Unduh</button>
+      </nav>
+      <button class="icon-button navbar__menu" type="button" id="menuToggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Buka navigasi">☰</button>
+    </div>
+    <nav id="mobileNav" class="navbar__drawer" aria-label="Navigasi seluler" hidden>
+      <div class="container">
+        <a href="#showcase">▦ Tampilan</a>
+        <a href="#features">✦ Fitur</a>
+        <a href="#platforms">◧ Platform</a>
+        <a href="https://github.com/Ruselmi/rushtune#cara-menjalankan-di-windows" target="_blank" rel="noopener">↗ Panduan</a>
+        <a href="#faq">? FAQ</a>
+        <button class="navbar__drawer-download" type="button" data-open-download="android">⬇ Unduh RushTune</button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="container">
+        <div class="hero__layout">
+          <div class="hero__copy">
+            <h1 id="heroTitle">Musik favoritmu,<br /><span>tanpa gangguan.</span></h1>
+            <p class="hero__lede">Pemutar YouTube Music yang gratis dan sumber terbuka untuk Android dan Windows. Tanpa iklan, tanpa tampilan berlebih — hanya musikmu.</p>
+            <div class="hero__actions">
+              <button class="btn btn-filled btn-lg" type="button" data-open-download="android">⬇ Unduh RushTune</button>
+              <a class="btn btn-outlined btn-lg" href="https://github.com/Ruselmi/rushtune" target="_blank" rel="noopener">&lt;/&gt; Lihat sumber</a>
+            </div>
+          </div>
+          <div class="hero__signal">
+            <span class="hero__signal-icon" aria-hidden="true">▭</span>
+            <div>
+              <strong>Dari ponsel ke desktop</strong>
+              <p>Pengalaman RushTune yang sama di ponsel, tablet, dan komputer Anda.</p>
+            </div>
+            <dl class="hero__stats" aria-label="Statistik repositori RushTune">
+              <div><dt>Platform</dt><dd>Android · Windows</dd></div>
+              <div><dt>Versi terkini</dt><dd data-latest-version>v0.4.3</dd></div>
+              <div><dt>Harga</dt><dd>Gratis</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Showcase -->
+    <section id="showcase" class="showcase" aria-label="Pratinjau aplikasi RushTune">
+      <div class="container">
+        <header class="showcase__heading">
+          <p>Intip tampilannya sebelum Anda memasangnya.<br />Beralih antara Beranda, Pustaka, dan Pemutar di desktop maupun seluler.</p>
+          <div class="view-switch" role="group" aria-label="Pratinjau aplikasi">
+            <button type="button" data-view-tab="home" aria-pressed="true">Beranda</button>
+            <button type="button" data-view-tab="library" aria-pressed="false">Pustaka</button>
+            <button type="button" data-view-tab="player" aria-pressed="false">Pemutar</button>
+          </div>
+        </header>
+
+        <div class="showcase__mosaic" data-showcase>
+          <figure class="preview-tile preview-tile--desktop">
+            <figcaption>
+              <span class="preview-tile__label"><span aria-hidden="true">▭</span><strong>Desktop</strong></span>
+              <span class="preview-tile__detail">Windows</span>
+            </figcaption>
+            <div class="mock mock--desktop" aria-label="Ilustrasi tampilan desktop RushTune" role="img">
+              <div class="mock__chrome"><span></span><span></span><span></span></div>
+              <!-- Beranda -->
+              <div class="mock-view is-active" data-view="home">
+                <div class="mock__side">
+                  <b>♪ RushTune</b><span class="on">⌂ Beranda</span><span>▦ Pustaka</span><span>♥ Favorit</span><span>⬇ Unduhan</span>
+                </div>
+                <div class="mock__main">
+                  <p class="mock__hello">Selamat malam</p>
+                  <div class="mock__cards">
+                    <div class="card g1"></div><div class="card g2"></div><div class="card g3"></div>
+                    <div class="card g4"></div><div class="card g5"></div><div class="card g6"></div>
+                  </div>
+                  <p class="mock__section">Karena Anda menyukai</p>
+                  <div class="mock__rows"><i></i><i></i><i></i></div>
+                </div>
+              </div>
+              <!-- Pustaka -->
+              <div class="mock-view" data-view="library">
+                <div class="mock__side">
+                  <b>♪ RushTune</b><span>⌂ Beranda</span><span class="on">▦ Pustaka</span><span>♥ Favorit</span><span>⬇ Unduhan</span>
+                </div>
+                <div class="mock__main">
+                  <p class="mock__hello">Pustaka Anda</p>
+                  <div class="mock__chips"><span class="on">Semua</span><span>Playlist</span><span>Lagu</span><span>Album</span><span>Unduhan</span></div>
+                  <div class="mock__rows"><i></i><i></i><i></i><i></i></div>
+                </div>
+              </div>
+              <!-- Pemutar -->
+              <div class="mock-view" data-view="player">
+                <div class="mock__player">
+                  <div class="mock__art g2"></div>
+                  <div class="mock__now">
+                    <strong>Senja di Kota</strong><small>Senandung Baru</small>
+                    <div class="mock__bar"><span style="width:38%"></span></div>
+                    <div class="mock__controls"><span>⏮</span><span class="play">▶</span><span>⏭</span></div>
+                  </div>
+                  <div class="mock__lyrics">
+                    <p class="dim">musik mengalun lembut</p>
+                    <p class="on">menemani malam ini ♪</p>
+                    <p class="dim">hingga lagu berikutnya</p>
+                  </div>
+                </div>
+              </div>
+              <div class="mock__dock"><span class="thumb g2"></span><span><b>Senja di Kota</b><small>Senandung Baru</small></span><span class="dock-btns">⏮ ▶ ⏭</span></div>
+            </div>
+          </figure>
+
+          <figure class="preview-tile preview-tile--phone">
+            <figcaption>
+              <span class="preview-tile__label"><span aria-hidden="true">▯</span><strong>Android</strong></span>
+              <span class="preview-tile__detail">Android 7 atau lebih baru</span>
+            </figcaption>
+            <div class="mock mock--phone" aria-label="Ilustrasi tampilan Android RushTune" role="img">
+              <div class="mock-view is-active" data-view="home">
+                <p class="mock__hello">Selamat malam</p>
+                <div class="mock__chips"><span class="on">Semua</span><span>Musik</span><span>Podcast</span></div>
+                <div class="mock__cards small">
+                  <div class="card g3"></div><div class="card g4"></div><div class="card g1"></div><div class="card g6"></div>
+                </div>
+                <p class="mock__section">Pilihan untuk Anda</p>
+                <div class="mock__rows"><i></i><i></i><i></i></div>
+              </div>
+              <div class="mock-view" data-view="library">
+                <p class="mock__hello">Pustaka</p>
+                <div class="mock__chips"><span class="on">Playlist</span><span>Lagu</span><span>Album</span><span>Artis</span></div>
+                <div class="mock__rows long"><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="mock-view" data-view="player">
+                <div class="mock__art round g5"></div>
+                <strong class="mock__song">Senja di Kota</strong><small class="mock__artist">Senandung Baru</small>
+                <div class="mock__bar"><span style="width:38%"></span></div>
+                <div class="mock__controls"><span>⏮</span><span class="play">▶</span><span>⏭</span></div>
+                <div class="mock__lyrics center">
+                  <p class="dim">musik mengalun lembut</p>
+                  <p class="on">menemani malam ini ♪</p>
+                </div>
+              </div>
+              <div class="mock__dock"><span class="thumb g5"></span><span><b>Senja di Kota</b><small>Senandung Baru</small></span><span class="dock-btns">▶</span></div>
+            </div>
+          </figure>
+        </div>
+        <p class="showcase__note">Seluruh gambar di halaman ini adalah ilustrasi antarmuka, bukan tangkapan layar produk.</p>
+      </div>
+    </section>
+
+    <!-- Fitur -->
+    <section id="features" class="features section-band" aria-labelledby="featuresTitle">
+      <div class="container">
+        <h2 id="featuresTitle" class="sr-only">Fitur RushTune</h2>
+        <div class="features__grid">
+          <article class="features__card">
+            <div class="features__top"><span class="features__icon shape-a" aria-hidden="true">🚫</span><span class="features__label">Pemutaran tanpa iklan</span></div>
+            <div class="features__copy"><h3>Tetap berbunyi dengan layar mati</h3><p>Dengarkan lagu dan video dari YouTube Music tanpa jeda iklan, walaupun ponsel dikunci atau aplikasi lain dibuka.</p></div>
+          </article>
+
+          <article class="features__card">
+            <div class="features__top"><span class="features__icon shape-b" aria-hidden="true">♪</span><span class="features__label">Lirik tersinkron</span></div>
+            <div class="features__lyrics" aria-hidden="true">
+              <p style="--d:0s"><span>musik</span> <span>mengalun</span> <span>lembut</span></p>
+              <p style="--d:-2s"><span>menemani</span> <span>malam</span> <span>ini</span> <span>♪</span></p>
+              <p style="--d:-4s"><span>hingga</span> <span>lagu</span> <span>berikutnya</span></p>
+            </div>
+            <div class="features__copy"><h3>Ikuti lirik kata demi kata</h3><p>Baca lirik berpenanda waktu beserta terjemahan dan romanisasi, kapan pun tersedia untuk lagu yang diputar.</p></div>
+          </article>
+
+          <article class="features__card">
+            <div class="features__top"><span class="features__icon shape-c" aria-hidden="true">👥</span><span class="features__label">Dengar bersama</span></div>
+            <div class="features__copy"><h3>Dengarkan bersama teman, tetap sinkron</h3><p>Mulai sebuah ruang Room Party, bagikan tautannya, dan biarkan semua peserta menambahkan lagu ke antrean dengan pemutaran yang tetap selaras.</p></div>
+          </article>
+
+          <article class="features__card">
+            <div class="features__top"><span class="features__icon shape-d" aria-hidden="true">🎚️</span><span class="features__label">Pemisah stem AI</span></div>
+            <div class="features__copy"><h3>Pisahkan vokal dan instrumennya</h3><p>Model AI memisahkan stem lagu secara lokal sehingga Anda dapat mengatur keseimbangan vokal, gitar, bas, dan drum saat mendengarkan.</p></div>
+          </article>
+
+          <article class="features__card">
+            <div class="features__top"><span class="features__icon shape-e" aria-hidden="true">⬇</span><span class="features__label">Mendengarkan offline</span></div>
+            <div class="features__copy"><h3>Bawa musikmu berkelana</h3><p>Unduh lagu dan playlist lebih dahulu, atau biarkan RushTune menyimpan cache saat Anda mendengarkan — tetap terdengar meski tanpa sinyal.</p></div>
+          </article>
+
+          <article class="features__card">
+            <div class="features__top"><span class="features__icon shape-f" aria-hidden="true">🎛️</span><span class="features__label">Kontrol audio</span></div>
+            <ul class="features__controls" aria-hidden="true">
+              <li>Tempo <strong>1,10×</strong></li>
+              <li>Nada <strong>+1 st</strong></li>
+              <li>Timer tidur <strong>30 mnt</strong></li>
+              <li>Lewati hening <strong>Aktif</strong></li>
+              <li>Normalisasi <strong>Aktif</strong></li>
+            </ul>
+            <div class="features__copy"><h3>Atur bunyinya sesuai seleramu</h3><p>Lewati bagian hening, pasang timer tidur, ratakan volume, sesuaikan tempo dan nada, atau bentuk suara melalui equalizer.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platform -->
+    <section id="platforms" class="platforms" aria-labelledby="platformsTitle">
+      <div class="container platforms__layout">
+        <header>
+          <h2 id="platformsTitle">Pilih<br /><span>platformmu</span></h2>
+          <p>Pilih perangkat Anda untuk memperoleh berkas yang tepat beserta langkah pemasangan singkat.</p>
+        </header>
+        <div class="platforms__list">
+          <button type="button" data-open-download="android"><span class="platforms__icon" aria-hidden="true">▯</span><span><strong>Android</strong><small>Android 7 atau lebih baru · APK</small></span></button>
+          <button type="button" data-open-download="windows"><span class="platforms__icon" aria-hidden="true">▭</span><span><strong>Windows</strong><small>Windows 10 atau lebih baru · Installer / ZIP</small></span></button>
+          <button type="button" data-open-download="linux"><span class="platforms__icon" aria-hidden="true">🐧</span><span><strong>Linux</strong><small>Segera hadir · dukungan Tauri v2</small></span></button>
+          <button type="button" data-open-download="macos"><span class="platforms__icon" aria-hidden="true">🍎</span><span><strong>macOS</strong><small>Segera hadir · dukungan Tauri v2</small></span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="faq section-band" aria-labelledby="faqTitle">
+      <div class="container faq__layout">
+        <header><h2 id="faqTitle">Pertanyaan umum</h2></header>
+        <div>
+          <div class="faq__list">
+            <details>
+              <summary><h3>Platform apa saja yang didukung RushTune?</h3><span aria-hidden="true">+</span></summary>
+              <div class="faq__answer"><p>RushTune tersedia untuk Android (64-bit arm64-v8a dan 32-bit armeabi-v7a) dan Windows (installer, executable, dan paket ZIP desktop). Dukungan desktop Linux dan macOS berbasis Tauri v2 telah ditambahkan pada pengembangan terkini dan berkas unduhannya menyusul pada rilis berikutnya.</p></div>
+            </details>
+            <details>
+              <summary><h3>Apakah saya perlu masuk dengan akun YouTube Music?</h3><span aria-hidden="true">+</span></summary>
+              <div class="faq__answer"><p>Tidak wajib. Anda dapat mendengarkan tanpa masuk akun. Namun, masuk akun menyelaraskan playlist, lagu yang disukai, album, dan artis Anda. Kualitas audio tetap bergantung pada aliran yang disediakan YouTube untuk akun Anda.</p></div>
+            </details>
+            <details>
+              <summary><h3>Apakah RushTune aman digunakan?</h3><span aria-hidden="true">+</span></summary>
+              <div class="faq__answer"><p>Kode RushTune terbuka dan dapat dibaca siapa saja di GitHub. Perlu dicatat, penggunaan klien pihak ketiga dapat bertentangan dengan Ketentuan Layanan YouTube. Belum ada laporan pemblokiran akun yang kami ketahui, namun hal itu bukan jaminan keamanan akun sepenuhnya — gunakanlah dengan risiko Anda sendiri.</p></div>
+            </details>
+            <details>
+              <summary><h3>Apakah RushTune menghosting atau membajak musik?</h3><span aria-hidden="true">+</span></summary>
+              <div class="faq__answer"><p>Tidak. RushTune tidak menghosting, mengunggah, atau mendistribusikan musik, video, maupun media lain. RushTune memutar aliran secara langsung dari YouTube Music, sama seperti situs web resmi. RushTune tidak melewati DRM, dan fitur berbayar seperti kualitas audio yang lebih tinggi tetap memerlukan langganan YouTube Music Premium milik Anda sendiri.</p></div>
+            </details>
+            <details>
+              <summary><h3>Bagaimana cara memperbarui RushTune?</h3><span aria-hidden="true">+</span></summary>
+              <div class="faq__answer"><p>Di Android, aplikasi dapat memeriksa pembaruan resmi dari GitHub. Di Windows, rilis v0.4.3 menyertakan Web Installer/Updater ringan berbasis Tauri v2 yang membantu memasang versi terkini.</p></div>
+            </details>
+          </div>
+          <a class="btn btn-tonal faq__more" href="https://github.com/Ruselmi/rushtune/releases" target="_blank" rel="noopener">Lihat semua rilis ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="download" aria-labelledby="downloadTitle">
+      <div class="container">
+        <div class="download__panel">
+          <div class="download__copy">
+            <h2 id="downloadTitle">Siap <span>mendengarkan?</span></h2>
+            <p>Ambil versi terkini untuk perangkat Anda langsung dari GitHub Releases.</p>
+          </div>
+          <div class="download__actions">
+            <button class="btn btn-filled btn-lg" type="button" data-open-download="android">⬇ Unduh RushTune</button>
+            <a class="btn btn-outlined btn-lg" href="https://github.com/Ruselmi/rushtune" target="_blank" rel="noopener">&lt;/&gt; Lihat sumber</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__top">
+        <a class="brand" href="#"><span class="brand__mark" aria-hidden="true">♪</span><span>RushTune</span></a>
+        <nav aria-label="Tautan footer">
+          <a href="https://github.com/Ruselmi/rushtune" target="_blank" rel="noopener">Sumber</a>
+          <a href="https://github.com/Ruselmi/rushtune/releases" target="_blank" rel="noopener">Rilis</a>
+          <a href="https://github.com/Ruselmi/rushtune/issues" target="_blank" rel="noopener">Masalah</a>
+          <a href="#showcase">Tampilan</a>
+          <a href="#features">Fitur</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+      </div>
+      <p class="footer__legal">RushTune tidak menghosting, mengunggah, atau mendistribusikan musik, video, maupun media lain. RushTune memutar aliran secara langsung dari YouTube Music, sama seperti situs web resmi. RushTune tidak melewati DRM, dan fitur berbayar seperti kualitas audio yang lebih tinggi tetap memerlukan langganan YouTube Music Premium milik Anda sendiri.</p>
+      <p class="footer__legal">RushTune adalah proyek sumber terbuka yang mandiri dan tidak berafiliasi dengan Google LLC. YouTube dan YouTube Music adalah merek dagang Google LLC.</p>
+      <p class="footer__credit">Dibangun oleh Ruselmi dan para kontributor. <span data-latest-version>v0.4.3</span></p>
+    </div>
+  </footer>
+
+  <!-- Dialog unduhan -->
+  <dialog class="site-dialog download-dialog" id="downloadDialog" aria-labelledby="downloadDialogTitle">
+    <div class="download-dialog__header">
+      <h2 id="downloadDialogTitle">Unduh RushTune</h2>
+      <form method="dialog"><button class="icon-button" aria-label="Tutup dialog">✕</button></form>
+    </div>
+    <div class="download-dialog__platforms" role="group" aria-label="Platform">
+      <button type="button" data-dialog-platform="android" aria-pressed="true"><span aria-hidden="true">▯</span><span><strong>Android</strong><small>APK</small></span></button>
+      <button type="button" data-dialog-platform="windows" aria-pressed="false"><span aria-hidden="true">▭</span><span><strong>Windows</strong><small>Installer / ZIP</small></span></button>
+      <button type="button" data-dialog-platform="linux" aria-pressed="false"><span aria-hidden="true">🐧</span><span><strong>Linux</strong><small>Segera</small></span></button>
+      <button type="button" data-dialog-platform="macos" aria-pressed="false"><span aria-hidden="true">🍎</span><span><strong>macOS</strong><small>Segera</small></span></button>
+    </div>
+    <section class="download-dialog__selection">
+      <header>
+        <span class="platforms__icon" id="dialogIcon" aria-hidden="true">▯</span>
+        <div><strong id="dialogTitle">Android · 64-bit</strong><span id="dialogSubtitle">Android 7 atau lebih baru · APK</span></div>
+      </header>
+      <div class="download-dialog__install">
+        <div>
+          <h3>Pasang</h3>
+          <ol id="dialogSteps"></ol>
+        </div>
+        <div>
+          <h3>Unduh</h3>
+          <p class="download-dialog__status" id="dialogStatus" role="status">Memuat berkas dari rilis terkini…</p>
+          <div class="download-dialog__actions" id="dialogActions"></div>
+        </div>
+      </div>
+      <p class="download-dialog__notice">RushTune tidak menghosting atau mendistribusikan musik. RushTune memutar aliran langsung dari YouTube Music, sama seperti situs resmi, dan tidak melewati DRM.</p>
+    </section>
+    <form method="dialog" class="download-dialog__footer"><button class="btn btn-outlined">Tutup</button></form>
+  </dialog>
+
+  <script src="script.js" defer></script>
+</body>
+</html>

@@ -23922,10 +23922,16 @@ lyricsEngine.onNoLyrics = async (track) => {
       const candNext = Array.isArray(player.queue) ? player.queue.slice(Math.max(0, (player.queueIndex || 0) + 1), Math.max(0, (player.queueIndex || 0) + 7)) : [];
       const upcoming = [...fixedNext, ...candNext].filter(t => t && t.title).slice(0, 6);
       if (upcoming.length) lines.push(`Antrean berikutnya: ${upcoming.map(t => `${t.title} - ${t.artist || ''}`).join('; ')}`);
-      // Active lyrics snippet
-      if (typeof currentLyricsDoc !== 'undefined' && currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
-        const lyricSnippet = currentLyricsDoc.lines.filter(l => l && l.text && l.text.trim()).slice(0, 6).map(l => l.text.trim()).join(' / ');
-        if (lyricSnippet) lines.push(`Cuplikan lirik aktif: ${lyricSnippet}`);
+      // Active lyrics + translations (memory or offline cache) so AI knows full song & meaning
+      const activeDoc = (typeof currentLyricsDoc !== 'undefined' && currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0)
+        ? currentLyricsDoc
+        : (player.currentTrack?.id && typeof window.getOfflineLyrics === 'function' ? window.getOfflineLyrics(player.currentTrack.id) : null);
+      if (activeDoc && Array.isArray(activeDoc.lines) && activeDoc.lines.length > 0) {
+        const lyricLines = activeDoc.lines
+          .filter(l => l && l.text && l.text.trim())
+          .slice(0, 40)
+          .map(l => l.translation ? `${l.text.trim()} [Terjemahan: ${String(l.translation).trim()}]` : l.text.trim());
+        if (lyricLines.length) lines.push(`Lirik & terjemahan lagu aktif:\n${lyricLines.join('\n')}`);
       }
       if (player.downloadedMap && typeof player.downloadedMap.size === 'number') {
         lines.push(`Jumlah unduhan offline: ${player.downloadedMap.size} lagu`);

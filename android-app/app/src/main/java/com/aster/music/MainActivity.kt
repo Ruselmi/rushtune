@@ -1685,7 +1685,7 @@ class MainActivity : AppCompatActivity() {
                                                 connectTimeout = 20000
                                                 readTimeout = 180000
                                                 requestMethod = "GET"
-                                                setRequestProperty("User-Agent", "RushTune-Android/0.4.3")
+                                                setRequestProperty("User-Agent", "RushTune-Android/0.4.3.1")
                                             }
                                             lastCode = conn.responseCode
                                             if (lastCode in listOf(301, 302, 303, 307, 308)) {
@@ -2968,14 +2968,14 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "0.4.3"
-        } catch (_: Exception) { "0.4.3" }
+            pi.versionName ?: "0.4.3.1"
+        } catch (_: Exception) { "0.4.3.1" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode
             else @Suppress("DEPRECATION") pi.versionCode.toLong()
-        } catch (_: Exception) { 8L }
+        } catch (_: Exception) { 9L }
 
         private fun currentArchLabel(): String {
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty().lowercase()

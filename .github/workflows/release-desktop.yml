@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'GitHub Release tag to attach artifacts to (e.g. v0.4.3)'
+        description: 'GitHub Release tag to attach artifacts to (e.g. v0.4.3.1)'
         required: true
-        default: 'v0.4.3'
+        default: 'v0.4.3.1'
 
 permissions:
   contents: write
@@ -34,6 +34,10 @@ jobs:
             os: macos-latest
             target: x86_64-apple-darwin
             bundles: dmg
+          - name: Windows x64 (NSIS + MSI)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
 
     steps:
       - name: Checkout repository
@@ -74,10 +78,14 @@ jobs:
       - name: Stage engine & web-ui into desktop-tauri/resources
         shell: bash
         run: |
-          rm -rf desktop-tauri/resources/web-ui desktop-tauri/resources/rushtune-engine
+          rm -rf desktop-tauri/resources/web-ui desktop-tauri/resources/rushtune-engine desktop-tauri/resources/rushtune-engine.exe
           mkdir -p desktop-tauri/resources
-          cp "target/${{ matrix.target }}/release/rushtune" desktop-tauri/resources/rushtune-engine
-          chmod +x desktop-tauri/resources/rushtune-engine
+          SRC="target/${{ matrix.target }}/release/rushtune"
+          [ -f "$SRC" ] || SRC="target/${{ matrix.target }}/release/rushtune.exe"
+          DEST="desktop-tauri/resources/rushtune-engine"
+          if [ "$RUNNER_OS" = "Windows" ]; then DEST="desktop-tauri/resources/rushtune-engine.exe"; fi
+          cp "$SRC" "$DEST"
+          chmod +x "$DEST" || true
           cp -r web-ui desktop-tauri/resources/web-ui
           ls -lh desktop-tauri/resources/
 
@@ -93,11 +101,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ inputs.release_tag || github.ref_name }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "RushTune $TAG" --draft --notes "Build desktop otomatis (Linux .deb/.AppImage, macOS .dmg, Windows NSIS/MSI)."
           BUNDLE_DIR="desktop-tauri/target/${{ matrix.target }}/release/bundle"
           FILES=()
           while IFS= read -r -d '' f; do
             FILES+=("$f")
-          done < <(find "$BUNDLE_DIR" -maxdepth 2 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" \) -print0)
+          done < <(find "$BUNDLE_DIR" -maxdepth 3 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" -o -name "*.msi" -o -name "*-setup.exe" \) -print0)
           echo "Uploading to $TAG: ${FILES[*]}"
           if [ ${#FILES[@]} -eq 0 ]; then
             echo "No bundle artifacts found!" >&2

@@ -80,6 +80,8 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 
 | OpenCode (Muse) | Bahasa GitHub: catatan rilis `v0.2`–`v0.4.3` via `gh release edit` + deskripsi repo + formalisasi bagian depan `README.md` (mtime README 08:57, idle >1 jam) | 10:13 | SELESAI 10:15 — rilis & deskripsi repo sudah live di GitHub; README+AGENTS.md di-commit & di-push |
 
+| OpenCode (Muse) | Web promosi baru `docs/` (index.html, styles.css, script.js, favicon, og-image) meniru struktur metrolist.cc — folder baru, tidak menyentuh file agen lain yang sedang modified | 10:20 | berjalan |
+
 **Aturan tabel**: satu baris per klaim aktif; tulis `SELESAI hh:mm` bila rampung. Jangan menghapus
 baris milik agen lain.
 

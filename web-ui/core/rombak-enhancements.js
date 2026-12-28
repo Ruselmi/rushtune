@@ -1310,7 +1310,7 @@
     const subPlayer = document.getElementById('sub-player');
     if (subPlayer && !document.getElementById('cardAiBitrateUpscale')) {
       const ps = (window.player && window.player.settings) || {};
-      const enabled = ps.dseeBwe !== false;
+      const enabled = ps.dseeBwe === true;
       const pct = Number.isFinite(Number(ps.bweStrengthPct)) ? Math.max(0, Math.min(100, Number(ps.bweStrengthPct))) : 50;
       const lblText = (v, on) => (!on || v === 0) ? 'Mati (0%)' : v + '% (' + (v <= 35 ? 'Halus' : v <= 70 ? 'Seimbang' : 'Detail Tinggi') + ')';
       const card = document.createElement('div');
@@ -1858,7 +1858,7 @@
   async function applySetupPrefsOnce() {
     if (window.AndroidApp) return;
     try {
-      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3') return;
+      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3.1') return;
       const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
       if (!r.ok) return;
       const p = await r.json();
@@ -1874,7 +1874,7 @@
       if (p && p.lang && typeof window.applyAppLanguage === 'function') {
         window.applyAppLanguage(p.lang);
       }
-      localStorage.setItem('rushtune_setup_applied', '0.4.3');
+      localStorage.setItem('rushtune_setup_applied', '0.4.3.1');
     } catch (_) {}
   }
 
