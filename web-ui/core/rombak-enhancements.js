@@ -1700,7 +1700,10 @@
     roomCode: '',
     clockOffset: 0,
     lastRttMs: 0,
+    lastJitterMs: 0,
     lastDriftMs: 0,
+    lastRouteLabel: '',
+    lastBroadcastTrackId: '',
     rttSamples: [],
     lastSyncMsg: null,
     manualDelayMs: Math.max(-2000, Math.min(2000, Number(localStorage.getItem('rushtune_party_delay_ms') || 0) || 0)),
@@ -1716,6 +1719,16 @@
         { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'stun:stun.cloudflare.com:3478' },
         { urls: 'stun:stun.relay.metered.ca:80' },
+        {
+          urls: 'turn:a.relay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:a.relay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
         {
           urls: 'turn:global.relay.metered.ca:80',
           username: 'openrelayproject',
@@ -1761,11 +1774,31 @@
       if (!el) return;
       const d = Math.round(this.lastDriftMs || 0);
       const rtt = Math.round(this.lastRttMs || 0);
+      const jit = Math.round(this.lastJitterMs || 0);
       const off = Math.round(this.manualDelayMs || 0);
       const absD = Math.abs(d);
       const color = absD <= 60 ? '#38de78' : (absD <= 300 ? '#fbbf24' : '#f87171');
       el.style.color = color;
-      el.textContent = `●  Drift ${d > 0 ? '+' : ''}${d}ms · RTT ${rtt}ms · Offset ${off > 0 ? '+' : ''}${off}ms`;
+      el.textContent = `●  Drift ${d > 0 ? '+' : ''}${d}ms · RTT ${rtt}ms · Jitter ${jit}ms · Offset ${off > 0 ? '+' : ''}${off}ms`;
+    },
+    async detectRouteType(conn) {
+      try {
+        const pc = conn && conn.peerConnection;
+        if (!pc || typeof pc.getStats !== 'function') return;
+        const stats = await pc.getStats();
+        let activePair = null;
+        stats.forEach((s) => {
+          if (s.type === 'candidate-pair' && (s.nominated || s.selected) && s.state === 'succeeded') {
+            activePair = s;
+          }
+        });
+        if (!activePair) return;
+        const local = stats.get(activePair.localCandidateId);
+        const remote = stats.get(activePair.remoteCandidateId);
+        const isRelay = (local && local.candidateType === 'relay') || (remote && remote.candidateType === 'relay');
+        this.lastRouteLabel = isRelay ? 'Relayed P2P (TURN)' : 'Direct P2P (STUN/ICE)';
+        this.setNetworkPill(this.lastRouteLabel + ' · Aktif', true);
+      } catch (_) {}
     },
     injectDelayControl() {
       const card = document.getElementById('partyConnectedState');
@@ -1860,6 +1893,29 @@
     broadcast(track, isPlaying, currentTime) {
       if (!this.isHost || !this.guests.size) return;
       const pkt = this.buildSnapshot(track, isPlaying, currentTime);
+      this.lastBroadcastTrackId = pkt.track && pkt.track.id ? String(pkt.track.id) : '';
+      this.guests.forEach(({ conn }) => {
+        if (conn && conn.open) {
+          try { conn.send(pkt); } catch (_) {}
+        }
+      });
+    },
+    broadcastDelta() {
+      if (!this.isHost || !this.guests.size) return;
+      const curTrack = (window.player && window.player.currentTrack) || null;
+      const tid = curTrack && curTrack.id ? String(curTrack.id) : '';
+      if (tid !== this.lastBroadcastTrackId) {
+        this.broadcast();
+        return;
+      }
+      const pkt = {
+        proto: 1,
+        type: 'hb',
+        tid,
+        p: (window.player && window.player.audio && window.player.audio.currentTime) || 0,
+        pl: !!(window.player && window.player.isPlaying),
+        s: Date.now()
+      };
       this.guests.forEach(({ conn }) => {
         if (conn && conn.open) {
           try { conn.send(pkt); } catch (_) {}
@@ -1926,12 +1982,17 @@
       const drift = target - curPos; // positive = guest behind host
       this.lastDriftMs = drift * 1000;
 
-      if (forceHardSeek || Math.abs(drift) > 0.65) {
+      // Adaptive lock band & hard-seek threshold based on measured network jitter
+      const jitSec = Math.max(0, (this.lastJitterMs || 0) / 1000);
+      const lockSec = Math.max(0.05, Math.min(0.14, 0.05 + jitSec * 0.35));
+      const seekSec = Math.max(0.65, Math.min(1.4, 0.65 + jitSec));
+
+      if (forceHardSeek || Math.abs(drift) > seekSec) {
         try {
           audio.currentTime = Math.max(0, target + (msg.isPlaying ? 0.05 : 0));
           audio.playbackRate = 1.0;
         } catch (_) {}
-      } else if (Math.abs(drift) <= 0.05) {
+      } else if (Math.abs(drift) <= lockSec) {
         try { if (audio.playbackRate !== 1.0) audio.playbackRate = 1.0; } catch (_) {}
       } else {
         // Smooth phase lock via subtle playbackRate nudge (inaudible pitch shift)
@@ -1971,9 +2032,10 @@
               window.partyController?.updateUI?.({ code: clean, host_name: snap.hostName, members: snap.members, current_track: snap.track, is_playing: snap.isPlaying, current_time: snap.currentTime });
               if (!this.hostSyncTimer) {
                 this.hostSyncTimer = setInterval(() => {
-                  if (this.isHost && this.guests.size > 0) this.broadcast();
+                  if (this.isHost && this.guests.size > 0) this.broadcastDelta();
                 }, 1500);
               }
+              setTimeout(() => this.detectRouteType(conn), 1200);
             } else if (msg.type === 'ping') {
               try { conn.send({ proto: 1, type: 'pong', t0: msg.t0, serverTime: Date.now() }); } catch (_) {}
             } else if (msg.type === 'control' && msg.track && typeof window.handleTrackClick === 'function') {
@@ -2032,6 +2094,7 @@
             this.pingTimer = setInterval(() => {
               if (conn.open) { try { conn.send({ proto: 1, type: 'ping', t0: Date.now() }); } catch (_) {} }
             }, 4000);
+            setTimeout(() => this.detectRouteType(conn), 1200);
           });
           conn.on('data', (msg) => {
             if (!msg || typeof msg !== 'object') return;
@@ -2042,7 +2105,9 @@
               this.rttSamples.push({ rtt, offset });
               if (this.rttSamples.length > 8) this.rttSamples.shift();
               const best = this.rttSamples.reduce((a, b) => (a.rtt <= b.rtt ? a : b));
+              const maxRtt = this.rttSamples.reduce((m, x) => Math.max(m, x.rtt), best.rtt);
               this.lastRttMs = best.rtt;
+              this.lastJitterMs = Math.max(0, maxRtt - best.rtt);
               this.clockOffset = best.offset;
               if (window.partyController) {
                 window.partyController.clockRttMs = best.rtt;
@@ -2050,6 +2115,14 @@
                 window.partyController.clockSynced = true;
               }
               this.updateSyncBadge();
+            } else if (msg.type === 'hb' && this.lastSyncMsg) {
+              const curTid = this.lastSyncMsg.track && this.lastSyncMsg.track.id ? String(this.lastSyncMsg.track.id) : '';
+              if (msg.tid && msg.tid === curTid) {
+                this.lastSyncMsg.currentTime = Number(msg.p) || 0;
+                this.lastSyncMsg.isPlaying = !!msg.pl;
+                this.lastSyncMsg.sentAt = Number(msg.s) || Date.now();
+                this.applyGuestSync(this.lastSyncMsg, false);
+              }
             } else if (msg.type === 'sync') {
               this.applyGuestSync(msg, false);
             }

@@ -51,8 +51,13 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            val hasReleaseKey = rootProject.file("keystore.properties").exists()
-            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            val buildUnsigned = project.hasProperty("unsigned")
+            val hasReleaseKey = !buildUnsigned && rootProject.file("keystore.properties").exists()
+            signingConfig = when {
+                buildUnsigned -> null
+                hasReleaseKey -> signingConfigs.getByName("release")
+                else -> signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
