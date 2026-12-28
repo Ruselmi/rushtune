@@ -1004,8 +1004,14 @@ class RushtifyMediaService : MediaLibraryService() {
         rebuildPlayerKeepingPosition(sinkUsesDsp)
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return START_STICKY
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Tahap 4 Stop on Task Clear: berhenti total hanya bila opsi diaktifkan pengguna
+        // Tahap 4 Stop on Task Clear: berhenti total hanya bila opsi diaktifkan pengguna.
+        // Jika mati (default), tetap biarkan musik menyala di background meski app ditutup/dihapus dari Recent Apps.
         if (config.stopOnTaskClear) {
             try { librarySession?.release() } catch (_: Throwable) {}
             librarySession = null
@@ -1016,8 +1022,17 @@ class RushtifyMediaService : MediaLibraryService() {
                 }
             } catch (_: Throwable) {}
             stopSelf()
+            super.onTaskRemoved(rootIntent)
+            return
         }
-        super.onTaskRemoved(rootIntent)
+        val keepAlive = ::player.isInitialized && (
+            player.isPlaying ||
+            player.playWhenReady ||
+            player.playbackState == Player.STATE_BUFFERING
+        )
+        if (!keepAlive) {
+            super.onTaskRemoved(rootIntent)
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = librarySession

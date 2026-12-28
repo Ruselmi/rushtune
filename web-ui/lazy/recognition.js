@@ -132,8 +132,12 @@ async function recordAndRecognize(mode) {
   const btnHum = document.getElementById('btnRecStartHum');
   const btnStop = document.getElementById('btnRecStop');
   try {
+    // Pastikan rekaman/stream lama sudah dilepas sebelum membuka mikrofon baru
+    stopRecording(false);
     if (window.player && window.player.isPlaying) {
       try { window.player.pause(); } catch (_) {}
+      // Tunggu 300ms agar AudioManager / ExoPlayer melepas fokus audio di Android
+      await new Promise(r => setTimeout(r, 300));
     }
     if (window.AndroidApp && typeof window.AndroidApp.requestMicPermission === 'function') {
       const granted = window.AndroidApp.requestMicPermission();
@@ -146,10 +150,30 @@ async function recordAndRecognize(mode) {
       throw new Error('Mikrofon tidak tersedia di browser ini (butuh HTTPS/localhost).');
     }
     setStatus(mode === 'hum' ? '🎵 Dengungkan nadanya… merekam 5 detik.' : '🎙️ Mendengarkan 5 detik…');
-    try {
-      _stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch (_) {
-      _stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let micErr = null;
+    const attempts = [
+      () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }),
+      () => navigator.mediaDevices.getUserMedia({ audio: true }),
+      async () => {
+        await new Promise(r => setTimeout(r, 450));
+        return navigator.mediaDevices.getUserMedia({ audio: true });
+      },
+    ];
+    _stream = null;
+    for (const runAttempt of attempts) {
+      try {
+        _stream = await runAttempt();
+        if (_stream) break;
+      } catch (e) {
+        micErr = e;
+      }
+    }
+    if (!_stream) {
+      const msg = (micErr && micErr.message) || 'Could not start audio source';
+      if (/audio source|notreadable/i.test(msg)) {
+        throw new Error('Mikrofon sedang dipakai aplikasi lain atau belum dilepas. Tutup aplikasi perekam/panggilan lalu coba lagi.');
+      }
+      throw micErr || new Error(msg);
     }
     const chunks = [];
     let recOpts = undefined;
