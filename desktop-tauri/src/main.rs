@@ -278,10 +278,30 @@ fn find_engine() -> Option<PathBuf> {
     let here = exe_dir();
     let cwd = std::env::current_dir().unwrap_or_else(|_| here.clone());
 
-    let mut dirs: Vec<PathBuf> = vec![here.clone(), here.join(".."), cwd.clone(), cwd.join("..")];
+    let mut dirs: Vec<PathBuf> = vec![
+        here.clone(),
+        here.join("resources"),
+        here.join("../Resources"),
+        here.join("../Resources/resources"),
+        here.join("../lib/RushTune"),
+        here.join("../lib/RushTune/resources"),
+        here.join("../share/rushtune"),
+        here.join(".."),
+        cwd.clone(),
+        cwd.join(".."),
+    ];
+    #[cfg(target_os = "linux")]
+    {
+        dirs.push(PathBuf::from("/usr/lib/RushTune"));
+        dirs.push(PathBuf::from("/usr/lib/RushTune/resources"));
+        dirs.push(PathBuf::from("/usr/share/rushtune"));
+    }
     dirs.dedup();
 
+    #[cfg(windows)]
     let names = ["rushtune-engine.exe", "rushtune.exe", "rushtify-engine.exe", "rushtify.exe"];
+    #[cfg(not(windows))]
+    let names = ["rushtune-engine", "rushtune", "rushtify-engine", "rushtify"];
 
     // Utamakan folder yang juga punya web-ui atau database (instalasi nyata).
     for d in &dirs {

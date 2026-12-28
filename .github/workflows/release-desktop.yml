@@ -1,0 +1,106 @@
+name: Build Desktop (Linux .deb/.AppImage & macOS .dmg)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag to attach artifacts to (e.g. v0.4.3)'
+        required: true
+        default: 'v0.4.3'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 (.deb + .AppImage)
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+          - name: macOS arm64 (.dmg)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - name: macOS x64 (.dmg)
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry & targets
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target, desktop-tauri -> desktop-tauri/target'
+
+      - name: Install Linux Tauri v2 dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev \
+            fuse \
+            libfuse2
+
+      - name: Build Rust engine (rushtune)
+        run: cargo build --release --bin rushtune --target ${{ matrix.target }}
+
+      - name: Stage engine & web-ui into desktop-tauri/resources
+        shell: bash
+        run: |
+          rm -rf desktop-tauri/resources/web-ui desktop-tauri/resources/rushtune-engine
+          mkdir -p desktop-tauri/resources
+          cp "target/${{ matrix.target }}/release/rushtune" desktop-tauri/resources/rushtune-engine
+          chmod +x desktop-tauri/resources/rushtune-engine
+          cp -r web-ui desktop-tauri/resources/web-ui
+          ls -lh desktop-tauri/resources/
+
+      - name: Build Tauri v2 bundles (${{ matrix.bundles }})
+        working-directory: desktop-tauri
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: Collect & upload artifacts to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.release_tag || github.ref_name }}"
+          BUNDLE_DIR="desktop-tauri/target/${{ matrix.target }}/release/bundle"
+          FILES=()
+          while IFS= read -r -d '' f; do
+            FILES+=("$f")
+          done < <(find "$BUNDLE_DIR" -maxdepth 2 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" \) -print0)
+          echo "Uploading to $TAG: ${FILES[*]}"
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "No bundle artifacts found!" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${FILES[@]}" --clobber
