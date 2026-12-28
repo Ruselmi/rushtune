@@ -21830,6 +21830,139 @@ html.reduce-motion .lyrics-bg-cover-img {
   cursor: pointer;
 }
 
+/* ============================================================================
+   KOLEKSI / LIBRARY GRID & CARD POLISH (Desktop + Mobile)
+   ============================================================================ */
+#libraryAutoPlaylists {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) !important;
+  gap: 12px !important;
+}
+.lib-auto-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 180ms ease, filter 180ms ease;
+}
+.lib-auto-card:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+.lib-auto-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.lib-auto-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lib-auto-meta strong {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-auto-meta small {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.8);
+}
+#libraryPinned,
+#libraryList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.lib-item-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.lib-item-card:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+.lib-item-thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(30, 215, 96, 0.22), rgba(99, 102, 241, 0.22));
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.lib-item-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lib-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.lib-item-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-item-sub {
+  font-size: 11.5px;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-kind-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  #libraryPinned,
+  #libraryList {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Keep [Lirik | Terkait | Antrean] inline beside [Video] [⋮] [×] */
 .lyrics-overlay .lyrics-toolbar {
   display: flex !important;
