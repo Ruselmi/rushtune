@@ -3164,6 +3164,32 @@ lyricsEngine.onNoLyrics = async (track) => {
       // Update counter unduhan di sidebar
       const dlCountEl = document.getElementById('downloadCount');
       if (dlCountEl && qLen > 0) dlCountEl.textContent = `+${qLen}`;
+
+      // Update kotak khusus antrean unduhan di halaman Unduhan (#view-downloads)
+      const activeBox = document.getElementById('downloadActiveBox');
+      if (activeBox) {
+        if (qLen > 0 && currentTrack) {
+          const pct = Math.max(0, Math.min(100, Math.round(activeProgressPercent || 0)));
+          activeBox.style.display = 'block';
+          const pctEl = document.getElementById('downloadActivePct');
+          const titleEl = document.getElementById('downloadActiveTitle');
+          const artistEl = document.getElementById('downloadActiveArtist');
+          const fillEl = document.getElementById('downloadActiveFill');
+          const qListEl = document.getElementById('downloadActiveQueueList');
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (titleEl) titleEl.textContent = currentTrack.title || '-';
+          if (artistEl) artistEl.textContent = currentTrack.artist || '-';
+          if (fillEl) fillEl.style.width = `${pct}%`;
+          if (qListEl) {
+            const waiting = downloadQueue.slice(1);
+            qListEl.textContent = waiting.length
+              ? `Menunggu (${waiting.length}): ${waiting.slice(0, 3).map(t => t.title || '-').join(', ')}${waiting.length > 3 ? '...' : ''}`
+              : '';
+          }
+        } else {
+          activeBox.style.display = 'none';
+        }
+      }
     }
 
     async function processNextDownload() {
@@ -3188,7 +3214,9 @@ lyricsEngine.onNoLyrics = async (track) => {
             streamParam = `&stream_url=${encodeURIComponent(cached.streamUrl)}`;
           }
         }
-        const res = await fetch(`/api/download?id=${encodeURIComponent(track.id)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}&duration=${encodeURIComponent(track.duration || '')}&thumbnail=${encodeURIComponent(track.thumbnail || '')}${streamParam}`);
+        const customDir = (() => { try { return localStorage.getItem('rushtune_download_dir') || ''; } catch (_) { return ''; } })();
+        const dirParam = customDir ? `&download_dir=${encodeURIComponent(customDir)}` : '';
+        const res = await fetch(`/api/download?id=${encodeURIComponent(track.id)}&title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}&duration=${encodeURIComponent(track.duration || '')}&thumbnail=${encodeURIComponent(track.thumbnail || '')}${streamParam}${dirParam}`);
         clearInterval(progressTimer);
         updateDownloadQueueUI(100);
 

@@ -706,14 +706,19 @@
     });
 
     scanBtn?.addEventListener('click', () => {
-      const count = loadFolders().length;
+      const folders = loadFolders();
       if (typeof window.switchView === 'function') window.switchView('local');
-      if (count === 0) {
+      if (window.RushTuneLocalMusic && typeof window.RushTuneLocalMusic.render === 'function') {
+        try { window.RushTuneLocalMusic.render(); } catch (_) {}
+      }
+      if (!folders.length) {
         document.getElementById('localFolderInput')?.click();
-        toast('Pilih folder musik untuk mulai memindai.');
+        toast('Pilih folder musik lokal untuk mulai memindai.');
       } else {
-        toast(`Memindai ${count} folder musik lokal...`);
-        document.getElementById('localFolderInput')?.click();
+        const trackCount = (window.RushTuneLocalMusic && window.RushTuneLocalMusic.state && window.RushTuneLocalMusic.state.tracks)
+          ? window.RushTuneLocalMusic.state.tracks.size
+          : 0;
+        toast(`Pemindaian selesai: ${folders.length} folder terdaftar · ${trackCount} lagu lokal.`);
       }
     });
   }

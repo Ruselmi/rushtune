@@ -1,6 +1,6 @@
 
 (function () {
-  const CURRENT_APP_VERSION = '0.4.4.4';
+  const CURRENT_APP_VERSION = '0.4.4.4.1';
   const GH_REPO = 'Ruselmi/rushtune';
   const GH_LATEST_URL = 'https://api.github.com/repos/' + GH_REPO + '/releases/latest';
   const GH_CACHE_KEY = 'rushtune_gh_update_cache';
