@@ -105,7 +105,7 @@ namespace RushTune
 
             // Language
             lblLang = new Label();
-            lblLang.Text = "Bahasa Antarmuka (Language):";
+            lblLang.Text = "Bahasa Antarmuka (25 Bahasa):";
             lblLang.Location = new Point(26, 108);
             lblLang.AutoSize = true;
             lblLang.ForeColor = Color.FromArgb(226, 232, 240);
@@ -122,26 +122,35 @@ namespace RushTune
                 new OptionItem("id", "Indonesia (id)"),
                 new OptionItem("en", "English (en)"),
                 new OptionItem("jv", "Jawa (jv)"),
+                new OptionItem("su", "Sunda (su)"),
                 new OptionItem("ms", "Melayu (ms)"),
-                new OptionItem("ja", "日本語 (ja)"),
-                new OptionItem("ko", "한국어 (ko)"),
-                new OptionItem("es", "Español (es)"),
-                new OptionItem("fr", "Français (fr)"),
-                new OptionItem("de", "Deutsch (de)"),
-                new OptionItem("zh", "中文 (zh)"),
-                new OptionItem("ar", "العربية (ar)"),
-                new OptionItem("hi", "हिन्दी (hi)"),
-                new OptionItem("ru", "Русский (ru)"),
-                new OptionItem("th", "ไทย (th)"),
-                new OptionItem("vi", "Tiếng Việt (vi)"),
-                new OptionItem("pt", "Português (pt)")
+                new OptionItem("ja", "日本語 / Japanese (ja)"),
+                new OptionItem("ko", "한국어 / Korean (ko)"),
+                new OptionItem("zh", "中文 / Chinese (zh)"),
+                new OptionItem("zh-TW", "繁體中文 / Traditional Chinese (zh-TW)"),
+                new OptionItem("es", "Español / Spanish (es)"),
+                new OptionItem("fr", "Français / French (fr)"),
+                new OptionItem("de", "Deutsch / German (de)"),
+                new OptionItem("pt", "Português / Portuguese (pt)"),
+                new OptionItem("it", "Italiano / Italian (it)"),
+                new OptionItem("nl", "Nederlands / Dutch (nl)"),
+                new OptionItem("ru", "Русский / Russian (ru)"),
+                new OptionItem("ar", "العربية / Arabic (ar)"),
+                new OptionItem("hi", "हिन्दी / Hindi (hi)"),
+                new OptionItem("bn", "বাংলা / Bengali (bn)"),
+                new OptionItem("th", "ไทย / Thai (th)"),
+                new OptionItem("vi", "Tiếng Việt / Vietnamese (vi)"),
+                new OptionItem("tl", "Filipino / Tagalog (tl)"),
+                new OptionItem("tr", "Türkçe / Turkish (tr)"),
+                new OptionItem("pl", "Polski / Polish (pl)"),
+                new OptionItem("uk", "Українська / Ukrainian (uk)")
             });
             cmbLang.SelectedIndex = 0;
             this.Controls.Add(cmbLang);
 
             // Country
             lblCountry = new Label();
-            lblCountry.Text = "Negara / Wilayah Konten (Country):";
+            lblCountry.Text = "Negara / Wilayah Konten (50 Negara):";
             lblCountry.Location = new Point(26, 168);
             lblCountry.AutoSize = true;
             lblCountry.ForeColor = Color.FromArgb(226, 232, 240);
@@ -156,21 +165,55 @@ namespace RushTune
             cmbCountry.FlatStyle = FlatStyle.Flat;
             cmbCountry.Items.AddRange(new object[] {
                 new OptionItem("ID", "Indonesia (ID)"),
-                new OptionItem("US", "United States (US)"),
-                new OptionItem("JP", "Japan (JP)"),
-                new OptionItem("KR", "South Korea (KR)"),
                 new OptionItem("MY", "Malaysia (MY)"),
                 new OptionItem("SG", "Singapore (SG)"),
-                new OptionItem("GB", "United Kingdom (GB)"),
-                new OptionItem("IN", "India (IN)"),
-                new OptionItem("DE", "Germany (DE)"),
-                new OptionItem("FR", "France (FR)"),
-                new OptionItem("AU", "Australia (AU)"),
                 new OptionItem("TH", "Thailand (TH)"),
                 new OptionItem("PH", "Philippines (PH)"),
                 new OptionItem("VN", "Vietnam (VN)"),
+                new OptionItem("BN", "Brunei (BN)"),
+                new OptionItem("JP", "Japan (JP)"),
+                new OptionItem("KR", "South Korea (KR)"),
+                new OptionItem("TW", "Taiwan (TW)"),
+                new OptionItem("HK", "Hong Kong (HK)"),
+                new OptionItem("CN", "China (CN)"),
+                new OptionItem("IN", "India (IN)"),
+                new OptionItem("PK", "Pakistan (PK)"),
+                new OptionItem("BD", "Bangladesh (BD)"),
+                new OptionItem("US", "United States (US)"),
+                new OptionItem("CA", "Canada (CA)"),
+                new OptionItem("MX", "Mexico (MX)"),
                 new OptionItem("BR", "Brazil (BR)"),
-                new OptionItem("SA", "Saudi Arabia (SA)")
+                new OptionItem("AR", "Argentina (AR)"),
+                new OptionItem("CO", "Colombia (CO)"),
+                new OptionItem("CL", "Chile (CL)"),
+                new OptionItem("PE", "Peru (PE)"),
+                new OptionItem("GB", "United Kingdom (GB)"),
+                new OptionItem("DE", "Germany (DE)"),
+                new OptionItem("FR", "France (FR)"),
+                new OptionItem("IT", "Italy (IT)"),
+                new OptionItem("ES", "Spain (ES)"),
+                new OptionItem("NL", "Netherlands (NL)"),
+                new OptionItem("BE", "Belgium (BE)"),
+                new OptionItem("CH", "Switzerland (CH)"),
+                new OptionItem("AT", "Austria (AT)"),
+                new OptionItem("SE", "Sweden (SE)"),
+                new OptionItem("NO", "Norway (NO)"),
+                new OptionItem("DK", "Denmark (DK)"),
+                new OptionItem("FI", "Finland (FI)"),
+                new OptionItem("PL", "Poland (PL)"),
+                new OptionItem("PT", "Portugal (PT)"),
+                new OptionItem("IE", "Ireland (IE)"),
+                new OptionItem("RU", "Russia (RU)"),
+                new OptionItem("UA", "Ukraine (UA)"),
+                new OptionItem("TR", "Turkey (TR)"),
+                new OptionItem("SA", "Saudi Arabia (SA)"),
+                new OptionItem("AE", "United Arab Emirates (AE)"),
+                new OptionItem("EG", "Egypt (EG)"),
+                new OptionItem("ZA", "South Africa (ZA)"),
+                new OptionItem("NG", "Nigeria (NG)"),
+                new OptionItem("AU", "Australia (AU)"),
+                new OptionItem("NZ", "New Zealand (NZ)"),
+                new OptionItem("ZZ", "Global / Semua Negara (ZZ)")
             });
             cmbCountry.SelectedIndex = 0;
             this.Controls.Add(cmbCountry);
