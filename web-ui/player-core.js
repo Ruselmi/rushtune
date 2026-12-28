@@ -1802,10 +1802,14 @@ export class PlayerCore {
 
   addTrackToPlaylist(playlistId, track) {
     const pl = this.playlists.find(p => p.id === playlistId);
-    if (!pl) return false;
+    if (!pl || !track) return false;
+    const norm = this.cleanTrack ? this.cleanTrack(track) : Object.assign({}, track);
+    if (!norm.id && track.track_id) norm.id = track.track_id;
+    if (!norm.id) return false;
     if (!pl.tracks) pl.tracks = [];
-    if (!pl.tracks.some(t => t.id === track.id)) {
-      pl.tracks.push(track);
+    if (!pl.tracks.some(t => t.id === norm.id)) {
+      pl.tracks.push(norm);
+      pl.track_count = pl.tracks.length;
       this.saveLibraryData();
 
       // Persist to SQLite
@@ -1814,11 +1818,11 @@ export class PlayerCore {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           playlist_id: playlistId,
-          track_id: track.id,
-          title: track.title,
-          artist: track.artist,
-          duration: track.duration || '',
-          thumbnail: track.thumbnail || ''
+          track_id: norm.id,
+          title: norm.title || '',
+          artist: norm.artist || '',
+          duration: norm.duration || '',
+          thumbnail: norm.thumbnail || ''
         })
       }).catch(() => {});
 

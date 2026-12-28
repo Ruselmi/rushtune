@@ -169,15 +169,32 @@ impl Downloader {
             info.stream_url
         };
 
-        // 2. Fetch and stream audio bytes directly to disk via Reqwest
-        let resp = client.get(&resolved_url)
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-            .header("Accept", "*/*")
-            .header("Accept-Encoding", "identity;q=1, *;q=0")
-            .send().await?;
-        if !resp.status().is_success() {
-            return Err(format!("HTTP audio stream error: status {}", resp.status()).into());
+        // 2. Fetch and stream audio bytes directly to disk via Reqwest (multi-UA fallback on 403/410)
+        let uas = [
+            "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)",
+        ];
+        let mut resp_opt = None;
+        let mut last_status = reqwest::StatusCode::FORBIDDEN;
+        for ua in uas {
+            let r = client
+                .get(&resolved_url)
+                .header("User-Agent", ua)
+                .header("Accept", "*/*")
+                .header("Accept-Encoding", "identity;q=1, *;q=0")
+                .send()
+                .await?;
+            if r.status().is_success() {
+                resp_opt = Some(r);
+                break;
+            }
+            last_status = r.status();
+            if r.status() != reqwest::StatusCode::FORBIDDEN && r.status() != reqwest::StatusCode::GONE {
+                return Err(format!("HTTP audio stream error: status {}", r.status()).into());
+            }
         }
+        let resp = resp_opt.ok_or_else(|| format!("HTTP audio stream error: status {}", last_status))?;
 
         let mut file = tokio::fs::File::create(&dest_path).await?;
         let mut stream = resp.bytes_stream();
