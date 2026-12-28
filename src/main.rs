@@ -3436,6 +3436,48 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .await;
             }
         }
+        "/api/account/google/history" => {
+            if let Err(rej) = security::account_access(&state.db, &headers) {
+                send_json(socket, 403, &rej).await;
+                return;
+            }
+            let video_id = params
+                .get("video_id")
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default();
+            let watch_time = params
+                .get("watch_time")
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            if video_id.len() != 11 {
+                send_json(
+                    socket,
+                    400,
+                    &serde_json::json!({ "ok": false, "error": "invalid_video_id" }),
+                )
+                .await;
+                return;
+            }
+            let cookie = state
+                .db
+                .get_setting("account:google")
+                .ok()
+                .flatten()
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                .and_then(|v| v.get("cookie").and_then(|c| c.as_str()).map(|c| c.to_string()))
+                .unwrap_or_default();
+            if cookie.is_empty() {
+                send_json(
+                    socket,
+                    400,
+                    &serde_json::json!({ "ok": false, "error": "not_logged_in" }),
+                )
+                .await;
+                return;
+            }
+            let ok = innertube::report_ytmusic_history(&state.client, &cookie, &video_id, watch_time).await;
+            send_json(socket, if ok { 200 } else { 502 }, &serde_json::json!({ "ok": ok })).await;
+        }
         "/api/account/google" => {
             if let Err(rej) = security::account_access(&state.db, &headers) {
                 send_json(socket, 403, &rej).await;

@@ -14999,7 +14999,7 @@ lyricsEngine.onNoLyrics = async (track) => {
               id: memberId,
               name: hostName || 'Host DJ',
               role: 'host',
-              device: device || 'PC Desktop',
+              device: device || (/Android/i.test(navigator.userAgent || '') ? 'Android HP' : (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'iPhone / iPad' : 'PC Desktop')),
               joined_at: now,
               last_seen: now
             };
@@ -15025,7 +15025,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         this.qrCacheKey = '';
           this.memberId = data.member_id;
           this.memberName = hostName || 'Host DJ';
-          this.memberDevice = device || 'PC Desktop';
+          this.memberDevice = device || (/Android/i.test(navigator.userAgent || '') ? 'Android HP' : (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'iPhone / iPad' : 'PC Desktop'));
           this.role = 'host';
           this.isHost = true;
           this.locked = !!(data.room && data.room.locked);

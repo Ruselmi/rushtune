@@ -1844,17 +1844,26 @@
       if (typeof window.Peer === 'function') return Promise.resolve(true);
       if (this._loadingPromise) return this._loadingPromise;
       const loadUrl = (url) => new Promise((resolve) => {
+        let done = false;
+        const finish = (ok) => { if (!done) { done = true; clearTimeout(t); resolve(ok); } };
         const s = document.createElement('script');
         s.src = url;
         s.async = true;
-        s.onload = () => resolve(typeof window.Peer === 'function');
-        s.onerror = () => resolve(false);
+        s.onload = () => finish(typeof window.Peer === 'function');
+        s.onerror = () => finish(false);
+        const t = setTimeout(() => finish(false), 6000);
         document.head.appendChild(s);
       });
       this._loadingPromise = loadUrl('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js')
         .then(ok => ok ? true : loadUrl('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'))
         .then(ok => ok ? true : loadUrl('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'));
       return this._loadingPromise;
+    },
+    getDefaultDeviceLabel() {
+      const ua = (navigator.userAgent || '');
+      if (/Android/i.test(ua)) return 'Android HP';
+      if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone / iPad';
+      return 'PC Desktop';
     },
     leave(manual = true) {
       this._manualLeave = !!manual;
@@ -2129,7 +2138,10 @@
           conn.on('error', drop);
         });
         peer.on('error', (err) => {
-          window.partyController?.log?.('p2p', 'Host error: ' + (err && err.type || err));
+          const et = (err && err.type) || 'unknown';
+          this.setNetworkPill('Host P2P gagal (' + et + ')', false);
+          toast('Host P2P error: ' + et);
+          window.partyController?.log?.('p2p', 'Host error: ' + et);
         });
         return true;
       } catch (_) {
@@ -2234,8 +2246,22 @@
           conn.on('error', tryReconnect);
         });
         peer.on('error', (err) => {
-          this.setNetworkPill('P2P tidak menemukan room', false);
-          toast('P2P tidak menemukan Room ' + clean + ' (' + ((err && err.type) || 'offline') + ').');
+          const et = (err && err.type) || 'offline';
+          if (et === 'peer-unavailable' && !this._manualLeave && this._reconnectAttempts < 3) {
+            this._reconnectAttempts++;
+            const delayMs = this._reconnectAttempts * 2000;
+            this.setNetworkPill(`Mencari Host ${clean} (${this._reconnectAttempts}/3)...`, false);
+            if (this._reconnectTimer) clearTimeout(this._reconnectTimer);
+            this._reconnectTimer = setTimeout(() => {
+              if (!this._manualLeave && this.roomCode) this.joinHost(this.roomCode, this._lastMember);
+            }, delayMs);
+            return;
+          }
+          const msg = et === 'peer-unavailable'
+            ? `Host ${clean} belum aktif di P2P`
+            : `P2P error (${et})`;
+          this.setNetworkPill(msg, false);
+          toast(`P2P Room ${clean}: ${msg}.`);
         });
         return true;
       } catch (_) {
@@ -2264,9 +2290,13 @@
     pc.joinRoom = async (code, name, role, device, ...rest) => {
       const r = await origJoin(code, name, role, device, ...rest);
       const clean = (pc.roomCode || code || '').trim().toUpperCase().slice(0, 4);
-      if (clean) PartyP2PBridge.joinHost(clean, { id: pc.memberId || ('g_' + Date.now()), name: name || 'Teman', role: role || 'speaker', device: device || 'Device' });
+      const devLabel = device || PartyP2PBridge.getDefaultDeviceLabel();
+      if (clean) PartyP2PBridge.joinHost(clean, { id: pc.memberId || ('g_' + Date.now()), name: name || 'Teman', role: role || 'speaker', device: devLabel });
       return r;
     };
+    if (pc.roomCode && pc.role === 'host' && !PartyP2PBridge.peer) {
+      PartyP2PBridge.startHost(pc.roomCode);
+    }
     if (origBcast) {
       pc.broadcastPlayback = (...args) => {
         if (PartyP2PBridge.isHost) PartyP2PBridge.broadcast(args[0], args[1], args[2]);

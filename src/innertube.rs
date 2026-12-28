@@ -3019,6 +3019,67 @@ pub fn looks_like_yt_session(cookie: &str) -> bool {
         && (has("SID") || has("HSID") || has("SSID") || has("LOGIN_INFO"))
 }
 
+/// Laporkan pemutaran lagu ke riwayat YouTube Music memakai cookie sesi pengguna (`SAPISIDHASH`).
+pub async fn report_ytmusic_history(
+    client: &reqwest::Client,
+    cookie: &str,
+    video_id: &str,
+    watch_time: u64,
+) -> bool {
+    let cookie = cookie.trim();
+    let video_id = video_id.trim();
+    if cookie.is_empty() || video_id.len() != 11 {
+        return false;
+    }
+    let sapisid = sapisid_from_cookie(cookie);
+    if sapisid.is_empty() {
+        return false;
+    }
+    let ts = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => d.as_secs(),
+        Err(_) => return false,
+    };
+    let hash = sha1_hex(&format!("{} {} https://music.youtube.com", ts, sapisid));
+    let auth = format!("SAPISIDHASH {}_{}", ts, hash);
+    let cookie_header = if cookie.contains('=') {
+        cookie.to_string()
+    } else {
+        format!("SAPISID={}", cookie)
+    };
+    let body = serde_json::json!({
+        "context": {
+            "client": {
+                "clientName": "WEB_REMIX",
+                "clientVersion": "1.20240101.01.00",
+                "hl": "id",
+                "gl": "ID"
+            }
+        },
+        "videoId": video_id,
+        "watchTime": watch_time
+    });
+    match client
+        .post("https://music.youtube.com/youtubei/v1/history/join?prettyPrint=false")
+        .header(reqwest::header::AUTHORIZATION, auth)
+        .header(reqwest::header::COOKIE, cookie_header)
+        .header("X-Goog-AuthUser", "0")
+        .header("X-Origin", "https://music.youtube.com")
+        .header("Origin", "https://music.youtube.com")
+        .header("Referer", "https://music.youtube.com/")
+        .header(
+            reqwest::header::USER_AGENT,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        )
+        .timeout(Duration::from_secs(10))
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(resp) => resp.status().is_success(),
+        Err(_) => false,
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct YtPlaylistSummary {
     pub id: String,

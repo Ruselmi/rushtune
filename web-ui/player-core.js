@@ -668,35 +668,14 @@ export class PlayerCore {
     } catch (_) {}
   }
 
-  // YouTube History Reporter (best-effort): laporkan lagu selesai didengar ke
-  // riwayat akun YouTube Music memakai SAPISIDHASH dari cookie pengguna sendiri.
+  // YouTube History Reporter (best-effort): kirim lewat backend Rust lokal
+  // agar bebas CORS dan memakai cookie sesi account:google di database lokal.
   async reportYouTubeWatchHistory(track) {
     if (!this.settings.ytHistoryReporter || !track || !track.id || track.id.length !== 11) return;
     try {
-      const cookieStr = this.settings.ytMusicCookie || '';
-      const m1 = cookieStr.match(/SAPISID=([^;]+)/);
-      const m2 = cookieStr.match(/__Secure-3PAPISID=([^;]+)/);
-      const sapisid = (m1 && m1[1]) || (m2 && m2[1]) || '';
-      if (!sapisid) return;
-      const visitorData = (() => { try { return localStorage.getItem('rushtune_yt_visitor_data') || ''; } catch (_) { return ''; } })();
-      const ts = Math.floor(Date.now() / 1000);
-      const origin = 'https://music.youtube.com';
-      const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${ts} ${sapisid} ${origin}`));
-      const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': `SAPISIDHASH ${ts}_${hex}`,
-        'Origin': origin,
-        ...(visitorData ? { 'X-Goog-Visitor-Id': visitorData } : {}),
-      };
-      await fetch('https://music.youtube.com/youtubei/v1/history/join', {
+      const watchTime = Math.round(Number(track.duration) || 0);
+      await fetch(`/api/account/google/history?video_id=${encodeURIComponent(track.id)}&watch_time=${watchTime}`, {
         method: 'POST',
-        headers,
-        body: JSON.stringify({
-          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20240101.01.00', hl: 'en', gl: 'US', ...(visitorData ? { visitorData } : {}) } },
-          videoId: track.id,
-          watchTime: Math.round(Number(track.duration) || 0),
-        }),
       });
     } catch (_) {}
   }
