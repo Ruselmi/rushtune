@@ -18343,20 +18343,36 @@ html.super-power-save #fluidBgCanvas {
 .queue-section-divider {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 12px 4px 6px;
-  font-size: 10.5px;
-  font-weight: 700;
+  gap: 10px;
+  margin: 16px 4px 10px;
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted, #94a3b8);
+  letter-spacing: 0.08em;
+  color: var(--md-sys-color-primary, #55f293);
+}
+.queue-section-divider span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--md-sys-color-primary, #55f293) 14%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary, #55f293) 35%, transparent);
+  white-space: nowrap;
 }
 .queue-section-divider::before,
 .queue-section-divider::after {
   content: '';
   flex: 1;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.14);
+  height: 1.5px;
+  background: color-mix(in srgb, var(--md-sys-color-primary, #55f293) 30%, rgba(255, 255, 255, 0.14));
+}
+#view-favorites {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 190px) !important;
+  overflow-x: hidden;
+}
+#view-favorites .library-auto-list,
+#view-favorites .track-table {
+  margin-bottom: 18px;
 }
 .queue-empty-hint {
   font-size: 11.5px;
