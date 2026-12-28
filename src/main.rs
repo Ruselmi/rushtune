@@ -767,7 +767,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     println!("========================================================");
-    println!("   RUSHTUNE: NEXT-GEN MULTI-PLATFORM MUSIC CORE (v0.4)");
+    println!("   RUSHTUNE: NEXT-GEN MULTI-PLATFORM MUSIC CORE (v0.4.3)");
     println!("   Combining: Metrolist + InterTune + InnerTubeX + Nuvx ");
     println!("   Material 3 Expressive | 100% Rust Core | Android TV  ");
     println!("========================================================");
@@ -989,7 +989,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 &serde_json::json!({
                     "status": "ok",
                     "app": "RushTune",
-                    "version": "0.4",
+                    "version": "0.4.3",
                     "engine": "RushTune Core (100% Rust + SQLite)",
                     "blueprint": "Metrolist + InterTune + InnerTubeX + Nuvx",
                     "features": [
@@ -1463,7 +1463,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     "has_user_data": has_user_data,
                     "db_path": state.db_path.display().to_string(),
                     "db_size": db_size,
-                    "version": "0.4",
+                    "version": "0.4.3",
                 }),
             )
             .await;

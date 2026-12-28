@@ -3062,6 +3062,7 @@ export class PlayerCore {
 
   async playTrack(track, addToQueue = true, queueIndexHint = -1) {
     if (!track) return;
+    this._hasPlayedThisSession = true;
     this._userInitiatedPlay = !this._internalAdvance;
     this._internalAdvance = false;
     const isMobileOrAndroid = (typeof window !== 'undefined') && (
@@ -3596,9 +3597,9 @@ export class PlayerCore {
       return;
     }
 
-    // If audio element has no source yet, start playing it
-    if (!this.audio.src || this.audio.src === '' || this.audio.src === window.location.href) {
-      this.playTrack(this.currentTrack, false);
+    // If audio element has no source yet, or hybrid session hasn't played yet, start playing currentTrack explicitly
+    if (!this.audio.src || this.audio.src === '' || this.audio.src === window.location.href || (this.hybrid && !this._hasPlayedThisSession)) {
+      this.playTrack(this.currentTrack, false, this.queueIndex);
       return;
     }
 

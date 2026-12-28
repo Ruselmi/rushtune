@@ -1858,7 +1858,7 @@
   async function applySetupPrefsOnce() {
     if (window.AndroidApp) return;
     try {
-      if (localStorage.getItem('rushtune_setup_applied') === '0.4') return;
+      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3') return;
       const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
       if (!r.ok) return;
       const p = await r.json();
@@ -1874,7 +1874,7 @@
       if (p && p.lang && typeof window.applyAppLanguage === 'function') {
         window.applyAppLanguage(p.lang);
       }
-      localStorage.setItem('rushtune_setup_applied', '0.4');
+      localStorage.setItem('rushtune_setup_applied', '0.4.3');
     } catch (_) {}
   }
 
