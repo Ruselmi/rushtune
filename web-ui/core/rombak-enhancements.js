@@ -576,8 +576,13 @@
           tracks: pTracks,
           svg: svgPl,
           onClick: () => {
-            if (pTracks.length && window.player && typeof window.player.playQueue === 'function') window.player.playQueue(pTracks, 0);
-            else if (pTracks.length) playAny(pTracks[0]);
+            if (typeof window.openPlaylistView === 'function' && pl.id) {
+              window.openPlaylistView(pl.id, pl.name);
+            } else if (typeof window.openAlbumView === 'function') {
+              window.openAlbumView(pl.name, 'Playlist');
+            } else if (pTracks.length && window.player && typeof window.player.playQueue === 'function') {
+              window.player.playQueue(pTracks, 0);
+            }
           }
         });
       });
@@ -605,8 +610,14 @@
           tracks: g.tracks,
           svg: svgPl,
           onClick: () => {
-            if (window.player && typeof window.player.playQueue === 'function') window.player.playQueue(g.tracks, 0);
-            else playAny(g.tracks[0]);
+            const firstArtist = (g.tracks && g.tracks[0] && g.tracks[0].artist) || '';
+            if (typeof window.openAlbumView === 'function') {
+              window.openAlbumView(g.name, firstArtist);
+            } else if (window.player && typeof window.player.playQueue === 'function') {
+              window.player.playQueue(g.tracks, 0);
+            } else {
+              playAny(g.tracks[0]);
+            }
           }
         });
       });

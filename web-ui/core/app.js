@@ -3195,13 +3195,14 @@ lyricsEngine.onNoLyrics = async (track) => {
         const data = await res.json();
         if (data.file_name) {
           const lrcNotice = data.has_lyrics ? ' + Lirik .lrc tersimpan!' : '';
-          const mb = (data.file_size / (1024*1024)).toFixed(1);
+          const mb = ((data.file_size || 0) / (1024*1024)).toFixed(1);
           if (typeof window.rushtifyInvalidateDownloads === 'function') window.rushtifyInvalidateDownloads();
           if (window.player && typeof player.refreshDownloadedIndex === 'function') player.refreshDownloadedIndex();
           _libItems = null;
           showToast(`Berhasil diunduh: "${track.title}" (${mb} MB)${lrcNotice} — tersimpan di Unduhan & Koleksi`);
-          loadDownloads(true);
+          await loadDownloads(true);
           if (typeof renderLibrary === 'function') renderLibrary();
+          if (typeof window.renderFavoritesCollageHub === 'function') window.renderFavoritesCollageHub();
           downloadQueue.shift();
         } else {
           const errDetail = data.error || 'Server tidak dapat mengekstrak stream audio YouTube.';
@@ -3239,7 +3240,7 @@ lyricsEngine.onNoLyrics = async (track) => {
           data = await res.json();
         }
         if (!data) return;
-        const list = data.downloads || [];
+        const list = Array.isArray(data) ? data : (data.downloads || []);
         const dlCounter = document.getElementById('downloadCount');
         if (dlCounter) dlCounter.textContent = list.length;
         const tbody = document.getElementById('downloadsTableBody');
