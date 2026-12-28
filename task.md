@@ -135,3 +135,10 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 | 3 | Deck minimized tetap lebar & tombol kecil | ✅ CSS `RT MINIMIZE DECK FIX`: deck utama dapat tombol pojok kanan atas (34px, 40px di pointer coarse); saat `.np-deck-min` hanya tersisa pill bulat di kanan bawah berisi tombol `+`; transport mini header Mode Panggung dibuat `position: static` di mobile agar tidak menumpuk deck |
 | 4 | Verifikasi browser pratinjau 8986 (mobile 390×844) | ✅ Lolos — tombol 38×38 px pojok deck, tidak menimpa tombol opsi (jarak ≥3 px); klik → deck 49×49 px hanya tombol `+` (controls/progress/tab/metrolist `display: none`), `aria-expanded=false`; klik lagi → deck 352×117 px pulih, `aria-expanded=true`; mode Panggung: transport mini header `position: static` di dalam header, tidak menumpuk deck |
 
+
+
+### Hasil build & rilis v0.4.4.4.5
+- 4 APK (arm64-v8a / armeabi-v7a × signed / unsigned) — semua `versionCode 19`, `versionName 0.4.4.4.5`, cert sesuai, `apksigner verify` OK; MD5 `index.html`, `styles.css`, `core/app.js`, `core/updater.js` di dalam APK sama dengan `web-ui` di disk.
+- Ukuran: arm64 signed 20.686.213 B; armeabi-v7a signed 16.538.649 B; arm64 unsigned 21.519.071 B; armeabi-v7a unsigned 17.371.507 B.
+- Commit kode: `18c683f`; GitHub Release: https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.5 (4 aset state `uploaded`).
+- Catatan: build pertama gagal karena Gradle daemon mati mendadak; setelah daemon dibersihkan (`gradlew --stop`), build ulang sukses `BUILD SUCCESSFUL in 7m 12s`.
