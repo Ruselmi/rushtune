@@ -2022,7 +2022,7 @@
             try { window.partyController?.stopPolling?.(); } catch (_) {}
             this.setNetworkPill('Online P2P Lintas Jaringan (Aktif)', true);
             toast('Terhubung P2P ke Room ' + clean + '!');
-            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.3.2' }, member || {}) }); } catch (_) {}
+            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.3.3' }, member || {}) }); } catch (_) {}
             // Burst 5 NTP pings to lock minimum-RTT offset immediately
             for (let i = 0; i < 5; i++) {
               setTimeout(() => {
@@ -2108,7 +2108,7 @@
   async function applySetupPrefsOnce() {
     if (window.AndroidApp) return;
     try {
-      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3.2') return;
+      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3.3') return;
       const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
       if (!r.ok) return;
       const p = await r.json();
@@ -2124,7 +2124,7 @@
       if (p && p.lang && typeof window.applyAppLanguage === 'function') {
         window.applyAppLanguage(p.lang);
       }
-      localStorage.setItem('rushtune_setup_applied', '0.4.3.2');
+      localStorage.setItem('rushtune_setup_applied', '0.4.3.3');
     } catch (_) {}
   }
 
