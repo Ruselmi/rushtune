@@ -589,6 +589,25 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val startPrefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+        // Hapus file APK pembaruan lama otomatis setelah versi baru berhasil terpasang
+        try {
+            val updatesDir = java.io.File(cacheDir, "updates")
+            if (updatesDir.exists()) {
+                val pendingVer = startPrefs.getString("pending_update_version", "") ?: ""
+                val curVer = try {
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+                } catch (_: Exception) { "" }
+                if (pendingVer.isNotBlank() && curVer.isNotBlank() && pendingVer == curVer) {
+                    updatesDir.listFiles()?.forEach { f -> try { f.delete() } catch (_: Exception) {} }
+                    startPrefs.edit().remove("pending_update_version").apply()
+                } else {
+                    // Sisakan maksimal 1 file APK terbaru
+                    val apks = updatesDir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) }
+                        ?.sortedByDescending { it.lastModified() } ?: emptyList()
+                    apks.drop(1).forEach { f -> try { f.delete() } catch (_: Exception) {} }
+                }
+            }
+        } catch (_: Exception) {}
         if (!intent.getBooleanExtra("force_web_ui", false) &&
             startPrefs.getString("preferred_start_ui", "full") == "lite") {
             try {
@@ -3273,8 +3292,9 @@ class MainActivity : AppCompatActivity() {
                 try {
                     postProgress(0, "downloading", "Menghubungkan ke server GitHub...")
                     val dir = java.io.File(cacheDir, "updates").apply { mkdirs() }
+                    // Simpan hanya 1 file update: hapus semua file APK lama sebelum mengunduh yang baru
+                    dir.listFiles()?.forEach { f -> try { f.delete() } catch (_: Exception) {} }
                     val apkFile = java.io.File(dir, safeName)
-                    if (apkFile.exists()) apkFile.delete()
                     val conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         instanceFollowRedirects = true
@@ -3310,6 +3330,15 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     conn.disconnect()
+                    // Catat versi update agar APK otomatis dihapus saat aplikasi selesai diperbarui
+                    try {
+                        val verMatch = Regex("v?(\\d+\\.\\d+(?:\\.\\d+)*)").find(safeName)
+                        val pendingVer = verMatch?.groupValues?.getOrNull(1) ?: ""
+                        getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                            .edit()
+                            .putString("pending_update_version", pendingVer.ifBlank { "pending" })
+                            .apply()
+                    } catch (_: Exception) {}
                     postProgress(100, "ready", "Unduhan selesai. Membuka pemasang...")
                     runOnUiThread {
                         try {

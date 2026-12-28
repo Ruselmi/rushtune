@@ -125,8 +125,8 @@ export class PlayerCore {
       spotifyClientId: '',
       backendInstance: 'official',
       sponsorBlockEnabled: true,
-      crossfadeSeconds: 15,
-      crossfadeDuration: 15,
+      crossfadeSeconds: 5,
+      crossfadeDuration: 5,
       autoEqProfile: 'off',
       smartPrecacheNext: true,
       // Tahap 1 — Engine Audio Metrolist (native Android + desktop)
@@ -547,18 +547,20 @@ export class PlayerCore {
     this.crossfadeDeck.volume = 0;
     this.crossfadeDeck.play().catch(() => {});
 
-    const fadeStepMs = 60;
-    const steps = Math.max(10, Math.round((xSec * 1000) / fadeStepMs));
+    const fadeStepMs = 25;
+    const steps = Math.max(20, Math.round((xSec * 1000) / fadeStepMs));
     let curStep = 0;
     if (this._crossfadeTimer) clearInterval(this._crossfadeTimer);
 
     this._crossfadeTimer = setInterval(() => {
       curStep++;
       const progress = Math.min(1, curStep / steps);
+      // Equal-power trigonometric blend: outgoing music weakens smoothly while incoming rises
       const theta = progress * (Math.PI / 2);
-      // Equal-power trigonometric crossfade: cos^2 + sin^2 = 1 (zero loudness dip)
-      this.audio.volume = Math.max(0, initialVol * Math.cos(theta));
-      this.crossfadeDeck.volume = Math.min(initialVol, initialVol * Math.sin(theta));
+      const outGain = Math.max(0, Math.cos(theta));
+      const inGain = Math.min(1, Math.sin(theta));
+      this.audio.volume = Math.max(0, initialVol * outGain);
+      this.crossfadeDeck.volume = Math.min(initialVol, initialVol * inGain);
 
       const avgEnergyNow = progress >= 0.45 ? getAvgEnergy() : null;
       const silentTailCut = avgEnergyNow !== null && avgEnergyNow < 3;

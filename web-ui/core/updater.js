@@ -164,6 +164,20 @@
         if (bannerTitle) bannerTitle.textContent = 'RushTune v' + info.latestVersion + ' tersedia';
         if (bannerDesc) bannerDesc.textContent = 'Unduh & pasang langsung dari server GitHub.';
       }
+      // Auto-download update (sekali per versi) jika opsi pembaruan otomatis aktif
+      if (
+        localStorage.getItem(AUTO_UPDATE_KEY) !== '0' &&
+        info.downloadUrl &&
+        !window._updateDownloading &&
+        window.AndroidApp &&
+        typeof window.AndroidApp.downloadAndInstallUpdate === 'function'
+      ) {
+        const autoKey = 'rushtune_auto_dl_' + String(info.latestVersion || '');
+        if (!sessionStorage.getItem(autoKey)) {
+          try { sessionStorage.setItem(autoKey, '1'); } catch (_) {}
+          window.AndroidApp.downloadAndInstallUpdate(info.downloadUrl, info.assetName || ('RushTune-v' + info.latestVersion + '.apk'));
+        }
+      }
     } else {
       if (statusTitle) statusTitle.textContent = 'Aplikasi sudah versi terbaru (v' + (info.currentVersion || CURRENT_APP_VERSION) + ')';
       if (statusDesc) statusDesc.textContent = 'Rilis terbaru di GitHub: v' + (info.latestVersion || CURRENT_APP_VERSION);

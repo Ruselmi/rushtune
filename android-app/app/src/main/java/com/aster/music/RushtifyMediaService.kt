@@ -126,14 +126,14 @@ class RushtifyMediaService : MediaLibraryService() {
                     crossfadeReadyStarted = true
                     crossfadeStartMs = nowMs
                 } else {
-                    mainHandler.postDelayed(this, 50L)
+                    mainHandler.postDelayed(this, 25L)
                     return
                 }
             }
             val elapsed = (nowMs - crossfadeStartMs).coerceAtLeast(0L)
             val progress = (elapsed.toFloat() / crossfadeDurMs.coerceAtLeast(1000L)).coerceIn(0f, 1f)
             val theta = progress * (Math.PI / 2.0)
-            // Equal-power trigonometric crossfade: outgoing fade-out + incoming fade-in simultaneously
+            // Equal-power trigonometric crossfade (40fps): musik lama melemah halus, musik baru naik halus tanpa jeda
             player.volume = kotlin.math.cos(theta).toFloat().coerceIn(0f, 1f)
             cp.volume = kotlin.math.sin(theta).toFloat().coerceIn(0f, 1f)
 
@@ -152,7 +152,7 @@ class RushtifyMediaService : MediaLibraryService() {
                 }
                 return
             }
-            mainHandler.postDelayed(this, 50L)
+            mainHandler.postDelayed(this, 25L)
         }
     }
 
