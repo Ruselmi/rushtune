@@ -20439,8 +20439,9 @@ html:not(.reduce-motion):not(.perf-lite) #lyricsOverlay.visible {
 
 /* Uniform Track Menu */
 .uniform-track-menu {
-  max-width: 420px;
-  width: 92vw;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 24px));
+  width: calc(100vw - 24px);
   border-radius: 24px;
   padding: 16px;
   background: #14181e;
@@ -20578,8 +20579,9 @@ html:not(.reduce-motion):not(.perf-lite) .m3-settings-group > .m3-settings-item:
 html:not(.reduce-motion):not(.perf-lite) .m3-settings-group > .m3-settings-item:nth-child(5) { animation-delay: 100ms; }
 
 html:not(.reduce-motion):not(.perf-lite) #modalSongDetails.open,
-html:not(.reduce-motion):not(.perf-lite) #uniformTrackMenuModal.open {
-  animation: rtM3SlideUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+html:not(.reduce-motion):not(.perf-lite) #uniformTrackMenuModal.open,
+html:not(.reduce-motion):not(.perf-lite) #uniformTrackMenuModal.show {
+  animation: rtModalCenterIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* 4. Calm translucent Material You surfaces — expensive backdrop-blur ONLY when user enables Liquid Glass */

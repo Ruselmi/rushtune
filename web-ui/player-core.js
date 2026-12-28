@@ -3113,8 +3113,9 @@ export class PlayerCore {
     const playSession = ++this.playCounter;
     this.activePlayId = playSession;
 
-    // Immediately stop previous audio when user switches tracks (skip on hybrid to avoid conflicting IPC)
-    if (!this.hybrid) {
+    // Hindari jeda mati/pause mendadak saat ganti lagu: audio lama hanya berhenti
+    // tepat ketika sumber lagu baru siap diputar (seamless switch).
+    if (!this.hybrid && this.settings.smoothTrackSwitch === false) {
       try {
         this.audio.pause();
         this.audio.currentTime = 0;

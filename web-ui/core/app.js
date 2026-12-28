@@ -2102,13 +2102,13 @@ lyricsEngine.onNoLyrics = async (track) => {
         // 1. DAFTAR MUSIK (FIX)
         const fixLbl = document.createElement('div');
         fixLbl.className = 'queue-section-label';
-        fixLbl.textContent = `Daftar Musik Fix (${fixed.length})`;
+        fixLbl.textContent = `Antrean Fix · Prioritas (${fixed.length})`;
         targetEl.appendChild(fixLbl);
 
         if (fixed.length === 0) {
           const emptyFix = document.createElement('div');
           emptyFix.className = 'queue-empty-hint';
-          emptyFix.textContent = 'Belum ada lagu fix. Tekan ikon ↑ pada calon daftar musik untuk memindahkan ke atas.';
+          emptyFix.textContent = 'Belum ada lagu fix. Tekan ikon ↑ pada Antrean Sementara untuk memprioritaskan.';
           targetEl.appendChild(emptyFix);
         } else {
           fixed.forEach((rawT, fIdx) => {
@@ -2166,7 +2166,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         // 2. GARIS PEMBATAS
         const divider = document.createElement('div');
         divider.className = 'queue-section-divider';
-        divider.innerHTML = `<span>Calon Daftar Musik (${upcoming.length})</span>`;
+        divider.innerHTML = `<span>Antrean Sementara (${upcoming.length})</span>`;
         targetEl.appendChild(divider);
 
         // 3. CALON DAFTAR MUSIK
