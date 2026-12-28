@@ -721,6 +721,57 @@
         toast(`Pemindaian selesai: ${folders.length} folder terdaftar · ${trackCount} lagu lokal.`);
       }
     });
+
+    // Kontrol Cache Sementara (25MB - 250MB) + Preset Hemat Memori / Medium / Terbagus
+    const cacheSlider = document.getElementById('settingCustomCacheMb');
+    const cacheSizeEl = document.getElementById('cacheSizeLabel');
+    const cacheCountEl = document.getElementById('cacheTrackCountLabel');
+    const presetLbl = document.getElementById('cachePresetActiveLabel');
+    if (cacheSlider && !cacheSlider.dataset.bound) {
+      cacheSlider.dataset.bound = '1';
+      const PRESET_MAP = {
+        low: { mb: 50, label: 'Hemat Memori' },
+        medium: { mb: 125, label: 'Medium' },
+        best: { mb: 250, label: 'Terbagus' },
+      };
+      const updateCacheUi = async (mbVal, presetName) => {
+        const mb = Math.max(25, Math.min(250, Math.round(Number(mbVal) || 100)));
+        cacheSlider.value = String(mb);
+        try { localStorage.setItem('rushtune_temp_cache_mb', String(mb)); } catch (_) {}
+        if (window.player && window.player.settings) window.player.settings.maxCacheMb = mb;
+        let usedMb = '0.0';
+        try {
+          if (window.player && typeof window.player.getCacheSizeMb === 'function') {
+            usedMb = await window.player.getCacheSizeMb();
+          }
+        } catch (_) {}
+        if (cacheSizeEl) cacheSizeEl.textContent = `Batas: ${mb} MB · Terpakai: ${usedMb} MB`;
+        if (cacheCountEl) {
+          let count = 0;
+          try {
+            if (window.player && typeof window.player.getCacheStorage === 'function') {
+              const c = await window.player.getCacheStorage();
+              if (c) count = (await c.keys()).length;
+            }
+          } catch (_) {}
+          cacheCountEl.textContent = `${count} lagu di cache`;
+        }
+        if (presetLbl && presetName) presetLbl.textContent = `Preset: ${presetName}`;
+      };
+      const savedMb = Number(localStorage.getItem('rushtune_temp_cache_mb') || 100) || 100;
+      const savedPreset = localStorage.getItem('rushtune_mem_preset') || 'Medium';
+      updateCacheUi(savedMb, savedPreset);
+      cacheSlider.addEventListener('input', () => updateCacheUi(cacheSlider.value, 'Kustom'));
+      document.querySelectorAll('[data-mem-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESET_MAP[btn.getAttribute('data-mem-preset')];
+          if (!p) return;
+          try { localStorage.setItem('rushtune_mem_preset', p.label); } catch (_) {}
+          updateCacheUi(p.mb, p.label);
+          toast(`Preset memori: ${p.label} (Cache ${p.mb} MB)`);
+        });
+      });
+    }
   }
 
   function initLibraryEnhancer() {
@@ -738,6 +789,7 @@
         '<button type="button" class="filter-chip" data-lib-filter="recent">Baru Ditambahkan</button>' +
         '<button type="button" class="filter-chip" data-lib-filter="pinned">Disematkan</button>' +
         '<button type="button" class="filter-chip" data-lib-filter="local">Lokal</button>' +
+        '<button type="button" class="filter-chip" data-lib-filter="cache">Cache</button>' +
       '</div>' +
       '<select id="libSortSelect" class="select-dark" aria-label="Urutkan koleksi" style="width:155px;padding:6px 10px;font-size:12px;">' +
         '<option value="recent">Terbaru</option>' +
@@ -848,6 +900,14 @@
       curFilter = chip.getAttribute('data-lib-filter');
       if (curFilter === 'local') {
         if (typeof window.switchView === 'function') window.switchView('local');
+        return;
+      }
+      if (curFilter === 'cache') {
+        if (typeof window.openSettingsSubpage === 'function') {
+          if (typeof window.switchView === 'function') window.switchView('settings');
+          window.openSettingsSubpage('sub-storage');
+        }
+        toast('Menampilkan statistik & batas cache di Penyimpanan.');
         return;
       }
       bar.querySelectorAll('[data-lib-filter]').forEach(c => c.classList.toggle('active', c === chip));

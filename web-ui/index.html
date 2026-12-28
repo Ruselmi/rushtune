@@ -3226,6 +3226,29 @@
           <!-- LOKASI UNDUHAN & FOLDER MUSIK LOKAL -->
           <div class="settings-section-card">
             <div class="settings-section-title">
+              <span>Kontrol Cache Sementara &amp; Preset Memori</span>
+            </div>
+            <div class="settings-grid-row" style="flex-direction:column;align-items:stretch;gap:10px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="action-btn" data-mem-preset="low">Hemat Memori</button>
+                <button type="button" class="action-btn" data-mem-preset="medium">Medium</button>
+                <button type="button" class="action-btn" data-mem-preset="best">Terbagus</button>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                <span id="cacheTrackCountLabel" style="font-weight:600;color:var(--md-sys-color-primary,#55f293);">0 lagu di cache</span>
+                <span id="cachePresetActiveLabel" style="color:var(--text-muted);">Preset: Medium</span>
+              </div>
+              <input type="range" id="settingCustomCacheMb" min="25" max="250" step="25" value="100" style="width:100%;accent-color:var(--md-sys-color-primary,#55f293);">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);">
+                <span>25 MB</span>
+                <strong id="cacheSizeLabel" style="color:var(--text-primary,#fff);font-variant-numeric:tabular-nums;">Batas: 100 MB · Terpakai: 0.0 MB</strong>
+                <span>250 MB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section-card">
+            <div class="settings-section-title">
               <span>Lokasi Unduhan &amp; Folder Musik Lokal</span>
             </div>
             <div class="settings-grid-row" style="flex-direction:column;align-items:stretch;gap:8px;">
