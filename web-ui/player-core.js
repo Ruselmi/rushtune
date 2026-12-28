@@ -1328,103 +1328,124 @@ export class PlayerCore {
     return result;
   }
 
-  // --- SMART GENRE & MULTI-ARTIST BALANCED RECOMMENDATIONS ---
+  // --- 5-BUCKET SMART SHUFFLE RECOMMENDATIONS (dipakai Antrean, Radio & Smart Playlist) ---
+  // 1. Sesuai penyanyi  2. Sesuai genre  3. Biasa didengar
+  // 4. Musik beneran baru  5. Genre/nuansa mirip yang sedang populer
   async getSmartRecommendations(seedTrackId) {
     try {
       const curTrack = this.currentTrack;
       const seedArtist = (curTrack?.artist || '').trim();
       const seedTitle = (curTrack?.title || '').trim();
       const seedNorm = this.normalizeArtistKey(seedArtist);
+      const genreKeywords = this.detectGenreKeywords(curTrack);
+      const primaryGenre = (genreKeywords && genreKeywords[0]) || 'musik';
+      const curYear = new Date().getFullYear();
 
-      // 1. Fetch from /api/radio (YouTube Music's authentic musical similarity graph)
-      let radioTracks = [];
-      try {
-        const res = await fetch(`/api/radio?id=${encodeURIComponent(seedTrackId)}&artist=${encodeURIComponent(seedArtist)}&title=${encodeURIComponent(seedTitle)}`);
-        if (res.ok) {
+      const safeSearch = async (q, limit = 12) => {
+        try {
+          const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&filter=songs`);
+          if (!r.ok) return [];
+          const d = await r.json();
+          const arr = Array.isArray(d) ? d : (d.tracks || d.results || []);
+          return arr.filter(t => t && t.id && t.id !== seedTrackId && this.isPureStudioMusic(t)).slice(0, limit);
+        } catch (_) {
+          return [];
+        }
+      };
+
+      const fetchRadio = async () => {
+        try {
+          const res = await fetch(`/api/radio?id=${encodeURIComponent(seedTrackId)}&artist=${encodeURIComponent(seedArtist)}&title=${encodeURIComponent(seedTitle)}`);
+          if (!res.ok) return [];
           const radioData = await res.json();
           const raw = Array.isArray(radioData) ? radioData : (radioData.tracks || []);
-          radioTracks = raw.filter(t => t && t.id !== seedTrackId && this.isPureStudioMusic(t));
+          return raw.filter(t => t && t.id && t.id !== seedTrackId && this.isPureStudioMusic(t));
+        } catch (_) {
+          return [];
         }
-      } catch (e) {}
+      };
 
-      // 2. Identify genre keywords from current track
-      const genreKeywords = this.detectGenreKeywords(curTrack);
+      // Ambil semua sumber secara paralel (cepat & tidak blocking)
+      const [radioTracks, freshTracks, trendingTracks] = await Promise.all([
+        fetchRadio(),
+        safeSearch(`${primaryGenre} rilis baru ${curYear}`, 12),
+        safeSearch(`${primaryGenre} lagu populer hits ${curYear}`, 14),
+      ]);
 
-      // 3. Gather matching songs from user's frequently listened history & favorites
-      const userMatchingTracks = this.getUserAlignedFavorites(genreKeywords, seedArtist, seedTrackId);
-
-      // 4. Assemble candidate pool with STRICT ARTIST DIVERSITY (Max 1 song per artist!)
-      // Ini mencegah antrean didominasi oleh 1 penyanyi saja!
-      const artistCounts = new Map();
-      if (seedNorm) {
-        // Izinkan maksimal 1 lagu dari penyanyi yang sama di antrean mendatang
-        artistCounts.set(seedNorm, 1);
-      }
-
-      const pool = [];
       const seenIds = new Set([seedTrackId]);
-      if (this.queue) {
-        this.queue.forEach(q => { if (q && q.id) seenIds.add(q.id); });
-      }
-      if (this.sessionPlayedIds) {
-        this.sessionPlayedIds.forEach(id => seenIds.add(id));
-      }
+      if (this.queue) this.queue.forEach(q => { if (q && q.id) seenIds.add(q.id); });
+      if (this.sessionPlayedIds) this.sessionPlayedIds.forEach(id => seenIds.add(id));
 
-      // Masukkan 2-4 lagu favorit / riwayat putar pengguna yang satu genre (dengan filter skip penalty)
-      for (const t of userMatchingTracks) {
-        if (!t || !t.id || seenIds.has(t.id)) continue;
-        if (this.isSkippedTooOften(t.id)) continue;
+      const heardIds = new Set();
+      (this.history || []).forEach(h => { if (h && h.id) heardIds.add(h.id); });
+      (this.favorites || []).forEach(f => { if (f && f.id) heardIds.add(f.id); });
+
+      const passesSkip = (t) => {
+        if (!t || !t.id || seenIds.has(t.id) || this.isSkippedTooOften(t.id)) return false;
         const penalty = this.getSkipPenalty(t.id);
-        if (penalty === 2 && Math.random() < 0.75) continue;
-        if (penalty === 1 && Math.random() < 0.40) continue;
-        const normArt = this.normalizeArtistKey(t.artist);
-        if ((artistCounts.get(normArt) || 0) >= 1) continue;
-        seenIds.add(t.id);
-        artistCounts.set(normArt, (artistCounts.get(normArt) || 0) + 1);
-        pool.push({ ...t, recBadge: 'Sering Didengar' });
-      }
+        if (penalty === 2 && Math.random() < 0.78) return false;
+        if (penalty === 1 && Math.random() < 0.42) return false;
+        return true;
+      };
 
-      // Masukkan lagu-lagu radio YouTube (genre sama, tapi penyanyi HARUS BEDA & bebas lagu yang sering di-skip!)
+      const bucketArtist = [];   // 1. Sesuai penyanyi
+      const bucketGenre = [];    // 2. Sesuai genre
+      const bucketFrequent = []; // 3. Apa yang biasa didengar
+      const bucketFresh = [];    // 4. Musik beneran baru
+      const bucketTrending = []; // 5. Nuansa/genre mirip yang sedang populer
+
+      // 1 & 2. Pisahkan hasil radio menjadi Sesuai Penyanyi & Sesuai Genre
       for (const t of radioTracks) {
-        if (!t || !t.id || seenIds.has(t.id)) continue;
-        if (this.isSkippedTooOften(t.id)) continue;
-        const penalty = this.getSkipPenalty(t.id);
-        if (penalty === 2 && Math.random() < 0.75) continue;
-        if (penalty === 1 && Math.random() < 0.40) continue;
+        if (!passesSkip(t)) continue;
         const normArt = this.normalizeArtistKey(t.artist);
-        if ((artistCounts.get(normArt) || 0) >= 1) continue;
+        if (seedNorm && normArt && (normArt === seedNorm || normArt.includes(seedNorm) || seedNorm.includes(normArt))) {
+          if (bucketArtist.length < 4) { seenIds.add(t.id); bucketArtist.push({ ...t, recBadge: 'Sesuai Penyanyi' }); }
+        } else {
+          if (bucketGenre.length < 8) { seenIds.add(t.id); bucketGenre.push({ ...t, recBadge: 'Sesuai Genre' }); }
+        }
+      }
+
+      // 3. Apa yang biasa didengar (favorit & riwayat putar pengguna)
+      const userMatchingTracks = this.getUserAlignedFavorites(genreKeywords, seedArtist, seedTrackId);
+      for (const t of this.balancedDiverseShuffle(userMatchingTracks || [])) {
+        if (!passesSkip(t)) continue;
         seenIds.add(t.id);
-        artistCounts.set(normArt, (artistCounts.get(normArt) || 0) + 1);
-        pool.push({ ...t, recBadge: 'Genre Serupa' });
+        bucketFrequent.push({ ...t, recBadge: 'Sering Didengar' });
+        if (bucketFrequent.length >= 6) break;
       }
 
-      // 5. Jika pool masih kurang (< 8 lagu), ambil lagu hits populer dalam genre yang sama
-      if (pool.length < 8 && genreKeywords.length > 0) {
-        try {
-          const gQuery = genreKeywords[0] + ' lagu hits';
-          const gRes = await fetch(`/api/search?q=${encodeURIComponent(gQuery)}&filter=songs`);
-          if (gRes.ok) {
-            const gData = await gRes.json();
-            const gTracks = Array.isArray(gData) ? gData : (gData.tracks || gData.results || []);
-            for (const t of gTracks) {
-              if (!t || !t.id || seenIds.has(t.id) || !this.isPureStudioMusic(t)) continue;
-              if (this.isSkippedTooOften(t.id)) continue;
-              const penalty = this.getSkipPenalty(t.id);
-              if (penalty === 2 && Math.random() < 0.75) continue;
-              if (penalty === 1 && Math.random() < 0.40) continue;
-              const normArt = this.normalizeArtistKey(t.artist);
-              if ((artistCounts.get(normArt) || 0) >= 1) continue;
-              seenIds.add(t.id);
-              artistCounts.set(normArt, (artistCounts.get(normArt) || 0) + 1);
-              pool.push({ ...t, recBadge: 'Hits Genre' });
-              if (pool.length >= 20) break;
-            }
-          }
-        } catch (e) {}
+      // 4. Musik beneran baru (belum pernah masuk riwayat/favorit pengguna)
+      for (const t of freshTracks) {
+        if (!passesSkip(t) || heardIds.has(t.id)) continue;
+        seenIds.add(t.id);
+        bucketFresh.push({ ...t, recBadge: 'Lagu Baru' });
+        if (bucketFresh.length >= 6) break;
       }
 
-      // 6. Acak dengan Balanced Diverse Shuffle (tidak ada 2 lagu berurutan dari penyanyi yang sama)
-      return this.balancedDiverseShuffle(pool);
+      // 5. Populer dengan genre/nuansa mirip
+      for (const t of trendingTracks) {
+        if (!passesSkip(t)) continue;
+        seenIds.add(t.id);
+        bucketTrending.push({ ...t, recBadge: 'Populer Serupa' });
+        if (bucketTrending.length >= 6) break;
+      }
+
+      // Acak setiap kategori agar tidak itu-itu saja, lalu gabung bergantian (round-robin)
+      const buckets = [
+        this.balancedDiverseShuffle(bucketArtist),
+        this.balancedDiverseShuffle(bucketGenre),
+        this.balancedDiverseShuffle(bucketFrequent),
+        this.balancedDiverseShuffle(bucketFresh),
+        this.balancedDiverseShuffle(bucketTrending),
+      ];
+      const merged = [];
+      const maxLen = Math.max(...buckets.map(b => b.length), 0);
+      for (let i = 0; i < maxLen; i++) {
+        for (const b of buckets) {
+          if (i < b.length) merged.push(b[i]);
+        }
+      }
+      return merged;
     } catch (e) {
       console.error('[PlayerCore] getSmartRecommendations error:', e);
       return [];
