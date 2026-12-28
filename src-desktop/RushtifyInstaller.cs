@@ -36,7 +36,7 @@ namespace RushTune
     {
         private static readonly string[] DESKTOP_PKG_URLS = new string[] {
             "https://github.com/Ruselmi/rushtune/releases/latest/download/RushTune-Windows-Desktop.zip",
-            "https://github.com/Ruselmi/rushtune/releases/download/v0.4.3.3/RushTune-Windows-Desktop.zip"
+            "https://github.com/Ruselmi/rushtune/releases/download/v0.4.4-r1/RushTune-Windows-Desktop.zip"
         };
 
         private Label lblTitle;
@@ -92,7 +92,7 @@ namespace RushTune
             panelHeader.BackColor = Color.FromArgb(20, 22, 34);
 
             lblTitle = new Label();
-            lblTitle.Text = isUpdateMode ? "PERBARUI RUSHTUNE" : "RUSHTUNE v0.4.3.3";
+            lblTitle.Text = isUpdateMode ? "PERBARUI RUSHTUNE" : "RUSHTUNE v0.4.4";
             lblTitle.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
             lblTitle.ForeColor = Color.FromArgb(85, 242, 147);
             lblTitle.AutoSize = true;
@@ -359,7 +359,7 @@ namespace RushTune
                 {
                     if (File.Exists(partFile)) File.Delete(partFile);
                     HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-                    req.UserAgent = "RushTune-WebSetup/0.4.3.3";
+                    req.UserAgent = "RushTune-WebSetup/0.4.4";
                     req.Timeout = 30000;
                     req.ReadWriteTimeout = 120000;
                     req.AllowAutoRedirect = true;
@@ -436,7 +436,7 @@ namespace RushTune
                 if (!Directory.Exists(webDir)) Directory.CreateDirectory(webDir);
                 string aiId = (downloadAi && selectedAi != null) ? selectedAi.Id : "";
                 string json = string.Format(
-                    "{{\"version\":\"0.4.3.3\",\"lang\":\"{0}\",\"country\":\"{1}\",\"aiModel\":\"{2}\"}}",
+                    "{{\"version\":\"0.4.4\",\"lang\":\"{0}\",\"country\":\"{1}\",\"aiModel\":\"{2}\"}}",
                     selectedLang, selectedCountry, aiId
                 );
                 File.WriteAllText(Path.Combine(webDir, "setup-prefs.json"), json);
@@ -480,7 +480,7 @@ namespace RushTune
                 CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "RushTune.lnk"), targetExe, installDir, iconPath, "RushTune - Pemutar Musik Modern");
                 CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "RushTune.lnk"), targetExe, installDir, iconPath, "RushTune - Pemutar Musik Modern");
                 RegisterInWindows(targetExe, iconPath);
-                Console.WriteLine("RushTune v0.4.3.3 successfully installed to " + installDir);
+                Console.WriteLine("RushTune v0.4.4 successfully installed to " + installDir);
             }
             catch (Exception ex)
             {
@@ -597,7 +597,7 @@ namespace RushTune
                     if (key != null)
                     {
                         key.SetValue("DisplayName", "RushTune");
-                        key.SetValue("DisplayVersion", "0.4.3.3");
+                        key.SetValue("DisplayVersion", "0.4.4");
                         key.SetValue("Publisher", "RushTune Team");
                         key.SetValue("InstallLocation", installDir);
                         key.SetValue("DisplayIcon", iconPath + ",0");

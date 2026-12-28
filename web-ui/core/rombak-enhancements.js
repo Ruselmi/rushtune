@@ -1710,6 +1710,10 @@
     pingTimer: null,
     hostSyncTimer: null,
     _pendingSeekTimer: null,
+    _reconnectTimer: null,
+    _reconnectAttempts: 0,
+    _manualLeave: false,
+    _lastMember: null,
     _loadingPromise: null,
     PREFIX: 'rushtune-party-v1-',
     ICE: {
@@ -1852,10 +1856,12 @@
         .then(ok => ok ? true : loadUrl('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'));
       return this._loadingPromise;
     },
-    leave() {
+    leave(manual = true) {
+      this._manualLeave = !!manual;
       if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
       if (this.hostSyncTimer) { clearInterval(this.hostSyncTimer); this.hostSyncTimer = null; }
       if (this._pendingSeekTimer) { clearInterval(this._pendingSeekTimer); this._pendingSeekTimer = null; }
+      if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
       try { if (this.hostConn) this.hostConn.close(); } catch (_) {}
       this.hostConn = null;
       this.guests.forEach(({ conn }) => { try { conn.close(); } catch (_) {} });
@@ -1863,12 +1869,53 @@
       try { if (this.peer) this.peer.destroy(); } catch (_) {}
       this.peer = null;
       this.isHost = false;
-      this.roomCode = '';
+      if (manual) {
+        this.roomCode = '';
+        this._reconnectAttempts = 0;
+      }
       this.rttSamples = [];
       this.lastSyncMsg = null;
       this.lastDriftMs = 0;
       if (window.player && window.player.audio) {
         try { window.player.audio.playbackRate = 1.0; } catch (_) {}
+      }
+    },
+    broadcastLock(locked) {
+      if (!this.isHost || !this.guests.size) return;
+      const pkt = { proto: 1, type: 'lock', locked: !!locked };
+      this.guests.forEach(({ conn }) => {
+        if (conn && conn.open) { try { conn.send(pkt); } catch (_) {} }
+      });
+    },
+    sendQueueAdd(track) {
+      if (!track || !track.id) return false;
+      if (this.isHost) {
+        this.broadcast();
+        return true;
+      }
+      if (this.hostConn && this.hostConn.open) {
+        try {
+          this.hostConn.send({ proto: 1, type: 'queue', track });
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    },
+    sendCoDjControl(track, isPlaying, currentTime) {
+      if (this.isHost || !(this.hostConn && this.hostConn.open)) return false;
+      const pc = window.partyController;
+      if (pc && pc.locked) return false;
+      try {
+        this.hostConn.send({
+          proto: 1,
+          type: 'control',
+          track: track || null,
+          isPlaying: typeof isPlaying === 'boolean' ? isPlaying : undefined,
+          currentTime: typeof currentTime === 'number' ? currentTime : undefined
+        });
+        return true;
+      } catch (_) {
+        return false;
       }
     },
     buildSnapshot(track, isPlaying, currentTime) {
@@ -2010,7 +2057,8 @@
         toast('PeerJS gagal dimuat — cek koneksi internet untuk P2P lintas jaringan.');
         return false;
       }
-      this.leave();
+      this.leave(true);
+      this._manualLeave = false;
       this.isHost = true;
       this.roomCode = clean;
       try {
@@ -2021,6 +2069,11 @@
           toast('P2P Room aktif! Kode: ' + clean);
           window.partyController?.log?.('p2p', 'Host P2P siap: ' + this.PREFIX + clean);
         });
+        peer.on('disconnected', () => {
+          if (!this._manualLeave && this.peer && !this.peer.destroyed) {
+            try { this.peer.reconnect(); } catch (_) {}
+          }
+        });
         peer.on('connection', (conn) => {
           conn.on('data', (msg) => {
             if (!msg || typeof msg !== 'object') return;
@@ -2029,6 +2082,9 @@
               toast((msg.member && msg.member.name ? msg.member.name : 'Teman') + ' bergabung via P2P!');
               const snap = this.buildSnapshot();
               try { conn.send(snap); } catch (_) {}
+              if (window.partyController && typeof window.partyController.locked === 'boolean') {
+                try { conn.send({ proto: 1, type: 'lock', locked: window.partyController.locked }); } catch (_) {}
+              }
               window.partyController?.updateUI?.({ code: clean, host_name: snap.hostName, members: snap.members, current_track: snap.track, is_playing: snap.isPlaying, current_time: snap.currentTime });
               if (!this.hostSyncTimer) {
                 this.hostSyncTimer = setInterval(() => {
@@ -2038,8 +2094,26 @@
               setTimeout(() => this.detectRouteType(conn), 1200);
             } else if (msg.type === 'ping') {
               try { conn.send({ proto: 1, type: 'pong', t0: msg.t0, serverTime: Date.now() }); } catch (_) {}
-            } else if (msg.type === 'control' && msg.track && typeof window.handleTrackClick === 'function') {
-              window.handleTrackClick(msg.track, [msg.track], 0, true);
+            } else if (msg.type === 'queue' && msg.track && msg.track.id) {
+              if (window.player && typeof window.player.addToQueue === 'function') {
+                try { window.player.addToQueue(msg.track); } catch (_) {}
+              }
+              toast(`Antrean P2P: "${msg.track.title || 'Lagu'}" ditambahkan`);
+              this.broadcast();
+            } else if (msg.type === 'control') {
+              const pc = window.partyController;
+              if (pc && pc.locked) return;
+              if (msg.track && typeof window.handleTrackClick === 'function') {
+                window.handleTrackClick(msg.track, [msg.track], 0, true);
+              } else if (window.player) {
+                if (typeof msg.isPlaying === 'boolean') {
+                  try { msg.isPlaying ? window.player.resume() : window.player.pause(); } catch (_) {}
+                }
+                if (typeof msg.currentTime === 'number' && window.player.audio) {
+                  try { window.player.audio.currentTime = Math.max(0, msg.currentTime); } catch (_) {}
+                }
+              }
+              this.broadcast();
             }
           });
           const drop = () => {
@@ -2071,20 +2145,28 @@
         toast('PeerJS gagal dimuat — cek koneksi internet.');
         return false;
       }
-      this.leave();
+      this.leave(false);
+      this._manualLeave = false;
+      this._lastMember = member || null;
       this.isHost = false;
       this.roomCode = clean;
       try {
         const peer = new window.Peer({ config: this.ICE, debug: 0 });
         this.peer = peer;
+        peer.on('disconnected', () => {
+          if (!this._manualLeave && this.peer && !this.peer.destroyed) {
+            try { this.peer.reconnect(); } catch (_) {}
+          }
+        });
         peer.on('open', () => {
           const conn = peer.connect(this.PREFIX + clean, { reliable: true });
           this.hostConn = conn;
           conn.on('open', () => {
+            this._reconnectAttempts = 0;
             try { window.partyController?.stopPolling?.(); } catch (_) {}
             this.setNetworkPill('Online P2P Lintas Jaringan (Aktif)', true);
             toast('Terhubung P2P ke Room ' + clean + '!');
-            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.3.3' }, member || {}) }); } catch (_) {}
+            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.4' }, member || {}) }); } catch (_) {}
             // Burst 5 NTP pings to lock minimum-RTT offset immediately
             for (let i = 0; i < 5; i++) {
               setTimeout(() => {
@@ -2123,14 +2205,33 @@
                 this.lastSyncMsg.sentAt = Number(msg.s) || Date.now();
                 this.applyGuestSync(this.lastSyncMsg, false);
               }
+            } else if (msg.type === 'lock') {
+              if (window.partyController) {
+                window.partyController.locked = !!msg.locked;
+                window.partyController.updateUI?.();
+                toast(msg.locked ? 'Host mengunci kontrol room' : 'Host membuka kunci kontrol room');
+              }
             } else if (msg.type === 'sync') {
               this.applyGuestSync(msg, false);
             }
           });
-          conn.on('error', () => {
-            this.setNetworkPill('Koneksi P2P terputus', false);
-            toast('Koneksi P2P ke Host terputus.');
-          });
+          const tryReconnect = () => {
+            if (this._manualLeave || !this.roomCode) return;
+            if (this._reconnectAttempts >= 3) {
+              this.setNetworkPill('Koneksi P2P terputus', false);
+              toast('Koneksi P2P ke Host terputus.');
+              return;
+            }
+            this._reconnectAttempts++;
+            const delayMs = this._reconnectAttempts * 2000;
+            this.setNetworkPill(`Menyambung ulang P2P (${this._reconnectAttempts}/3)...`, false);
+            if (this._reconnectTimer) clearTimeout(this._reconnectTimer);
+            this._reconnectTimer = setTimeout(() => {
+              if (!this._manualLeave && this.roomCode) this.joinHost(this.roomCode, this._lastMember);
+            }, delayMs);
+          };
+          conn.on('close', tryReconnect);
+          conn.on('error', tryReconnect);
         });
         peer.on('error', (err) => {
           this.setNetworkPill('P2P tidak menemukan room', false);
@@ -2151,6 +2252,8 @@
     const origCreate = pc.createRoom.bind(pc);
     const origJoin = pc.joinRoom.bind(pc);
     const origBcast = typeof pc.broadcastPlayback === 'function' ? pc.broadcastPlayback.bind(pc) : null;
+    const origQueue = typeof pc.addToRoomQueue === 'function' ? pc.addToRoomQueue.bind(pc) : null;
+    const origLock = typeof pc.toggleLock === 'function' ? pc.toggleLock.bind(pc) : null;
     const origLeave = typeof pc.leaveRoom === 'function' ? pc.leaveRoom.bind(pc) : null;
 
     pc.createRoom = async (...args) => {
@@ -2166,22 +2269,47 @@
     };
     if (origBcast) {
       pc.broadcastPlayback = (...args) => {
-        PartyP2PBridge.broadcast(args[0], args[1], args[2]);
+        if (PartyP2PBridge.isHost) PartyP2PBridge.broadcast(args[0], args[1], args[2]);
+        else if (pc.role === 'codj' && !pc.locked) PartyP2PBridge.sendCoDjControl(args[0], args[1], args[2]);
         return origBcast(...args);
+      };
+    }
+    if (origQueue) {
+      pc.addToRoomQueue = async (track, ...rest) => {
+        PartyP2PBridge.sendQueueAdd(track);
+        return origQueue(track, ...rest);
+      };
+    }
+    if (origLock) {
+      pc.toggleLock = async (...args) => {
+        const r = await origLock(...args);
+        PartyP2PBridge.broadcastLock(pc.locked);
+        return r;
       };
     }
     if (origLeave) {
       pc.leaveRoom = (...args) => {
-        PartyP2PBridge.leave();
+        PartyP2PBridge.leave(true);
         return origLeave(...args);
       };
     }
+
+    // Auto-join via ?room=XXXX share URL
+    try {
+      const roomParam = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase().slice(0, 4);
+      if (roomParam && roomParam.length === 4 && !pc.roomCode) {
+        setTimeout(() => {
+          document.getElementById('btnOpenParty')?.click();
+          pc.joinRoom(roomParam, 'Tamu', 'speaker', 'Web');
+        }, 800);
+      }
+    } catch (_) {}
   }
 
   async function applySetupPrefsOnce() {
     if (window.AndroidApp) return;
     try {
-      if (localStorage.getItem('rushtune_setup_applied') === '0.4.3.3') return;
+      if (localStorage.getItem('rushtune_setup_applied') === '0.4.4') return;
       const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
       if (!r.ok) return;
       const p = await r.json();
@@ -2197,7 +2325,7 @@
       if (p && p.lang && typeof window.applyAppLanguage === 'function') {
         window.applyAppLanguage(p.lang);
       }
-      localStorage.setItem('rushtune_setup_applied', '0.4.3.3');
+      localStorage.setItem('rushtune_setup_applied', '0.4.4');
     } catch (_) {}
   }
 
