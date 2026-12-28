@@ -577,10 +577,45 @@ fn launch_windows_desktop_app(url: &str) {
     }
 }
 
+fn is_dir_writable(dir: &std::path::Path) -> bool {
+    if !dir.exists() {
+        return false;
+    }
+    let probe = dir.join(".rt_write_probe");
+    match std::fs::write(&probe, b"ok") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+fn user_data_dir() -> PathBuf {
+    #[cfg(windows)]
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    #[cfg(target_os = "macos")]
+    let base = std::env::var_os("HOME")
+        .map(|h| PathBuf::from(h).join("Library").join("Application Support"))
+        .unwrap_or_else(|| PathBuf::from("."));
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
+        .unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("RushTune");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 /// Pilih database yang benar: file dengan data terbanyak di antara
 /// `rushtify.db` dan `rushtune.db`, dengan folder kerja proyek diprioritaskan
-/// di atas folder target/build.
+/// di atas folder target/build. Jika folder tidak bisa ditulis (mis. Program Files,
+/// /usr/lib, atau /Applications), otomatis pindah ke folder data pengguna.
 fn resolve_db_path(exe_dir: &std::path::Path, current_dir: &std::path::Path) -> PathBuf {
+    let data_dir = user_data_dir();
     let candidates = [
         current_dir.join("rushtify.db"),
         current_dir.join("rushtune.db"),
@@ -588,11 +623,17 @@ fn resolve_db_path(exe_dir: &std::path::Path, current_dir: &std::path::Path) -> 
         exe_dir.join("rushtune.db"),
         exe_dir.join("../rushtify.db"),
         exe_dir.join("../rushtune.db"),
+        data_dir.join("rushtify.db"),
+        data_dir.join("rushtune.db"),
     ];
 
     let mut best: Option<(PathBuf, u64)> = None;
     for candidate in candidates {
         if !candidate.exists() {
+            continue;
+        }
+        let parent_writable = candidate.parent().map(is_dir_writable).unwrap_or(false);
+        if !parent_writable {
             continue;
         }
         // File SQLite kecil (<= 8 KB) biasanya baru dibuat dan masih kosong.
@@ -610,14 +651,19 @@ fn resolve_db_path(exe_dir: &std::path::Path, current_dir: &std::path::Path) -> 
         return path;
     }
 
-    // Belum ada database berisi data: buat yang baru di folder kerja proyek.
+    // Belum ada database berisi data: buat di folder kerja jika writable,
+    // atau di folder data pengguna (%LOCALAPPDATA%\RushTune / ~/.local/share/RushTune).
     let preferred =
         if current_dir.join("rushtify.db").exists() || current_dir.join("web-ui").exists() {
             current_dir.join("rushtify.db")
         } else {
             exe_dir.join("rushtify.db")
         };
-    preferred
+    if preferred.parent().map(is_dir_writable).unwrap_or(false) {
+        preferred
+    } else {
+        data_dir.join("rushtify.db")
+    }
 }
 
 /// Penanda instalasi: dibuat sekali per folder data. Dipakai frontend untuk
@@ -736,10 +782,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db_path.display()
     );
 
-    let downloads_dir = if exe_dir.join("downloads").exists() {
+    let downloads_dir = if exe_dir.join("downloads").exists() && is_dir_writable(&exe_dir.join("downloads")) {
         exe_dir.join("downloads")
-    } else {
+    } else if current_dir.join("downloads").exists() && is_dir_writable(&current_dir.join("downloads")) {
         current_dir.join("downloads")
+    } else {
+        db_path
+            .parent()
+            .map(|p| p.join("downloads"))
+            .unwrap_or_else(|| user_data_dir().join("downloads"))
     };
     let _ = fs::create_dir_all(&downloads_dir);
 

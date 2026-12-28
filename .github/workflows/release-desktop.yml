@@ -106,7 +106,7 @@ jobs:
           FILES=()
           while IFS= read -r -d '' f; do
             FILES+=("$f")
-          done < <(find "$BUNDLE_DIR" -maxdepth 3 -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" -o -name "*.msi" -o -name "*-setup.exe" \) -print0)
+          done < <(find "$BUNDLE_DIR" -maxdepth 3 -type f \( -name "*.deb" -o -name "RushTune*.AppImage" -o -name "*.dmg" -o -name "*.msi" -o -name "*-setup.exe" \) -print0)
           echo "Uploading to $TAG: ${FILES[*]}"
           if [ ${#FILES[@]} -eq 0 ]; then
             echo "No bundle artifacts found!" >&2
