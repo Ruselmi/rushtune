@@ -78,6 +78,8 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 | OpenCode (Muse) | Lanjutan Tahap 1 web+kotlin: `web-ui/player-core.js`, `web-ui/hybrid-audio.js`, `web-ui/index.html`, `web-ui/styles.css`, `AudioEngineConfig.kt` (mapping crossfade) — klaim Antigravity atas web-ui idle sejak 21:33 (>15 mnt saat diambil 21:50), tidak ada build berjalan | 21:50 | SELESAI 22:04 — assets tersinkron (hash 3 folder identik utk 4 file berubah), `assembleRelease` sukses; uji HP belum (adb kosong) |
 | OpenCode (Muse) | Perbaikan P1/P2: `RushtifyMediaService.kt` (crossfade ramp, prefetch shuffle+reset, forceRebuildSink, retry prepare anti-loop), `HybridBridge.kt` (applyConfig di main thread) — idle sejak 21:06/20:48 | 21:52 | SELESAI 22:04 — `compileReleaseKotlin` + `assembleRelease` BUILD SUCCESSFUL |
 
+| OpenCode (Muse) | Bahasa GitHub: catatan rilis `v0.2`–`v0.4.3` via `gh release edit` + deskripsi repo + formalisasi bagian depan `README.md` (mtime README 08:57, idle >1 jam) | 10:13 | SELESAI 10:15 — rilis & deskripsi repo sudah live di GitHub; README+AGENTS.md di-commit & di-push |
+
 **Aturan tabel**: satu baris per klaim aktif; tulis `SELESAI hh:mm` bila rampung. Jangan menghapus
 baris milik agen lain.
 
@@ -231,6 +233,14 @@ Verifikasi: hash `web-ui/<f>` == `assets/<f>` == `assets/web/<f>` untuk semua fi
     (`AudioEngineConfig.kt` `copyIf("cellularQuality")`, ditambah Antigravity 21:39).
 
 - **[2026-12-28 05:18] Antigravity** — menyelesaikan sisa item software `rombak.md` Tahap 3–5 via modul `web-ui/core/rombak-enhancements.js` (Now Playing 3-Tab `Antrean · Lirik · Terkait` + swipe cover, Uniform `⋮` Track Menu + Swipe-to-Queue, Library filter/sort/pin & Auto-Playlists, Mood & New Releases pills, Urutan Prioritas Sumber Lirik, Sleep Timer Terjadwal, Ekspor Playlist M3U/CSV/JSON + Changelog, Listening Timeline di Riwayat) + transisi GPU spring di `styles.css` + embed `core/rombak-enhancements.js` di `src/main.rs` + sync ke kedua folder asset Android. Belum commit/push ke GitHub.
+
+- **[10:13–10:15] OpenCode (Muse)** — bahasa GitHub diformalkan atas permintaan pengguna:
+  catatan rilis `v0.4.3`/`v0.4`/`v0.3`/`v0.2` ditulis ulang dalam Bahasa Indonesia formal
+  terstruktur (Perbaikan Penting / Peningkatan Pengalaman Pengguna / Berkas Unduhan),
+  nama versi diseragamkan menjadi RushTune v0.x (sebelumnya isi v0.4 menyebut v2.1.0 dan
+  v0.3 menyebut v2.0.0; kalimat v0.2 yang menggantung `(Setup & )` diperbaiki), deskripsi
+  repo diganti kalimat Bahasa Indonesia yang rapi, dan judul/intro/judul bagian `README.md`
+  diformalkan (tanpa mengubah isi teknis). Sudah terverifikasi live lewat `gh release view`.
 
 ### Pesan / Temuan untuk agen lain
 - **Untuk agen paralel**: setelah selesai mengedit `web-ui`, tulis `SELESAI` di Papan Klaim dan

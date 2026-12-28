@@ -1,13 +1,13 @@
-# 🚀 RushTune - Blazing Fast Rust Music Engine & SQLite Database
+# RushTune — Pemutar Musik Ringan Berbasis Rust
 
-Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh **100% backend Rust murni** (`tokio`, `reqwest`, `rusqlite` bundled) dan **database SQLite lokal** (`rushtify.db`).
+RushTune adalah pemutar musik lintas platform yang ringan, cepat, dan mandiri. Seluruh engine-nya dibangun dengan Rust (`tokio`, `reqwest`, `rusqlite` yang tertanam langsung) dan data pengguna tersimpan dalam **database SQLite lokal** (`rushtify.db`) di perangkat pengguna.
 
 ---
 
-## 🌟 Fitur Utama
-1. **Full Rust Backend (`rushtify.exe`):**
-   - Dibangun dengan Rust 1.100 & Tokio async runtime.
-   - Zero eksternal dependency runtime (tidak memerlukan Python, Node, atau DLL SQLite terpisah karena SQLite di-*bundle* langsung ke dalam binary).
+## Fitur Utama
+1. **Backend Rust Lengkap (`rushtify.exe`):**
+   - Dibangun dengan Rust dan runtime async Tokio.
+   - Tidak memerlukan dependensi runtime eksternal (tidak memerlukan Python, Node, atau DLL SQLite terpisah karena SQLite tertanam langsung ke dalam binary).
 2. **Database SQLite Lokal (`rushtify.db`):**
    - Menggunakan mode WAL (`Write-Ahead Logging`) untuk performa baca/tulis concurrency tinggi.
    - Tabel: `favorites`, `playlists`, `playlist_tracks`, `history`, `settings`.
@@ -19,15 +19,15 @@ Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh *
 4. **AMLL Synced Lyrics:**
    - Multi-tier lyrics provider (Musixmatch, Netease, Kugou, LRCLIB).
    - Dynamic transliterasi Romaji/Pinyin/Kana & terjemahan lirik otomatis.
-   - Parsing LRC tahan banting: multi-timestamp per baris, tag `[offset:±ms]`, sortir & dedupe otomatis.
+   - Parsing LRC yang tangguh: multi-timestamp per baris, tag `[offset:±ms]`, sortir dan deduplikasi otomatis.
    - Pemilihan versi lirik (Tombol "Judul Serupa") lewat `/api/lyrics/candidates`.
    - Koreksi lirik / tap-to-sync disimpan ke SQLite sehingga bertahan setelah restart.
-5. **Modern Emerald Dark UI:**
-   - Antarmuka responsif untuk Desktop & Mobile.
+5. **Antarmuka Gelap Emerald yang Modern:**
+   - Antarmuka responsif untuk desktop dan perangkat seluler.
    - Floating Player Dock dengan kontrol Play/Pause, Next/Prev, Volume, Like, dan AMLL Lyrics modal.
-6. **1-Click Windows Portable:**
-   - `Buka-RushTune.vbs`: Menjalankan aplikasi langsung ke jendela native Edge/Chrome tanpa jendela console hitam.
-   - Tersedia paket portable `dist/RushTune-Windows-Portable.zip` (~6.4 MB, termasuk UI web).
+6. **Peluncur Portabel Windows Satu Klik:**
+   - `Buka-RushTune.vbs`: menjalankan aplikasi langsung dalam jendela native Edge/Chrome tanpa jendela konsol.
+   - Tersedia paket portabel `dist/RushTune-Windows-Portable.zip` (~6,4 MB, termasuk UI web).
 
 7. **Paritas UI & Fitur dengan Metrolist:**
    - **Gaya pemutar** Klasik / Modern / Ekspresif (dock pill besar dengan aksen warna cover).
@@ -59,7 +59,7 @@ Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh *
 
 ---
 
-## 📂 Struktur Proyek
+## Struktur Proyek
 ```text
 rushtify/
 ├── Cargo.toml                  # Konfigurasi dependensi Rust & SQLite
@@ -100,28 +100,28 @@ rushtify/
 
 ---
 
-## ⚡ Cara Menjalankan di Windows
+## Cara Menjalankan di Windows
 
-### Cara 1: Menggunakan 1-Klik Launcher (Direkomendasikan)
-Cukup klik ganda file:
+### Cara 1: Menggunakan Peluncur Satu Klik (Direkomendasikan)
+Klik dua kali berkas berikut:
 ```text
 Buka-RushTune.vbs
 ```
 Aplikasi akan langsung membuka RushTune sebagai jendela desktop mandiri (shell Tauri 2 di atas WebView2, tanpa jendela terminal hitam). Shell menyalakan `rushtify-engine.exe` di latar belakang bila perlu, menampilkan splash sebentar, lalu membuka UI; menutup jendela ikut mematikan engine yang dinyalakan shell.
 
-### Cara 2: Menjalankan Binary Langsung
+### Cara 2: Menjalankan Binary Secara Langsung
 ```bash
 cd rushtify
 rushtify.exe
 ```
-Buka browser dan akses: `http://127.0.0.1:7180`
+Kemudian buka browser dan akses: `http://127.0.0.1:7180`
 
-### Mode Hemat di HP
+### Mode Hemat pada Perangkat Seluler
 Di Android mode hemat aktif otomatis (atau kapan saja lewat **Pengaturan → Tampilan → Mode Hemat (HP Lambat)**). Mode ini mematikan efek kaca blur, bayangan berat, dan animasi latar, serta meringankan lirik karaoke; fitur tetap berfungsi. Mode hemat juga bisa dipaksa di desktop dengan `RushTune.exe` dari shell Tauri setelah mengaturnya di Pengaturan, atau lewat `RUSHTIFY_QUERY=perf=1`.
 
 ---
 
-## 📡 REST API & SQLite Endpoints
+## REST API dan Endpoint SQLite
 
 | Method | Endpoint | Deskripsi |
 |---|---|---|
@@ -171,7 +171,7 @@ Di Android mode hemat aktif otomatis (atau kapan saja lewat **Pengaturan → Tam
 
 Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tahunan (Rewind) untuk membaca jejak putar nyata. Rentang yang diterima 1–5000.
 
-## Catatan grafik, login & sinkron akun
+## Catatan Grafik, Login, dan Sinkronisasi Akun
 
 - Grafik resmi (Tangga Lagu/Trending) di-cache berlapis: memori -> SQLite (`settings` kunci `cache:charts:<CC>`) -> jaringan, dengan stale-while-revalidate 30 menit dan pemanasan otomatis saat engine start.
 - Setelah login Google/Spotify berhasil, popup akun tertutup otomatis, profil disimpan ke database utama, lalu **data akun langsung diambil otomatis** (impor pustaka YouTube Music — playlist, Lagu yang Disukai, Lagu di Pustaka, dan album — tarik ulang favorit/riwayat/playlist dari SQLite, dan cache otomatis lagu favorit bila pengaturan *Auto-Cache Musik Favorit & Album* aktif) tanpa perlu menekan tombol Sinkronkan. Setelah itu muncul opsi **Restart Sekarang** / **Nanti**.
@@ -179,39 +179,39 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 - Saat aplikasi dibuka dan akun tersimpan aktif, data disinkronkan otomatis.
 - Di Android, popup login YouTube Music menutup sendiri begitu cookie sesi (SAPISID) terdeteksi; tombol Restart memakai `AndroidApp.restartApp()`.
 
-## Visualizer & video klip (MV)
+## Visualizer dan Video Klip (MV)
 
 - **Visualizer** mengambil sinyal audio dari `player.analyser` (titik yang sama dengan pemutar) sehingga gelombang/batang/lingkaran bergerak mengikuti musik yang sedang berbunyi; tidak lagi bergantung pada node `masterGain` yang tidak ada.
 - **Tonton Video Klip** (tombol di overlay lirik) memutar MV YouTube di layar penuh. Bila klip pertama diblokir embed oleh label (error 150), aplikasi otomatis mencoba kandidat berikutnya dari `/api/video-search`; hasil pencarian di-cache 30 menit di engine (desktop & Android) sehingga percobaan ulang instan. Bila semua kandidat diblokir, kartu fallback dengan tombol "Tonton di YouTube" ditampilkan.
 
-## Shell desktop (Tauri)
+## Shell Desktop (Tauri)
 
 - Aplikasi desktop Windows memakai shell **Tauri 2 + WebView2** (`desktop-tauri/`, crate `rushtify-desktop` v0.4.0; binary `dist\RushTune.exe` ~3,6 MB). Shell Madify tetap ada di `desktop-madify/` hanya sebagai arsip dan tidak lagi dikirim di paket.
 - `RushTune.exe` menampilkan halaman splash lokal, menyalakan `rushtify-engine.exe` bila port 7180 belum mendengarkan (dengan `RUSHTIFY_SHELL=1`), lalu berpindah ke `http://127.0.0.1:7180` begitu server siap. Engine yang dinyalakan shell ikut dihentikan saat jendela ditutup. Env `RUSHTIFY_URL` / `RUSHTIFY_QUERY` tetap didukung.
 - Data WebView2 tersimpan di `%LOCALAPPDATA%\app.rushtify.desktop\EBWebView`, terpisah dari data aplikasi lain.
 - **Popup login berfungsi di shell Tauri:** `window.open` untuk login (Google/YouTube Music, Spotify, Last.fm) dibuka sebagai jendela popup Tauri yang berbagi cookie WebView2 dengan jendela utama; tautan eksternal biasa dibuka di browser sistem. Setelah login YouTube Music mencapai `music.youtube.com`, shell membaca cookie sesi (termasuk SAPISID) dari popup, mengirimkannya ke jendela utama, menutup popup, dan UI otomatis menyimpan akun, mengambil profil, serta sinkron.
 
-## Performa super
+## Performa
 
 - Start beranda lebih cepat: Google Fonts tidak lagi memblokir render, rak "Karena kamu suka" diambil paralel dan di-cache 6 jam, trending/unduhan/model AI tidak lagi diambil ganda, sampul lagu memakai `loading="lazy"`, dan loop visualizer hanya hidup saat benar-benar terlihat.
 - Engine: probe provider AI berjalan paralel dengan cache 120 detik (tombol Refresh memakai `?force=1`), pencarian YouTube Music tetap di-cache 5 menit.
 - Hasil ukur (Chromium headless 1440×900, `?perf=`): muat awal ~3,9 dtk → ~0,9–1,4 dtk, request total 129 → 62–76, permintaan `/api` 42 → 15–29, transfer 3,0 MB → ~1,8 MB. RAM (Working Set, shell Tauri + WebView2 + engine idle) ~464 MB → ~259 MB; memori privat tetap didominasi proses GPU WebView2 dan berfluktuasi antar-run. Angka ini dari satu mesin uji, bukan jaminan untuk semua perangkat.
 
-## Tampilan minimalis (desktop)
+## Tampilan Minimalis (Desktop)
 
 - Kulit antarmuka baru ada di `web-ui/minimal.css` dan `web-ui/minimal-ui.js` (dimuat dari `index.html` setelah `styles.css`), bergaya gelap dengan aksen hijau `#1ed760`.
 - Di desktop (lebar ≥ 1100px) tampilan dibagi tiga kolom: sidebar hitam di kiri (menu utama, koleksi, playlist, dan lipatan **Lainnya**), konten di tengah (sapaan waktu + tile **Pilihan Cepat** 2 kolom), serta panel **Antrean Putar** yang menempel di kanan. Tombol antrean di player bawah melipat/membuka panel kanan tersebut.
 - Player bar berada penuh di bawah dengan tombol putar bulat putih dan garis progres tipis. Tampilan HP/tablet tidak berubah tata letaknya, hanya warnanya yang disamakan.
 
 
-## Toolbar ringkas & User Settings
+## Bilah Alat Ringkas dan Pengaturan Pengguna
 
 - Di bagian atas aplikasi kini hanya ada kotak pencarian, satu tombol **titik tiga** (berisi Mode Akor, Tanya AI, Play Alat Musik, Room Party, Lirik AMLL, Equalizer, Sleep Timer, Perintah Cepat Ctrl+K, Pintasan Keyboard, Pengaturan), dan **pill akun di pojok kanan atas** (avatar + "Masuk"/nama akun). Klik pill untuk membuka modal akun.
 - Halaman **Pengaturan** diawali kartu **User Settings**: avatar, nama, status login, ID Sync, email, kolom nickname (tersimpan ke database lewat tombol Simpan atau Enter), serta tombol Login Google, Sinkronkan Sekarang, Buka Akun, dan Keluar.
 - **Keluar** benar-benar membersihkan akun: data akun di engine (Google/Spotify/nickname), cookie sesi YouTube Music, token Spotify, dan data akun di penyimpanan browser. ID perangkat (ID Sync) tetap disimpan.
 - Setelah login Google lewat popup, sesi, profil, playlist, lagu disukai, dan album diambil otomatis; bila Google meminta verifikasi tambahan (mis. selfie), selesaikan langsung di jendela popup.
 
-## Kunci aplikasi & keamanan akun
+## Kunci Aplikasi dan Keamanan Akun
 
 - **Kunci Aplikasi (PIN 4–12 angka)** ada di Pengaturan → blok **KEAMANAN APLIKASI**: aktifkan kunci, Ubah PIN, **Kunci Sekarang** (kunci tanpa mematikan PIN), Matikan Kunci, **Lupa PIN?** (reset kunci + otomatis keluar dari akun), dan tautan **Keamanan Akun Google**.
 - Saat terkunci, layar kunci menutupi seluruh aplikasi (memuat ulang halaman tetap terkunci) dan cache profil/akun di browser dibersihkan; API akun menolak akses tanpa bukti PIN.
@@ -220,7 +220,7 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 - Data sensitif (cookie sesi/token) tidak pernah dikirim ke antarmuka; permintaan lintas asal dari luar shell lokal ditolak, dan endpoint statis menolak path traversal. Detail teknis, API, hasil uji, dan hash rilis ada di `DESIGN.md` §29.
 - Kontrol lirik: tombol sebelumnya/putar-jeda/berikutnya tersedia di overlay lirik, dan pencarian cepat Ctrl+K membuka perintah cepat.
 
-## Audit endpoint, Last.fm, Smart Playlist, sinkron lirik & diagnostics
+## Audit Endpoint, Last.fm, Smart Playlist, Sinkronisasi Lirik, dan Diagnostik
 
 - **Audit & paritas endpoint**: seluruh endpoint yang dipanggil UI kini tersedia di engine desktop (`src/main.rs`) dan di engine Android/JNI (`src/lib.rs`). Yang tadinya hanya ada di desktop kini ikut tersedia di Android: `/api/lastfm/*`, `/api/ai/smart-playlist`, `/api/lyrics/sync-cloud`, `/api/diagnostics`, `/api/providers/status`, `/api/community-playlists`, `/api/downloads*`, `/api/install`, `/api/lyrics/providers|candidates|custom`, `/api/user-data/track-speed*`, `/api/spotify/playlist`, `/api/translate`, `/api/proxy-image`, `/api/chords`, dan `/api/stems/*`.
 - **Last.fm (kredensial milik pengguna)**: buka view **Last.fm Scrobbling**, isi API key & shared secret 32 karakter heksadesimal dari `last.fm/api/account/create`, lalu klik **Simpan Kredensial** dan **Hubungkan Akun**. Kredensial dan session key disimpan di database engine dan tidak pernah dikembalikan ke UI atau ditulis ke `localStorage`; browser hanya memegang status terhubung. Lagu yang diputar otomatis di-scrobble. Batas jujur: fitur ini membutuhkan API key/secret dan akun Last.fm milik Anda sendiri; rilis ini diuji dengan kredensial dummy (validasi, penolakan API key tidak valid, penyamaran rahasia) dan belum diuji dengan akun Last.fm asli.
@@ -231,7 +231,7 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 - **Batas Android**: `/api/stems/separate` di Android langsung mengembalikan `ready_dsp` (pemisahan memakai DSP realtime); tidak ada Python/HTDemucs di perangkat. `/api/install` versi Android tidak membocorkan `db_path`/`install_id`.
 - Hasil uji rilis ini: unit test engine **28 passed**; uji API fitur baru **50 lulus**; regresi endpoint lama + 12 kategori Smart Playlist **32 lulus**; uji UI headless **25 lulus**; audit tata letak desktop untuk view baru **0 temuan**. Detail teknis dan hash rilis ada di `DESIGN.md` §30.
 
-## Catatan perbaikan 26 Desember 2026 (malam)
+## Catatan Perbaikan — 26 Desember 2026
 
 - **Lirik tidak cocok dengan lagu asli** — `src/providers/mod.rs` sekarang mencocokkan judul dan artis ke kandidat sebelum dipakai (NetEase, LRCLIB, Lrcred, Kugou, Unison), tidak lagi buta mengambil hasil pertama. Diuji di engine desktop: "Melukis Senja" (BetterLyrics, per kata), "Harvey" (Her's), "Sial" (Mahalini), "Satu Bulan" (Bernadya), "Hati-Hati di Jalan" (Tulus), "Doremi" (Budi Doremi). Catatan: Lrcred memang tidak punya entri untuk "Harvey Her's".
 - **Halaman artis menampilkan lagu artis lain** — `src/innertube.rs` menyaring `top_tracks` dengan `artist_name_matches` (kolaborasi tetap lolos, cover/artis lain tidak) dan memakai fallback query "lagu"/"songs"; fallback `/api/search` di web UI juga disaring. Diuji: Budi Doremi, Tulus, Fourtwnty, Sheila On 7.
@@ -243,7 +243,7 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 - **Status uji**: engine desktop & unit test (32 passed) terverifikasi. Di HP utama CPH2591 (arm64-v8a, Android 15) APK debug 64-bit terverifikasi: engine jalan di port 7180 (`/api/diagnostics` 195 ms), `/api/search` 20 hasil, `/api/artist` Budi Doremi 12 lagu semuanya cocok, `/api/lyrics` "Melukis Senja" cocok per kata, shim `fetch`/`AndroidApp.apiFetch` terbukti (POST playlist 201, DELETE 200), dan ExoPlayer berstatus PLAYING lewat `dumpsys media_session` dengan metadata sesuai lagu. Di HP Samsung SM-G390Y (armv7, Android 9), sebelum pemisahan APK: engine 32-bit jalan dengan search/artis/lirik benar; APK split 32-bit belum diuji di HP itu karena koneksi ADB putus-nyambung. Tombol "Berikutnya" pada login Google belum diperbaiki.
 - **Antrean tidak sesuai daftar asli (27 Des 2026)** – "Tambah ke antrean" kini memasukkan lagu ke **Daftar Musik Fix** (bukan Calon Daftar Musik), dan lagu yang sedang diputar tidak bisa ditambahkan lagi. Urutan putar native ExoPlayer selalu `[lagu aktif, ...Daftar Musik Fix, ...sisa Calon setelah lagu aktif]`; auto-advance dan tombol next/previous dari notifikasi, lockscreen, atau earphone mengonsumsi Fix dulu lalu memajukan Calon (`_onNativeTrackChanged` di `web-ui/player-core.js`). Setiap perubahan antrean (tambah/hapus/pindah/ulang, shuffle, muat calon tambahan) disinkronkan ke ExoPlayer lewat `AndroidApp.hybridSyncQueue` → `HybridBridge.syncQueue` tanpa menghentikan lagu. Toggle shuffle hanya mengacak Calon; tidak lagi memutar atau menggeser Daftar Musik Fix. Rekomendasi Radio diikat ke lagu yang sedang diputar: respons lagu lama yang datang terlambat diabaikan, daftar dikosongkan lalu menampilkan "Memuat rekomendasi untuk lagu ini..." saat berganti lagu. Sinkronisasi `queueIndex` di UI kini berbasis id lagu, bukan judul saja.
 
-## Wizard selera musik awal (27 Desember 2026)
+## Wizard Selera Musik Awal (27 Desember 2026)
 
 - **Onboarding 4 langkah** yang tampil otomatis sekali saat aplikasi pertama kali dibuka: (1) **Nama panggilan** (opsional, bisa juga menghubungkan Google/Spotify), (2) **Genre** (16 pilihan, ada kotak cari genre), (3) **Musisi** (saran per genre + cari musisi lewat `/api/search?q=...&filter=artists`, maks 30 musisi), (4) **Lagu untukmu** (kumpulan hingga 60 lagu dari genre & musisi pilihan, tampil 40 baris dengan tombol **Putar Semua** atau klik lagu untuk langsung memutar).
 - Semua data diambil dari endpoint pencarian yang sudah ada (`/api/search?filter=songs|artists`) — tidak ada endpoint baru di engine. Pencarian lagu berjalan paralel (maks 4 genre + 6 musisi) dengan progres bar, hasil diacak bergiliran dan dibatasi 2 lagu per artis agar beragam.
