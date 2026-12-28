@@ -564,9 +564,27 @@ fun SettingsScreen(
             androidx.compose.material3.Slider(
                 value = RushThemeState.crossfadeSec.toFloat(),
                 onValueChange = { RushThemeState.update(ctx, crossfadeSec = it.toInt()) },
-                valueRange = 0f..12f,
+                valueRange = 0f..20f,
                 colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = RushColors.Green, activeTrackColor = RushColors.Green)
             )
+            Spacer(Modifier.height(8.dp))
+            var prefUi by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(
+                    ctx.getSharedPreferences("rushtify_prefs", android.content.Context.MODE_PRIVATE)
+                        .getString("preferred_start_ui", "full") ?: "full"
+                )
+            }
+            Text("UI Utama (Tampilan Awal saat Dibuka)", color = RushColors.Text2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("full" to "UI Lengkap", "lite" to "Mode Sederhana").forEach { (k, label) ->
+                    PillChip(label, prefUi == k) {
+                        prefUi = k
+                        ctx.getSharedPreferences("rushtify_prefs", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("preferred_start_ui", k).apply()
+                    }
+                }
+            }
             SettingsSwitchRow(
                 title = "Auto-Radio",
                 subtitle = "Putar lagu serupa otomatis saat antrean habis",

@@ -225,9 +225,9 @@ class RushtifyMediaService : MediaLibraryService() {
                                 }
                             }
                         }
-                        // Automix / true 5s overlapping equal-power blend crossfade
+                        // Automix / true 15s overlapping equal-power blend crossfade
                         val remain = dur - pos
-                        val cfMs = if (cfg.automix && cfg.crossfadeSeconds > 0) (cfg.crossfadeSeconds * 1000L).coerceIn(1000L, 12000L) else 0L
+                        val cfMs = if (cfg.automix && cfg.crossfadeSeconds > 0) (cfg.crossfadeSeconds * 1000L).coerceIn(1000L, 20000L) else 0L
                         if (cfMs > 0L && remain <= cfMs + 3000L) {
                             nextDelay = 500L
                         }

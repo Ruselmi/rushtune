@@ -57,9 +57,6 @@ Aplikasi streaming musik modern, ultra-ringan, dan mandiri yang ditenagai oleh *
    - Lapisan radio mengambil lagu mirip dari lagu tersering, ditambah artis yang benar-benar biasa diputar.
    - Pola `[kebiasaan jam, artis, penemuan, artis]`, dedupe judul/versi, maksimal 4 lagu per artis, tanpa mengulang 15 lagu terakhir. Judul hanya menyebut artis yang benar-benar masuk mix.
 
-   **Letak Asisten AI (lirik AI) di UI:** buka tampilan lirik (ikon lirik di dock atau tombol `K`), lalu tekan **Tanya AI** (ikon kilau, tombol paling terang di toolbar lirik). Drawer *Asisten Musik AI* terbuka berisi: pemilih model + 11 provider (yang tanpa API key tampil ONLINE, yang butuh key tetap tampil OFFLINE), kartu konteks lagu dengan badge **Akor Siap** / **Lirik Terhubung**, 4 pintasan (Makna Lirik, Terjemahkan Lirik, Kunci & Strumming, rekomendasi serupa), dan kolom chat. Pintasan yang sama juga bisa dibuka dari tombol AI di toolbar atas; **AI Karaoke** (di toolbar lirik atau menu ⋮ dock) untuk memisah vokal dan transpose nada.
-   Belum tersedia dan tidak diklaim: casting Chromecast/FCast/SONOS/DLNA, Discord Rich Presence, ListenBrainz, pengenalan musik ala Shazam, filter konten AI/explicit/SFW, serta ikon aplikasi kustom. Fitur-fitur itu butuh protokol/akun/aset khusus, bukan sekadar perubahan UI.
-
 ---
 
 ## 📂 Struktur Proyek
@@ -189,7 +186,7 @@ Catatan: parameter `limit` pada `/api/db/history?limit=2000` dipakai laporan tah
 
 ## Shell desktop (Tauri)
 
-- Aplikasi desktop Windows memakai shell **Tauri 2 + WebView2** (`desktop-tauri/`, crate `rushtify-desktop` v2.0.0; binary `dist\RushTune.exe` ~9,2 MB). Shell Madify tetap ada di `desktop-madify/` hanya sebagai arsip dan tidak lagi dikirim di paket.
+- Aplikasi desktop Windows memakai shell **Tauri 2 + WebView2** (`desktop-tauri/`, crate `rushtify-desktop` v0.4.0; binary `dist\RushTune.exe` ~3,6 MB). Shell Madify tetap ada di `desktop-madify/` hanya sebagai arsip dan tidak lagi dikirim di paket.
 - `RushTune.exe` menampilkan halaman splash lokal, menyalakan `rushtify-engine.exe` bila port 7180 belum mendengarkan (dengan `RUSHTIFY_SHELL=1`), lalu berpindah ke `http://127.0.0.1:7180` begitu server siap. Engine yang dinyalakan shell ikut dihentikan saat jendela ditutup. Env `RUSHTIFY_URL` / `RUSHTIFY_QUERY` tetap didukung.
 - Data WebView2 tersimpan di `%LOCALAPPDATA%\app.rushtify.desktop\EBWebView`, terpisah dari data aplikasi lain.
 - **Popup login berfungsi di shell Tauri:** `window.open` untuk login (Google/YouTube Music, Spotify, Last.fm) dibuka sebagai jendela popup Tauri yang berbagi cookie WebView2 dengan jendela utama; tautan eksternal biasa dibuka di browser sistem. Setelah login YouTube Music mencapai `music.youtube.com`, shell membaca cookie sesi (termasuk SAPISID) dari popup, mengirimkannya ke jendela utama, menutup popup, dan UI otomatis menyimpan akun, mengambil profil, serta sinkron.

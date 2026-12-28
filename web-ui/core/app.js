@@ -3179,7 +3179,7 @@ lyricsEngine.onNoLyrics = async (track) => {
         if (data.file_name) {
           const lrcNotice = data.has_lyrics ? ' + Lirik .lrc tersimpan!' : '';
           showToast(`Berhasil diunduh: "${track.title}" (${(data.file_size / (1024*1024)).toFixed(1)} MB)${lrcNotice}`);
-          loadDownloads();
+          loadDownloads(true);
           downloadQueue.shift();
         } else {
           const errDetail = data.error || 'Server tidak dapat mengekstrak stream audio YouTube.';
@@ -3204,13 +3204,14 @@ lyricsEngine.onNoLyrics = async (track) => {
       queueDownloadTrack(track);
     }
 
-    async function loadDownloads() {
+    async function loadDownloads(forceRefresh = false) {
+      window.loadDownloads = loadDownloads;
       try {
         // Pakai satu cache bersama dengan indeks pemutar (player-core.js) agar
         // /api/downloads tidak dipanggil dua kali saat start.
         let data;
         if (typeof window.rushtifyGetDownloads === 'function') {
-          data = await window.rushtifyGetDownloads();
+          data = await window.rushtifyGetDownloads(!!forceRefresh);
         } else {
           const res = await fetch('/api/downloads');
           data = await res.json();
@@ -3386,9 +3387,24 @@ lyricsEngine.onNoLyrics = async (track) => {
     };
 
     let _lyricsLoadSeq = 0;
+    const _lyricsMemCache = new Map();
+    let _loadedLyricsTrackId = null;
     async function loadLyricsForTrack(track) {
+      const tid = (track && track.id) ? String(track.id) : '';
+      if (tid && _loadedLyricsTrackId === tid && currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
+        return;
+      }
+      if (tid && _lyricsMemCache.has(tid)) {
+        currentLyricsDoc = _lyricsMemCache.get(tid);
+        _loadedLyricsTrackId = tid;
+        if (typeof lyricsEngine !== 'undefined' && lyricsEngine) {
+          try { lyricsEngine.setDocument(currentLyricsDoc, track); } catch (_) {}
+        }
+        return;
+      }
       const seq = ++_lyricsLoadSeq;
       currentLyricsDoc = null;
+      _loadedLyricsTrackId = null;
       if (typeof lyricsEngine !== 'undefined' && lyricsEngine) {
         try { lyricsEngine.setDocument(null, track); } catch (_) {}
       }
@@ -3405,6 +3421,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         if (savedManual) {
           try {
             currentLyricsDoc = JSON.parse(savedManual);
+            _loadedLyricsTrackId = track.id;
+            _lyricsMemCache.set(String(track.id), currentLyricsDoc);
             lyricsEngine.setDocument(currentLyricsDoc, track);
             checkAndTranslateLyrics(currentLyricsDoc);
             return;
@@ -3414,6 +3432,8 @@ lyricsEngine.onNoLyrics = async (track) => {
         const offlineDoc = window.getOfflineLyrics(track.id);
         if (offlineDoc) {
           currentLyricsDoc = offlineDoc;
+          _loadedLyricsTrackId = track.id;
+          _lyricsMemCache.set(String(track.id), currentLyricsDoc);
           lyricsEngine.setDocument(currentLyricsDoc, track);
           checkAndTranslateLyrics(currentLyricsDoc);
           return;
@@ -3465,7 +3485,11 @@ lyricsEngine.onNoLyrics = async (track) => {
           const isInvalidForeign = isSlankMissU && docCandidate.lines && docCandidate.lines.some(l => /cannot sold out|be ur sacrifice/i.test(l.text));
           if (!isInvalidForeign && docCandidate.lines && docCandidate.lines.length > 0) {
             currentLyricsDoc = docCandidate;
-            if (track?.id) { try { window.saveOfflineLyrics(track.id, docCandidate); } catch (_) {} }
+            if (track?.id) {
+              _loadedLyricsTrackId = track.id;
+              _lyricsMemCache.set(String(track.id), docCandidate);
+              try { window.saveOfflineLyrics(track.id, docCandidate); } catch (_) {}
+            }
             lyricsEngine.setDocument(currentLyricsDoc, track);
             checkAndTranslateLyrics(currentLyricsDoc);
             return;
@@ -11578,7 +11602,40 @@ lyricsEngine.onNoLyrics = async (track) => {
     const elBtnHideLyrics = document.getElementById('btnHideLyrics');
     if (elBtnHideLyrics) elBtnHideLyrics.addEventListener('click', () => toggleLyrics(false));
     const elBtnCloseLyrics = document.getElementById('btnCloseLyrics');
-    if (elBtnCloseLyrics) elBtnCloseLyrics.addEventListener('click', () => toggleLyrics(false));
+    if (elBtnCloseLyrics) elBtnCloseLyrics.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const moreMenu = document.getElementById('stageMoreDropdownMenu');
+      if (moreMenu && !moreMenu.classList.contains('hidden')) {
+        moreMenu.classList.add('hidden');
+        return;
+      }
+      const srcMenu = document.getElementById('lyricsSourceDropdown');
+      if (srcMenu && !srcMenu.classList.contains('hidden')) {
+        srcMenu.classList.add('hidden');
+        return;
+      }
+      const uniMenu = document.querySelector('.uniform-track-menu-overlay');
+      if (uniMenu) {
+        uniMenu.remove();
+        return;
+      }
+      const studioM = document.getElementById('studioModal');
+      if (studioM && (studioM.classList.contains('active') || studioM.classList.contains('show'))) {
+        studioM.classList.remove('active', 'show');
+        return;
+      }
+      const modalO = document.getElementById('modalOverlay');
+      if (modalO && (modalO.classList.contains('active') || modalO.classList.contains('show'))) {
+        modalO.classList.remove('active', 'show');
+        return;
+      }
+      const npTabLyrics = document.getElementById('npTabLyrics');
+      if (npTabLyrics && !npTabLyrics.classList.contains('active')) {
+        npTabLyrics.click();
+        return;
+      }
+      toggleLyrics(false);
+    });
     if (btnOpenLyrics) btnOpenLyrics.addEventListener('click', () => toggleLyrics());
     if (btnDockLyrics) btnDockLyrics.addEventListener('click', () => toggleLyrics());
 
@@ -12061,22 +12118,26 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     }
 
+    let _lyricsLangTimer = null;
     function changeLyricsLanguage(lang) {
-
       localStorage.setItem('aster_lyrics_lang', lang);
-
       updateMoreMenuSwitches();
-
       const langNames = { id: 'Bahasa Indonesia', en: 'English', ja: 'Jepang', ko: 'Korea', es: 'Spanyol', jv: 'Bahasa Jawa', ms: 'Bahasa Melayu' };
-
       showToast(`Bahasa lirik diubah ke: ${langNames[lang] || lang}`);
-
-      if (player && player.currentTrack) {
-
-        loadLyricsForTrack(player.currentTrack);
-
-      }
-
+      if (_lyricsLangTimer) clearTimeout(_lyricsLangTimer);
+      _lyricsLangTimer = setTimeout(() => {
+        if (currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
+          currentLyricsDoc.lines.forEach(line => { if (line) line.translation = null; });
+          if (typeof checkAndTranslateLyrics === 'function') {
+            checkAndTranslateLyrics(currentLyricsDoc, lang);
+          }
+          if (typeof lyricsEngine !== 'undefined' && lyricsEngine && typeof lyricsEngine.render === 'function') {
+            lyricsEngine.render();
+          }
+        } else if (player && player.currentTrack) {
+          loadLyricsForTrack(player.currentTrack);
+        }
+      }, 150);
     }
 
     const selectMenuLang = document.getElementById('selectMenuLyricsLang');
@@ -13473,13 +13534,15 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     function autoPerfLiteDevice() {
       try {
-        return /android/i.test(navigator.userAgent || '') || location.search.includes('platform=android') ||
-          (window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900);
+        const mem = Number(navigator.deviceMemory || 0);
+        const cores = Number(navigator.hardwareConcurrency || 0);
+        return (mem > 0 && mem <= 3) || (cores > 0 && cores <= 4);
       } catch (e) { return false; }
     }
 
     function readUiTheme() {
-      const defaults = { accent: 'emerald', tone: 'calm', materialYouSystem: false, amoled: false, compact: false, reduceMotion: false, perfLite: autoPerfLiteDevice(), autoAccent: true, auraIntensity: 60, playerStyle: 'classic', coverStyle: 'soft', playerBackground: 'gradient', fontStyle: 'default', miniplayerDock: false };
+      const hasAndroidMy = !!(window.AndroidApp && typeof window.AndroidApp.getMaterialYouPalette === 'function');
+      const defaults = { accent: 'emerald', tone: 'vivid', materialYouSystem: hasAndroidMy, amoled: false, compact: false, reduceMotion: false, perfLite: autoPerfLiteDevice(), autoAccent: true, auraIntensity: 60, playerStyle: 'expressive', coverStyle: 'soft', playerBackground: 'gradient', fontStyle: 'default', miniplayerDock: false };
       const oneOf = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
       try {
         const parsed = JSON.parse(localStorage.getItem(UI_THEME_KEY) || '{}');
@@ -13489,7 +13552,6 @@ lyricsEngine.onNoLyrics = async (track) => {
           amoled: parsed.amoled === true,
           compact: parsed.compact === true,
           reduceMotion: parsed.reduceMotion === true,
-          // Default: otomatis aktif di HP/Android; bisa dimatikan manual (false).
           perfLite: parsed.perfLite === true || (parsed.perfLite !== false && autoPerfLiteDevice()),
           autoAccent: parsed.autoAccent !== false,
           auraIntensity: Number.isFinite(intensity) ? Math.max(0, Math.min(100, Math.round(intensity))) : defaults.auraIntensity,
@@ -13497,8 +13559,8 @@ lyricsEngine.onNoLyrics = async (track) => {
           coverStyle: oneOf(parsed.coverStyle, ['soft', 'square', 'circle', 'scallop'], defaults.coverStyle),
           playerBackground: oneOf(parsed.playerBackground, ['solid', 'gradient', 'blur'], defaults.playerBackground),
           fontStyle: oneOf(parsed.fontStyle, ['default', 'geometric', 'humanist', 'grotesk', 'mono'], defaults.fontStyle),
-          tone: oneOf(parsed.tone, ['calm', 'balanced', 'vivid'], 'calm'),
-          materialYouSystem: parsed.materialYouSystem === true,
+          tone: oneOf(parsed.tone, ['calm', 'balanced', 'vivid'], defaults.tone),
+          materialYouSystem: parsed.materialYouSystem !== undefined ? parsed.materialYouSystem === true : defaults.materialYouSystem,
           miniplayerDock: parsed.miniplayerDock === true,
           dynamicPalette: null
         };
@@ -17811,7 +17873,7 @@ lyricsEngine.onNoLyrics = async (track) => {
     const settingCrossfade = document.getElementById('settingCrossfadeDuration');
     const labelCrossfadeVal = document.getElementById('labelCrossfadeVal');
     if (settingCrossfade) {
-      const cfDefault = player.settings.crossfadeSeconds ?? player.settings.crossfadeDuration ?? 5;
+      const cfDefault = player.settings.crossfadeSeconds ?? player.settings.crossfadeDuration ?? 15;
       settingCrossfade.value = cfDefault;
       if (labelCrossfadeVal) labelCrossfadeVal.textContent = Number(settingCrossfade.value) === 0 ? 'Off' : `${settingCrossfade.value}s`;
       settingCrossfade.addEventListener('input', (e) => {
@@ -21306,7 +21368,7 @@ lyricsEngine.onNoLyrics = async (track) => {
       document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(link => { link.href = uri; });
       document.querySelectorAll('.brand-badge-logo img, .top-brand-logo-img, .mobile-top-bar img, img[alt*="RushTune"]').forEach(img => { img.src = uri; });
       document.querySelectorAll('.app-icon-btn').forEach(b => b.classList.toggle('active', b.dataset.appIcon === iconId));
-      if (window.AndroidApp && typeof window.AndroidApp.setAppIcon === 'function') {
+      if (!silent && window.AndroidApp && typeof window.AndroidApp.setAppIcon === 'function') {
         try { window.AndroidApp.setAppIcon(iconId); } catch (_) {}
       }
       if (!silent) showToast(`Ikon aplikasi diubah ke ${ic.name}`);

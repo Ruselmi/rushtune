@@ -36,7 +36,7 @@ data class AudioEngineConfig(
     val automix: Boolean = true,
     val bluetoothAacMatch: Boolean = true,
     val preResolvePct: Int = 10,             // Pre-resolve URL lagu berikutnya
-    val crossfadeSeconds: Int = 5,
+    val crossfadeSeconds: Int = 15,
     val resumeOnBluetooth: Boolean = false,  // Tahap 4: lanjutkan putar saat BT tersambung lagi
     val stopOnTaskClear: Boolean = false     // Tahap 4: berhenti total saat task dihapus (onTaskRemoved)
 ) {
@@ -87,7 +87,7 @@ data class AudioEngineConfig(
                 automix = bool("automix", base.automix),
                 bluetoothAacMatch = bool("bluetoothAacMatch", base.bluetoothAacMatch),
                 preResolvePct = int("preResolvePct", base.preResolvePct).coerceIn(5, 50),
-                crossfadeSeconds = int("crossfadeSeconds", base.crossfadeSeconds).coerceIn(0, 12),
+                crossfadeSeconds = int("crossfadeSeconds", base.crossfadeSeconds).coerceIn(0, 20),
                 resumeOnBluetooth = bool("resumeOnBluetooth", base.resumeOnBluetooth),
                 stopOnTaskClear = bool("stopOnTaskClear", base.stopOnTaskClear)
             )

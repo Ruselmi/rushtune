@@ -154,6 +154,10 @@
       if (changelogBtn && info.releaseNotes) changelogBtn.style.display = '';
       if (changelogBox) changelogBox.textContent = info.releaseNotes || '';
       if (dot) dot.classList.add('visible');
+      const topPill = document.getElementById('btnTopUpdatePill');
+      const topPillText = document.getElementById('topUpdatePillText');
+      if (topPill) topPill.style.display = 'inline-flex';
+      if (topPillText && !window._updateDownloading) topPillText.textContent = 'v' + info.latestVersion;
       if (hubDesc) hubDesc.textContent = 'Versi v' + info.latestVersion + ' tersedia untuk dipasang';
       if (banner && showNotif) {
         banner.classList.add('visible');
@@ -168,6 +172,8 @@
       if (changelogBox) changelogBox.textContent = info.releaseNotes || '';
       if (dot) dot.classList.remove('visible');
       if (banner) banner.classList.remove('visible');
+      const topPill = document.getElementById('btnTopUpdatePill');
+      if (topPill && !window._updateDownloading) topPill.style.display = 'none';
       if (hubDesc) hubDesc.textContent = 'Versi terbaru terpasang (v' + (info.currentVersion || CURRENT_APP_VERSION) + ')';
     }
   }
@@ -177,12 +183,26 @@
   };
 
   window.onUpdateDownloadProgress = function (pct, status, msg) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    window._updateDownloading = status === 'downloading';
     const wrap = document.getElementById('updaterProgressWrap');
     const fill = document.getElementById('updaterProgressFill');
     const text = document.getElementById('updaterProgressText');
     if (wrap) wrap.classList.add('visible');
-    if (fill) fill.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + '%';
-    if (text) text.textContent = msg || ('Mengunduh... ' + pct + '%');
+    if (fill) fill.style.width = p + '%';
+    if (text) text.textContent = msg || ('Mengunduh... ' + p + '%');
+
+    const topPill = document.getElementById('btnTopUpdatePill');
+    const topRing = document.getElementById('topUpdateRingCircle');
+    const topBar = document.getElementById('topUpdateLinearFill');
+    const topTxt = document.getElementById('topUpdatePillText');
+    if (topPill) {
+      topPill.style.display = 'inline-flex';
+      topPill.classList.toggle('is-downloading', status === 'downloading');
+    }
+    if (topRing) topRing.setAttribute('stroke-dashoffset', String(44 - (44 * p / 100)));
+    if (topBar) topBar.style.width = p + '%';
+    if (topTxt) topTxt.textContent = status === 'ready' ? 'Pasang' : (status === 'error' ? 'Gagal' : (p + '%'));
   };
 
   const RushTuneUpdater = {

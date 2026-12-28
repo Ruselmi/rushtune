@@ -267,6 +267,8 @@ fun HomeScreen(
 ) {
     var trends by remember { mutableStateOf<List<Track>?>(null) }
     var charts by remember { mutableStateOf<List<Track>?>(null) }
+    var frequent by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var suggestions by remember { mutableStateOf<List<Track>>(emptyList()) }
     var favCount by remember { mutableStateOf<Int?>(null) }
     var dlCount by remember { mutableStateOf<Int?>(null) }
     var activeMood by remember { mutableStateOf("Semua") }
@@ -291,6 +293,16 @@ fun HomeScreen(
             val c = EngineApi.charts().distinctBy { it.key }
             trends = t
             charts = c
+            try {
+                val h = EngineApi.history().distinctBy { it.key }
+                frequent = if (h.isNotEmpty()) h.take(15) else EngineApi.favorites().distinctBy { it.key }.take(15)
+            } catch (_: Throwable) {}
+            try {
+                val s = EngineApi.search("lagu populer indonesia hits").distinctBy { it.key }
+                suggestions = if (s.isNotEmpty()) s.take(15) else t.take(15)
+            } catch (_: Throwable) {
+                suggestions = t.take(15)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
@@ -519,6 +531,56 @@ fun HomeScreen(
                 }
             }
         } else {
+            if (frequent.isNotEmpty()) {
+                item(key = "freq-title") { SectionTitle("Sering Diputar") }
+                item(key = "freq-row") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 4.dp)
+                    ) {
+                        itemsIndexed(frequent, key = { i, t -> "fq:${t.key}:$i" }) { i, t ->
+                            Column(
+                                modifier = Modifier
+                                    .width(136.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { holder.playTracks(frequent, i) }
+                                    .padding(bottom = 4.dp)
+                            ) {
+                                CoverArt(url = t.thumbnail, key = t.id.ifBlank { t.title }, modifier = Modifier.fillMaxWidth().aspectRatio(1f), corner = 10.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(t.title, color = RushColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.artist, color = RushColors.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (suggestions.isNotEmpty()) {
+                item(key = "sug-title") { SectionTitle("Saran Musik untuk Kamu") }
+                item(key = "sug-row") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(end = 4.dp)
+                    ) {
+                        itemsIndexed(suggestions, key = { i, t -> "sg:${t.key}:$i" }) { i, t ->
+                            Column(
+                                modifier = Modifier
+                                    .width(136.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { holder.playTracks(suggestions, i) }
+                                    .padding(bottom = 4.dp)
+                            ) {
+                                CoverArt(url = t.thumbnail, key = t.id.ifBlank { t.title }, modifier = Modifier.fillMaxWidth().aspectRatio(1f), corner = 10.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(t.title, color = RushColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.artist, color = RushColors.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+
             val trending = trends
             if (trending == null) {
                 item(key = "trend-loading") { LoadingBlock() }

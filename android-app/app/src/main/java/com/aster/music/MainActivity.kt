@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private var hybridBridge: HybridBridge? = null
     private var webViewDestroyRunnable: Runnable? = null
     private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val activeStemDownloads = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private var castContext: CastContext? = null
     private var castSession: CastSession? = null
     private var isTvDevice = false
@@ -587,6 +588,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val startPrefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+        if (!intent.getBooleanExtra("force_web_ui", false) &&
+            startPrefs.getString("preferred_start_ui", "full") == "lite") {
+            try {
+                startActivity(Intent(this, ComposeActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                })
+            } catch (_: Exception) {}
+        }
         createNotificationChannel()
         registerNotificationActions()
         registerMusicAlarmReceiver()
@@ -1638,87 +1648,125 @@ class MainActivity : AppCompatActivity() {
                     WebResourceResponse("application/json", "UTF-8", 400, "Bad Request", jsonHeaders, ByteArrayInputStream(err.toByteArray()))
                 } else {
                     val (filename, urls) = spec
-                    val modelsDir = java.io.File(filesDir, "stems_models").apply { mkdirs() }
-                    val outFile = java.io.File(modelsDir, filename)
-                    val partFile = java.io.File(modelsDir, "$filename.part")
-                    var lastCode = 0
-                    var lastErr = "Gagal mengunduh model"
-                    var success = false
-                    for (dlUrl in urls) {
-                        var currentUrl = dlUrl
-                        var conn: java.net.HttpURLConnection? = null
-                        try {
-                            var redirects = 0
-                            while (redirects < 6) {
-                                conn?.disconnect()
-                                conn = (java.net.URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
-                                    instanceFollowRedirects = false
-                                    connectTimeout = 20000
-                                    readTimeout = 180000
-                                    requestMethod = "GET"
-                                    setRequestProperty("User-Agent", "RushTune-Android/0.4")
-                                }
-                                lastCode = conn.responseCode
-                                if (lastCode in listOf(301, 302, 303, 307, 308)) {
-                                    val loc = conn.getHeaderField("Location")
-                                    if (loc.isNullOrBlank()) break
-                                    currentUrl = java.net.URL(java.net.URL(currentUrl), loc).toString()
-                                    redirects++
-                                    continue
-                                }
-                                break
+                    val postStemProgress: (Int, Double, Double, String, String) -> Unit = { pct, dlMb, totMb, st, msg ->
+                        if (::webView.isInitialized && webViewAlive) {
+                            val jsId = JSONObject.quote(modelId)
+                            val jsSt = JSONObject.quote(st)
+                            val jsMsg = JSONObject.quote(msg)
+                            val dlStr = String.format(java.util.Locale.US, "%.1f", dlMb)
+                            val totStr = String.format(java.util.Locale.US, "%.1f", totMb)
+                            webView.post {
+                                webView.evaluateJavascript(
+                                    "window.onStemDownloadProgress && window.onStemDownloadProgress($jsId, $pct, $dlStr, $totStr, $jsSt, $jsMsg);",
+                                    null
+                                )
                             }
-                            if (conn != null && lastCode in 200..299) {
-                                partFile.delete()
-                                conn.inputStream.use { input ->
-                                    java.io.FileOutputStream(partFile).use { output ->
-                                        val buf = ByteArray(32768)
-                                        while (true) {
-                                            val n = input.read(buf)
-                                            if (n <= 0) break
-                                            output.write(buf, 0, n)
+                        }
+                    }
+                    if (activeStemDownloads.putIfAbsent(modelId, true) == null) {
+                        Thread {
+                            val modelsDir = java.io.File(filesDir, "stems_models").apply { mkdirs() }
+                            val outFile = java.io.File(modelsDir, filename)
+                            val partFile = java.io.File(modelsDir, "$filename.part")
+                            var lastCode = 0
+                            var lastErr = "Gagal mengunduh model"
+                            var success = false
+                            try {
+                                postStemProgress(0, 0.0, 0.0, "downloading", "Menghubungkan ke server...")
+                                for (dlUrl in urls) {
+                                    var currentUrl = dlUrl
+                                    var conn: java.net.HttpURLConnection? = null
+                                    try {
+                                        var redirects = 0
+                                        while (redirects < 6) {
+                                            conn?.disconnect()
+                                            conn = (java.net.URL(currentUrl).openConnection() as java.net.HttpURLConnection).apply {
+                                                instanceFollowRedirects = false
+                                                connectTimeout = 20000
+                                                readTimeout = 180000
+                                                requestMethod = "GET"
+                                                setRequestProperty("User-Agent", "RushTune-Android/0.4")
+                                            }
+                                            lastCode = conn.responseCode
+                                            if (lastCode in listOf(301, 302, 303, 307, 308)) {
+                                                val loc = conn.getHeaderField("Location")
+                                                if (loc.isNullOrBlank()) break
+                                                currentUrl = java.net.URL(java.net.URL(currentUrl), loc).toString()
+                                                redirects++
+                                                continue
+                                            }
+                                            break
                                         }
-                                        output.flush()
+                                        if (conn != null && lastCode in 200..299) {
+                                            val total = conn.contentLengthLong.coerceAtLeast(0L)
+                                            val totalMb = total / 1048576.0
+                                            var received = 0L
+                                            var lastPct = -1
+                                            partFile.delete()
+                                            conn.inputStream.use { input ->
+                                                java.io.FileOutputStream(partFile).use { output ->
+                                                    val buf = ByteArray(32768)
+                                                    while (true) {
+                                                        val n = input.read(buf)
+                                                        if (n <= 0) break
+                                                        output.write(buf, 0, n)
+                                                        received += n
+                                                        val dlMb = received / 1048576.0
+                                                        val pct = if (total > 0L) ((received * 100L) / total).toInt().coerceIn(0, 99) else 50
+                                                        if (pct != lastPct && (pct % 2 == 0 || total == 0L)) {
+                                                            lastPct = pct
+                                                            val msg = if (totalMb > 0.0) {
+                                                                String.format(java.util.Locale.US, "Mengunduh %s %d%% (%.1f/%.1f MB)", filename, pct, dlMb, totalMb)
+                                                            } else {
+                                                                String.format(java.util.Locale.US, "Mengunduh %s (%.1f MB)", filename, dlMb)
+                                                            }
+                                                            postStemProgress(pct, dlMb, totalMb, "downloading", msg)
+                                                        }
+                                                    }
+                                                    output.flush()
+                                                }
+                                            }
+                                            if (outFile.exists()) outFile.delete()
+                                            if (partFile.renameTo(outFile) && outFile.length() > 1024L) {
+                                                success = true
+                                                break
+                                            } else {
+                                                lastErr = "Gagal menyimpan file model"
+                                            }
+                                        } else {
+                                            lastErr = "HTTP $lastCode"
+                                        }
+                                    } catch (e: Exception) {
+                                        lastErr = e.message ?: "Koneksi gagal"
+                                        partFile.delete()
+                                    } finally {
+                                        conn?.disconnect()
                                     }
                                 }
-                                if (outFile.exists()) outFile.delete()
-                                if (partFile.renameTo(outFile) && outFile.length() > 1024L) {
-                                    success = true
-                                    break
+                                if (success) {
+                                    val sizeMb = outFile.length() / 1048576.0
+                                    postStemProgress(100, sizeMb, sizeMb, "done", String.format(java.util.Locale.US, "Berhasil terpasang: %s (%.1f MB)", filename, sizeMb))
                                 } else {
-                                    lastErr = "Gagal menyimpan file model"
+                                    val isQ = modelId == "htdemucs-6s-q8km" || modelId == "htdemucs-6s-q4km"
+                                    val msg = if (lastCode == 404 && isQ) {
+                                        "Model Q8/Q4 belum tersedia di GitHub Releases. Pilih HTDemucs 6-Stem F16 (74.3 MB) atau 4-Stem F16."
+                                    } else {
+                                        lastErr
+                                    }
+                                    postStemProgress(-1, 0.0, 0.0, "error", "Gagal unduh: $msg")
                                 }
-                            } else {
-                                lastErr = "HTTP $lastCode"
+                            } finally {
+                                activeStemDownloads.remove(modelId)
                             }
-                        } catch (e: Exception) {
-                            lastErr = e.message ?: "Koneksi gagal"
-                            partFile.delete()
-                        } finally {
-                            conn?.disconnect()
-                        }
+                        }.start()
                     }
-                    if (success) {
-                        val sizeMb = ((outFile.length() / (1024.0 * 1024.0)) * 10.0).toInt() / 10.0
-                        val ok = JSONObject().apply {
-                            put("ok", true)
-                            put("id", modelId)
-                            put("file", filename)
-                            put("size_mb", sizeMb)
-                            put("path", outFile.absolutePath)
-                        }.toString()
-                        WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(ok.toByteArray()))
-                    } else {
-                        val isQ = modelId == "htdemucs-6s-q8km" || modelId == "htdemucs-6s-q4km"
-                        val httpStatus = if (lastCode == 404) 404 else 502
-                        val msg = if (lastCode == 404 && isQ) {
-                            "Model Q8/Q4 belum tersedia di GitHub Releases. Pilih HTDemucs 6-Stem F16 (74.3 MB) atau 4-Stem F16."
-                        } else {
-                            lastErr
-                        }
-                        val err = JSONObject().apply { put("ok", false); put("error", msg) }.toString()
-                        WebResourceResponse("application/json", "UTF-8", httpStatus, "Error", jsonHeaders, ByteArrayInputStream(err.toByteArray()))
-                    }
+                    val resp = JSONObject().apply {
+                        put("ok", true)
+                        put("started", true)
+                        put("id", modelId)
+                        put("file", filename)
+                    }.toString()
+                    WebResourceResponse("application/json", "UTF-8", 200, "OK", jsonHeaders, ByteArrayInputStream(resp.toByteArray()))
                 }
             }
 
@@ -2593,6 +2641,11 @@ class MainActivity : AppCompatActivity() {
                         return true;
                     }
                 }
+                const homeView = document.getElementById('view-home');
+                if (homeView && !homeView.classList.contains('active') && typeof window.switchView === 'function') {
+                    window.switchView('home');
+                    return true;
+                }
                 return false;
             })()
         """.trimIndent()) { result ->
@@ -2702,9 +2755,53 @@ class MainActivity : AppCompatActivity() {
     inner class AndroidBridge {
         @JavascriptInterface
         fun setAppIcon(iconId: String) {
+            val prefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+            val prev = prefs.getString("app_icon_id", "default") ?: "default"
+            val norm = when (iconId.lowercase()) {
+                "amoled", "crimson", "cyan", "violet", "gold" -> iconId.lowercase()
+                else -> "default"
+            }
+            if (prev == norm) return
+            prefs.edit().putString("app_icon_id", norm).apply()
+            val aliases = mapOf(
+                "default" to "com.aster.music.LauncherDefault",
+                "amoled" to "com.aster.music.LauncherAmoled",
+                "crimson" to "com.aster.music.LauncherCrimson",
+                "cyan" to "com.aster.music.LauncherCyan",
+                "violet" to "com.aster.music.LauncherViolet",
+                "gold" to "com.aster.music.LauncherGold"
+            )
+            runOnUiThread {
+                try {
+                    val pm = packageManager
+                    aliases.forEach { (id, cls) ->
+                        val state = if (id == norm) {
+                            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        } else {
+                            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                        }
+                        pm.setComponentEnabledSetting(
+                            android.content.ComponentName(packageName, cls),
+                            state,
+                            android.content.pm.PackageManager.DONT_KILL_APP
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+
+        @JavascriptInterface
+        fun getPreferredStartUi(): String {
+            return getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                .getString("preferred_start_ui", "full") ?: "full"
+        }
+
+        @JavascriptInterface
+        fun setPreferredStartUi(mode: String) {
+            val clean = if (mode == "lite") "lite" else "full"
             getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
                 .edit()
-                .putString("app_icon_id", iconId)
+                .putString("preferred_start_ui", clean)
                 .apply()
         }
 
@@ -2712,7 +2809,9 @@ class MainActivity : AppCompatActivity() {
         fun openLiteComposeUi() {
             runOnUiThread {
                 try {
-                    startActivity(Intent(this@MainActivity, ComposeActivity::class.java))
+                    startActivity(Intent(this@MainActivity, ComposeActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    })
                 } catch (_: Exception) {}
             }
         }
@@ -3082,9 +3181,11 @@ class MainActivity : AppCompatActivity() {
                                 output.write(buf, 0, n)
                                 readTotal += n
                                 val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
-                                if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                                if (pct != lastPct && (pct % 2 == 0 || pct == 100)) {
                                     lastPct = pct
-                                    postProgress(pct, "downloading", "Mengunduh pembaruan... $pct%")
+                                    val dlMb = String.format(java.util.Locale.US, "%.1f", readTotal / 1048576.0)
+                                    val totMb = String.format(java.util.Locale.US, "%.1f", total / 1048576.0)
+                                    postProgress(pct, "downloading", "Mengunduh pembaruan... $pct% ($dlMb/$totMb MB)")
                                 }
                             }
                             output.flush()

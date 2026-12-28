@@ -424,6 +424,14 @@
           <img src="favicon.svg" alt="RushTune Logo" style="width:26px;height:26px;display:inline-block;object-fit:contain;filter:drop-shadow(0 0 6px rgba(30,215,96,0.5));">
           <span class="mobile-brand-title brand-rushtify-glow">RushTune</span>
         </div>
+        <button id="btnTopUpdatePill" type="button" class="top-update-pill" style="display:none;" title="Pembaruan Aplikasi Tersedia" aria-label="Pembaruan aplikasi" onclick="event.stopPropagation();if(window.RushTuneUpdater){window.RushTuneUpdater.install();}">
+          <svg class="top-update-ring" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+            <circle class="top-update-ring-bg" cx="10" cy="10" r="7" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2.2"/>
+            <circle id="topUpdateRingCircle" cx="10" cy="10" r="7" fill="none" stroke="#1ed760" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="44" stroke-dashoffset="44" transform="rotate(-90 10 10)"/>
+          </svg>
+          <span id="topUpdatePillText">Update</span>
+          <span class="top-update-linear"><span id="topUpdateLinearFill"></span></span>
+        </button>
         <button id="btnMobileLiteMode" class="btn-mobile-hamburger btn-mobile-lite" type="button" title="Mode Sederhana (Compose Ringan)" aria-label="Mode Sederhana" style="width:auto;padding:0 10px;border-radius:999px;gap:4px;display:inline-flex;align-items:center;border:1px solid rgba(30,215,96,0.45);background:rgba(30,215,96,0.14);color:#1ed760;font-size:11px;font-weight:700;" onclick="event.stopPropagation();if(window.AndroidApp && window.AndroidApp.openLiteComposeUi){window.AndroidApp.openLiteComposeUi();}else if(window.switchView){window.switchView('settings');}">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           <span>Ringan</span>
@@ -2489,7 +2497,7 @@
                 <span class="settings-item-desc">Memudarkan akhir lagu dan memadukan awal lagu berikutnya secara halus tanpa henti (0s = Nonaktif)</span>
               </div>
               <div style="display: flex; align-items: center; gap: 12px;">
-                <input type="range" id="settingCrossfadeDuration" class="range-dark" min="0" max="12" step="1" value="3" style="width: 140px;">
+                <input type="range" id="settingCrossfadeDuration" class="range-dark" min="0" max="20" step="1" value="15" style="width: 140px;">
                 <span id="labelCrossfadeVal" style="font-weight: 700; color: var(--md-sys-color-primary); min-width: 32px;">3s</span>
               </div>
             </div>

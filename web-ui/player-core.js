@@ -125,8 +125,8 @@ export class PlayerCore {
       spotifyClientId: '',
       backendInstance: 'official',
       sponsorBlockEnabled: true,
-      crossfadeSeconds: 5,
-      crossfadeDuration: 5,
+      crossfadeSeconds: 15,
+      crossfadeDuration: 15,
       autoEqProfile: 'off',
       smartPrecacheNext: true,
       // Tahap 1 — Engine Audio Metrolist (native Android + desktop)
@@ -3046,9 +3046,14 @@ export class PlayerCore {
 
   async playQueue(tracks, startIndex = 0) {
     if (!Array.isArray(tracks) || tracks.length === 0) return;
+    const rawIdx = Math.max(0, Math.min(Number(startIndex) || 0, tracks.length - 1));
+    const targetTrack = tracks[rawIdx];
     const list = this.deduplicateQueue(tracks);
     if (!list.length) return;
-    const idx = Math.max(0, Math.min(Number(startIndex) || 0, list.length - 1));
+    let idx = (targetTrack && targetTrack.id)
+      ? list.findIndex(t => t && String(t.id) === String(targetTrack.id))
+      : -1;
+    if (idx < 0) idx = Math.max(0, Math.min(rawIdx, list.length - 1));
     this.queue = list;
     this.queueIndex = idx;
     if (typeof this.onQueueUpdate === 'function') this.onQueueUpdate(this.queue, this.queueIndex);

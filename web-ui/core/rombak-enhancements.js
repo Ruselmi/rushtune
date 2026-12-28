@@ -169,13 +169,21 @@
           '<span class="np-related-meta"><strong>' + esc(it.title || 'Lagu') + '</strong><small>' + esc(it.artist || '') + (idx === curIdx ? ' · Sedang diputar' : '') + '</small></span>' +
           '<span class="np-related-more" title="Opsi lagu">⋮</span>';
         row.addEventListener('click', (e) => {
+          e.stopPropagation();
           if (e.target.closest('.np-related-more')) {
-            e.stopPropagation();
             window.openUniformTrackMenu(it);
             return;
           }
-          if (window.player && typeof window.player.playQueue === 'function') window.player.playQueue(q, idx);
-          else playAny(it);
+          if (window.player) {
+            window.player.queueIndex = idx;
+            if (typeof window.player.playTrack === 'function') {
+              window.player.playTrack(it, false, idx);
+            } else {
+              playAny(it);
+            }
+          } else {
+            playAny(it);
+          }
           setTimeout(renderInlineQueue, 120);
         });
         qList.appendChild(row);
@@ -1363,6 +1371,18 @@
           '<button type="button" class="action-btn" id="btnDelStemModel">Hapus Model</button>' +
           '<button type="button" class="action-btn" id="btnRunStemPro">Proses Lagu Ini</button>' +
         '</div>' +
+        '<div id="stemDlProgressWrap" style="display:none;align-items:center;gap:10px;margin:6px 0 8px;">' +
+          '<svg width="26" height="26" viewBox="0 0 28 28" style="flex-shrink:0;">' +
+            '<circle cx="14" cy="14" r="10" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3"/>' +
+            '<circle id="stemDlRing" cx="14" cy="14" r="10" fill="none" stroke="#1ed760" stroke-width="3" stroke-linecap="round" stroke-dasharray="62.8" stroke-dashoffset="62.8" transform="rotate(-90 14 14)"/>' +
+          '</svg>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="height:6px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;">' +
+              '<div id="stemDlBarFill" style="height:100%;width:0%;background:#1ed760;transition:width 0.18s ease;"></div>' +
+            '</div>' +
+          '</div>' +
+          '<span id="stemDlPctText" style="font-size:11.5px;font-weight:700;color:#1ed760;min-width:36px;text-align:right;">0%</span>' +
+        '</div>' +
         '<div id="stemProStatus" style="font-size:11.5px;color:var(--text-secondary);margin-bottom:12px;">Memeriksa status model lokal...</div>' +
         '<div class="settings-section-title" style="font-size:13px;margin:8px 0 8px;">Mixer Real-Time 5-Stem (Adaptive DSP • Instan)</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
@@ -1401,21 +1421,45 @@
       selEl.addEventListener('change', refreshModelStatus);
       refreshModelStatus();
 
+      window.onStemDownloadProgress = function (modelId, pct, dlMb, totMb, status, msg) {
+        const wrap = card.querySelector('#stemDlProgressWrap');
+        const ring = card.querySelector('#stemDlRing');
+        const bar = card.querySelector('#stemDlBarFill');
+        const pctEl = card.querySelector('#stemDlPctText');
+        const p = Math.max(0, Math.min(100, Number(pct) || 0));
+        if (wrap) wrap.style.display = status === 'error' ? 'none' : 'flex';
+        if (ring) ring.setAttribute('stroke-dashoffset', String(62.8 - (62.8 * p / 100)));
+        if (bar) bar.style.width = p + '%';
+        if (pctEl) pctEl.textContent = p + '%';
+        if (msg) stEl.textContent = msg;
+        if (status === 'done') {
+          toast('Model ' + modelId + ' siap dipakai!');
+          setTimeout(refreshModelStatus, 400);
+        } else if (status === 'error') {
+          toast('Gagal mengunduh model');
+        }
+      };
+
       card.querySelector('#btnDlStemModel')?.addEventListener('click', async () => {
         const model = selEl.value;
-        stEl.textContent = 'Mengunduh ' + model + ' dari HuggingFace... (mohon tunggu)';
+        const wrap = card.querySelector('#stemDlProgressWrap');
+        if (wrap) wrap.style.display = 'flex';
+        stEl.textContent = 'Memulai unduhan ' + model + '...';
         toast('Mengunduh model ' + model + '...');
         try {
           const r = await fetch('/api/stems/download?model=' + encodeURIComponent(model));
           const j = await r.json().catch(() => ({}));
-          if (r.ok && j.ok) {
-            stEl.textContent = 'Berhasil terpasang: ' + (j.file || model) + ' (' + (j.size_mb || '?') + ' MB).';
-            toast('Model ' + model + ' siap dipakai!');
+          if (r.ok && j.ok && j.started) {
+            stEl.textContent = 'Mengunduh ' + (j.file || model) + ' di latar belakang...';
+          } else if (r.ok && j.ok) {
+            window.onStemDownloadProgress(model, 100, j.size_mb || 0, j.size_mb || 0, 'done', 'Berhasil terpasang: ' + (j.file || model) + ' (' + (j.size_mb || '?') + ' MB).');
           } else {
+            if (wrap) wrap.style.display = 'none';
             stEl.textContent = 'Gagal unduh: ' + (j.error || ('HTTP ' + r.status));
             toast('Gagal mengunduh model');
           }
         } catch (e) {
+          if (wrap) wrap.style.display = 'none';
           stEl.textContent = 'Koneksi gagal atau engine lokal offline (' + (e && e.message || 'error') + ').';
         }
       });
@@ -1834,9 +1878,40 @@
     } catch (_) {}
   }
 
+  function initPreferredStartUiCard() {
+    const subApp = document.getElementById('sub-appearance');
+    if (!subApp || document.getElementById('cardPreferredStartUi')) return;
+    const card = document.createElement('div');
+    card.id = 'cardPreferredStartUi';
+    card.className = 'settings-section-card';
+    const cur = (window.AndroidApp && typeof window.AndroidApp.getPreferredStartUi === 'function')
+      ? (window.AndroidApp.getPreferredStartUi() || 'full')
+      : (localStorage.getItem('rushtune_preferred_start_ui') || 'full');
+    card.innerHTML =
+      '<div class="settings-section-title">UI Utama (Tampilan Awal saat Dibuka)</div>' +
+      '<p style="font-size:12px;color:var(--text-secondary);margin:0 0 10px;">Pilih tampilan yang langsung dibuka saat RushTune dijalankan.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" class="action-btn' + (cur !== 'lite' ? ' highlight' : '') + '" data-start-ui="full">UI Lengkap</button>' +
+        '<button type="button" class="action-btn' + (cur === 'lite' ? ' highlight' : '') + '" data-start-ui="lite">Mode Sederhana</button>' +
+      '</div>';
+    subApp.prepend(card);
+    card.querySelectorAll('[data-start-ui]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-start-ui') || 'full';
+        localStorage.setItem('rushtune_preferred_start_ui', mode);
+        card.querySelectorAll('[data-start-ui]').forEach(b => b.classList.toggle('highlight', b.getAttribute('data-start-ui') === mode));
+        if (window.AndroidApp && typeof window.AndroidApp.setPreferredStartUi === 'function') {
+          try { window.AndroidApp.setPreferredStartUi(mode); } catch (_) {}
+        }
+        toast(mode === 'lite' ? 'Tampilan awal diset ke Mode Sederhana' : 'Tampilan awal diset ke UI Lengkap');
+      });
+    });
+  }
+
   function boot() {
     applySetupPrefsOnce();
     initGlobalLocaleCatalog();
+    initPreferredStartUiCard();
     initNowPlayingUnifiedTabs();
     initLyricsBackgroundModes();
     initPartyP2PHook();

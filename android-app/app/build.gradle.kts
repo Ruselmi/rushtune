@@ -12,7 +12,7 @@ android {
         applicationId = "com.rushtune.musik"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
+        versionCode = 6
         versionName = "0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -96,4 +96,26 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.coil.compose)
+}
+
+// Sinkronisasi otomatis dari satu sumber kebenaran: ../../web-ui
+tasks.register("syncWebUiAssets") {
+    doLast {
+        val srcDir = file("../../web-ui")
+        val dstRoot = file("src/main/assets")
+        val dstWeb = file("src/main/assets/web")
+        if (srcDir.exists()) {
+            copy {
+                from(srcDir)
+                into(dstRoot)
+            }
+            copy {
+                from(srcDir)
+                into(dstWeb)
+            }
+        }
+    }
+}
+tasks.named("preBuild") {
+    dependsOn("syncWebUiAssets")
 }

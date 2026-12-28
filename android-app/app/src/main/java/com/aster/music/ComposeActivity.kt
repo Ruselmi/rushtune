@@ -132,7 +132,11 @@ class ComposeActivity : AppCompatActivity() {
 
     private fun openWebUi() {
         try {
-            startActivity(Intent(this, MainActivity::class.java))
+            val i = Intent(this, MainActivity::class.java).apply {
+                putExtra("force_web_ui", true)
+                addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            }
+            startActivity(i)
         } catch (_: Throwable) {
         }
     }

@@ -21758,6 +21758,90 @@ html.reduce-motion .lyrics-bg-gradient {
   border-color: transparent !important;
 }
 
+/* Stuck-touch safety guard for hidden overlays/menus */
+.hidden,
+[hidden],
+.stage-more-menu.hidden,
+.modal-overlay:not(.active):not(.show),
+#npRelatedPanel[hidden],
+#npMusicStage[hidden] {
+  pointer-events: none !important;
+}
+
+/* Topbar Update Pill (next to Ringan) with circular ring + bottom linear bar */
+.top-update-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(30, 215, 96, 0.5);
+  background: rgba(30, 215, 96, 0.14);
+  color: #1ed760;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.top-update-pill .top-update-ring {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.top-update-pill .top-update-linear {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.top-update-pill .top-update-linear > span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #1ed760;
+  transition: width 0.18s ease;
+}
+
+/* Mobile Akor / Studio Interaktif Modal Fix */
+@media (max-width: 768px) {
+  #studioModal .studio-modal-content,
+  #studioModal > .modal-card,
+  .studio-modal-card {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 14px 12px !important;
+    box-sizing: border-box !important;
+  }
+  #studioModal .modal-header,
+  #studioModal .studio-header {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  #studioModal span:empty,
+  #studioModal .highway-chord-pill:empty {
+    display: none !important;
+  }
+  #studioModal .piano-container,
+  #studioModal .piano-keyboard,
+  #studioModal .instrument-board {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}
+
 
 
 
