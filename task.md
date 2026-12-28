@@ -94,7 +94,7 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 | 9 | Bug ikon toast/menu konteks berukuran 2–2.4 px (temuan verifikasi) | ✅ Selesai — regex konverter sempat membaca `stroke-width`; 8 ikon toast di `core/app.js` dan 13 ikon `.ctx-item` di `index.html` diset `font-size:15px`; ditambah CSS `.ctx-item .msr` (15 px, opacity .85, warna primary) dan `.ctx-item.highlight-play .msr` |
 | 10 | Verifikasi browser pratinjau 8986 (mobile 390×844) | ✅ Lolos — `.msr` 393, teks label nyasar (weird) **0**, font `loaded` weight `100 700`, canvas glyph 24 px vs fallback 13,19 px; guard `perf-lite`/`perf-potato`/`reduce-motion` → transition 0s, animation none; tanpa error JS baru |
 | 11 | Uji di HP fisik via ADB | ⏳ HP `59I78HNV4LIBX8HA` belum terdeteksi ADB |
-| 12 | Rebuild 4 APK, commit + push, GitHub Release `v0.4.4.4.4` | ⏳ Di proses |
+| 12 | Rebuild 4 APK, commit + push, GitHub Release `v0.4.4.4.4` | ✅ Selesai — 4 APK (arm64/armeabi-v7a × signed/unsigned), `versionCode 18`, versi `0.4.4.4.4`, sertifikat cocok, `apksigner verify` OK; commit `d394562`; rilis https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.4 |
 
 ## Berkas yang diubah (bab 0.4.4.4.4)
 - `web-ui/icons.js` — ditulis ulang (Material Symbols Rounded via codepoint PUA).
@@ -115,3 +115,13 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 - Console: 404 resource lama (sudah ada sebelum bab ini) + peringatan meta `apple-mobile-web-app-capable`; tidak ada TypeError baru.
 - `take_screenshot` MCP masih timeout — verifikasi visual memakai pengukuran DOM/computed style.
 - Catatan: `android-app/app/src/main/assets/` di-`.gitignore` dan disinkronkan otomatis oleh task Gradle `syncWebUiAssets` saat build.
+
+## Hasil build APK v0.4.4.4.4 (4 varian)
+- `librushtify.so` dibangun ulang: arm64-v8a (13.465.024 byte) dan armeabi-v7a (9.317.456 byte, flag cortex-a7/thumb2/vfp3 + CFLAGS `-march=armv7-a -mthumb -mfpu=vfpv3-d16`); build Gradle `BUILD SUCCESSFUL in 6m 50s` (`:app:assembleRelease :app:assembleReleaseUnsigned`).
+- `rushtune-arm64-v8a-signed-release.apk` — 20.684.637 byte — cert SHA-256 `f53192c4…dfda8`
+- `rushtune-armeabi-v7a-signed-release.apk` — 16.537.073 byte — cert SHA-256 `f53192c4…dfda8`
+- `rushtune-arm64-v8a-unsigned-releaseUnsigned.apk` — 21.517.495 byte — cert SHA-256 `e9874de4…55010b2d`
+- `rushtune-armeabi-v7a-unsigned-releaseUnsigned.apk` — 17.369.931 byte — cert SHA-256 `e9874de4…55010b2d`
+- Semua APK: `versionCode 18`, `versionName 0.4.4.4.4`, `native-code` sesuai ABI, memuat `assets/fonts/MaterialSymbolsRounded.woff2` (148.460 byte), `assets/icons.js`, `assets/index.html` & `assets/web/index.html` (MD5 sama dengan `web-ui` di disk), `assets/styles.css` & `assets/web/styles.css` (MD5 sama), `assets/core/app.js` (1.072.146 byte), dan `librushtify.so` hasil rebuild.
+- GitHub Release: https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.4 (4 aset, state `uploaded`).
+- Push memakai kredensial GitHub CLI yang sudah login (config `%APPDATA%\GitHub CLI`); `.cargo/config.toml` tidak diikutkan ke commit.
