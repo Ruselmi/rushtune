@@ -1,4 +1,5 @@
 # ===== Data pengguna, kredensial & sesi (JANGAN pernah di-commit) =====
+rushtune_stream_cache.json
 rushtify.db
 rushtify.db-*
 *.db

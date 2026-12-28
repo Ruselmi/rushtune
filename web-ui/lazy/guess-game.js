@@ -9,6 +9,125 @@ const DIFFICULTY = {
 };
 const TOTAL_ROUNDS = 10;
 const BEST_KEY = 'rushtify_guess_best_v1';
+const PROFILE_KEY = 'rushtune_guess_profile_v1';
+const BOARD_KEY = 'rushtune_guess_board_v1';
+
+const RANK_TIERS = [
+  { level: 1, min: 0,    next: 500,  name: 'Pendengar Baru' },
+  { level: 2, min: 500,  next: 1500, name: 'Pecinta Musik' },
+  { level: 3, min: 1500, next: 3500, name: 'Penebak Andal' },
+  { level: 4, min: 3500, next: 7000, name: 'Ahli Melodi' },
+  { level: 5, min: 7000, next: null, name: 'Maestro RushTune' },
+];
+
+function getRankTier(points) {
+  let tier = RANK_TIERS[0];
+  for (const t of RANK_TIERS) {
+    if (points >= t.min) tier = t;
+  }
+  return tier;
+}
+
+function loadProfile() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+    return {
+      totalPoints: Number(p.totalPoints) || 0,
+      gamesPlayed: Number(p.gamesPlayed) || 0,
+      totalCorrect: Number(p.totalCorrect) || 0,
+      bestStreak: Number(p.bestStreak) || 0,
+    };
+  } catch (_) {
+    return { totalPoints: 0, gamesPlayed: 0, totalCorrect: 0, bestStreak: 0 };
+  }
+}
+
+function saveProfile(p) {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (_) {}
+}
+
+function loadBoard() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(BOARD_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveBoard(arr) {
+  try { localStorage.setItem(BOARD_KEY, JSON.stringify(arr.slice(0, 15))); } catch (_) {}
+}
+
+function getCurrentPlayerName() {
+  try {
+    const elName = el('settingsUserName');
+    const domName = elName && elName.textContent ? elName.textContent.trim() : '';
+    if (domName && domName !== 'Akun RushTune') return domName.slice(0, 28);
+    const saved = localStorage.getItem('rushtify_nickname') || localStorage.getItem('rushtune_nickname') || '';
+    if (saved.trim()) return saved.trim().slice(0, 28);
+  } catch (_) {}
+  return 'Pemain RushTune';
+}
+
+function escText(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderProfileBar() {
+  const bar = el('guessProfileBar');
+  if (!bar) return;
+  const p = loadProfile();
+  const tier = getRankTier(p.totalPoints);
+  const pct = tier.next ? Math.min(100, Math.round(((p.totalPoints - tier.min) / (tier.next - tier.min)) * 100)) : 100;
+  const nextText = tier.next ? `${p.totalPoints.toLocaleString('id-ID')} / ${tier.next.toLocaleString('id-ID')} poin menuju Lv. ${tier.level + 1}` : `${p.totalPoints.toLocaleString('id-ID')} poin · Level Maksimal`;
+  bar.innerHTML = `
+    <div class="guess-profile-main">
+      <div class="guess-profile-left">
+        <span class="guess-tier-badge">Lv. ${tier.level}</span>
+        <div class="guess-profile-info">
+          <div class="guess-profile-name">${escText(tier.name)}</div>
+          <div class="guess-profile-meta">${nextText}</div>
+        </div>
+      </div>
+      <div class="guess-profile-stats">
+        <span><b>${p.gamesPlayed}</b> main</span>
+        <span><b>${p.totalCorrect}</b> benar</span>
+        <span><b>${p.bestStreak}x</b> beruntun</span>
+      </div>
+    </div>
+    <div class="guess-profile-progress"><span style="width:${pct}%"></span></div>`;
+}
+
+function renderScoreboard(filterDiff) {
+  const listEl = el('guessScoreboardList');
+  if (!listEl) return;
+  const activeFilter = filterDiff || (el('guessBoardFilter') && el('guessBoardFilter').value) || 'all';
+  const rows = loadBoard().filter(r => activeFilter === 'all' || r.difficulty === activeFilter);
+  if (!rows.length) {
+    listEl.innerHTML = '<div class="guess-board-empty">Belum ada skor tersimpan. Selesaikan 10 ronde untuk masuk papan skor!</div>';
+    return;
+  }
+  const diffLabel = { easy: 'Mudah', normal: 'Sedang', hard: 'Sulit' };
+  listEl.innerHTML = rows.slice(0, 15).map((r, i) => {
+    const rankClass = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+    const dStr = r.date ? new Date(r.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) : '-';
+    return `
+      <div class="guess-board-row">
+        <span class="guess-board-rank ${rankClass}">${i + 1}</span>
+        <div class="guess-board-info">
+          <div class="guess-board-player">${escText(r.player || 'Pemain RushTune')}</div>
+          <div class="guess-board-meta">
+            <span class="guess-diff-pill">${escText(diffLabel[r.difficulty] || 'Sedang')}</span>
+            <span>${r.correct || 0}/${r.total || TOTAL_ROUNDS} benar</span>
+            <span>Streak ${r.maxStreak || 0}x</span>
+            <span>${escText(dStr)}</span>
+          </div>
+        </div>
+        <div class="guess-board-score">${Number(r.score || 0).toLocaleString('id-ID')}</div>
+      </div>`;
+  }).join('');
+}
 
 const G = {
   pool: [],
@@ -17,6 +136,8 @@ const G = {
   usedIds: new Set(),
   score: 0,
   streak: 0,
+  maxStreak: 0,
+  correctCount: 0,
   round: 0,
   best: 0,
   current: null,
@@ -381,6 +502,8 @@ function finishRound({ correct, chosenIndex = null, reason = '' }) {
     gained = Math.max(20, gained);
     G.score += gained;
     G.streak += 1;
+    G.correctCount += 1;
+    G.maxStreak = Math.max(G.maxStreak, G.streak);
     setStatus(`Benar! +${gained} poin${G.hintUsed ? ' (sudah dipotong petunjuk)' : ''}${streakBonus ? ` · bonus beruntun +${streakBonus}` : ''}`);
   } else {
     G.streak = 0;
@@ -422,6 +545,29 @@ function skipRound() {
 function showSummary() {
   clearTimer();
   stopClip();
+  const diffKey = (el('guessDifficulty') && el('guessDifficulty').value) || 'normal';
+  const prof = loadProfile();
+  prof.totalPoints += G.score;
+  prof.gamesPlayed += 1;
+  prof.totalCorrect += G.correctCount;
+  prof.bestStreak = Math.max(prof.bestStreak, G.maxStreak);
+  saveProfile(prof);
+  const board = loadBoard();
+  board.push({
+    player: getCurrentPlayerName(),
+    score: G.score,
+    correct: G.correctCount,
+    total: TOTAL_ROUNDS,
+    maxStreak: G.maxStreak,
+    difficulty: diffKey,
+    date: Date.now(),
+  });
+  board.sort((a, b) => (b.score || 0) - (a.score || 0));
+  saveBoard(board);
+  renderProfileBar();
+  renderScoreboard();
+  const tier = getRankTier(prof.totalPoints);
+
   const wrap = el('guessSummary');
   const optsWrap = el('guessOptions');
   if (optsWrap) optsWrap.innerHTML = '';
@@ -431,8 +577,8 @@ function showSummary() {
   wrap.style.display = '';
   wrap.innerHTML = `
     <div class="guess-summary-title">Permainan selesai!</div>
-    <div class="guess-summary-score">${G.score} poin</div>
-    <div class="guess-summary-desc">Rekor terbaikmu: ${G.best} poin. Terus main untuk mengasah telinga musikmu.</div>
+    <div class="guess-summary-score">${G.score.toLocaleString('id-ID')} poin</div>
+    <div class="guess-summary-desc">${G.correctCount}/${TOTAL_ROUNDS} benar · Streak terbaik ${G.maxStreak}x · Rekor ${G.best.toLocaleString('id-ID')} poin · Peringkat: <b>Lv. ${tier.level} ${escText(tier.name)}</b></div>
     <button type="button" class="action-btn highlight" id="guessPlayAgainBtn">Main Lagi</button>`;
   const again = el('guessPlayAgainBtn');
   if (again) again.addEventListener('click', startGame);
@@ -448,6 +594,8 @@ function startGame() {
   if (pool && pool.length > 0) { G.usedIds.clear(); }
   G.score = 0;
   G.streak = 0;
+  G.maxStreak = 0;
+  G.correctCount = 0;
   G.round = 0;
   G.current = null;
   G.answered = false;
@@ -507,7 +655,17 @@ function wireUi() {
   if (G.wired) return;
   G.wired = true;
   loadBest();
+  renderProfileBar();
+  renderScoreboard();
   updateHud();
+  const boardFilter = el('guessBoardFilter');
+  if (boardFilter) boardFilter.addEventListener('change', () => renderScoreboard(boardFilter.value));
+  const resetBoardBtn = el('guessResetBoardBtn');
+  if (resetBoardBtn) resetBoardBtn.addEventListener('click', () => {
+    if (!confirm('Reset semua riwayat papan skor Tebak Lagu?')) return;
+    saveBoard([]);
+    renderScoreboard();
+  });
   const startBtn = el('guessStartBtn');
   if (startBtn) startBtn.addEventListener('click', () => { wireLazyHooks(); startGame(); });
   const replay = el('guessReplayBtn');

@@ -16,7 +16,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -35,7 +38,23 @@ class HybridBridge(
     companion object {
         private const val TAG = "RushTune"
         const val BASE = "http://127.0.0.1:7180"
+
+        // Harus sama persis dengan RushtifyMediaService (proses :audio)
+        private const val CMD_SET_STEMS = "com.rushtune.SET_STEMS"
+        private const val CMD_SET_AUDIO_CONFIG = "com.rushtune.SET_AUDIO_CONFIG"
+        private const val CMD_GET_AUDIO_STATUS = "com.rushtune.GET_AUDIO_STATUS"
+        private const val CMD_GET_OUTPUTS = "com.rushtune.GET_OUTPUTS"
+        private const val CMD_SELECT_OUTPUT = "com.rushtune.SELECT_OUTPUT"
+        private const val CMD_PREFETCH = "com.rushtune.PREFETCH"
+        private const val CMD_CLEAR_CACHE = "com.rushtune.CLEAR_CACHE"
+        private const val CMD_RETRY_ENGINE = "com.rushtune.RETRY_ENGINE"
     }
+
+    // Cache status engine dari proses :audio (diperbarui via custom command)
+    @Volatile private var cachedAudioStatusJson: String = ""
+    @Volatile private var cachedSessionId: Int = 0
+    @Volatile private var lastBassPct: Int = 100
+    private var statusTickCounter = 0
 
     private val main = Handler(Looper.getMainLooper())
     private var controller: MediaController? = null
@@ -48,7 +67,46 @@ class HybridBridge(
     @Volatile
     private var activeSeq: Long = 0L
     private var debouncedPlayRunnable: Runnable? = null
+    private var targetVolume: Float = 1f
+    private var volumeRampRunnable: Runnable? = null
     private var connectAttempts = 0
+
+    private fun cancelVolumeRamp() {
+        volumeRampRunnable?.let { main.removeCallbacks(it) }
+        volumeRampRunnable = null
+    }
+
+    private fun rampVolume(from: Float, to: Float, durationMs: Long, onDone: (() -> Unit)? = null) {
+        cancelVolumeRamp()
+        val ctrl = controller
+        if (ctrl == null || released) {
+            onDone?.invoke()
+            return
+        }
+        val steps = 12
+        val stepDelay = (durationMs / steps).coerceAtLeast(10L)
+        var step = 0
+        val r = object : Runnable {
+            override fun run() {
+                if (released) return
+                val c = controller ?: return
+                step++
+                val frac = (step.toFloat() / steps.toFloat()).coerceIn(0f, 1f)
+                // Smooth ease-in-out curve
+                val eased = frac * frac * (3f - 2f * frac)
+                val v = (from + (to - from) * eased).coerceIn(0f, 1f)
+                try { c.volume = v } catch (_: Throwable) {}
+                if (step < steps) {
+                    main.postDelayed(this, stepDelay)
+                } else {
+                    volumeRampRunnable = null
+                    onDone?.invoke()
+                }
+            }
+        }
+        volumeRampRunnable = r
+        main.post(r)
+    }
     private var stemEq: Equalizer? = null
     private var stemBass: BassBoost? = null
     private var boundSessionId = 0
@@ -80,6 +138,8 @@ class HybridBridge(
         override fun run() {
             if (released || !tickerOn) return
             push("tick", force = false)
+            // Segarkan cache status engine :audio tiap ~2 detik (codec/LUFS/sessionId)
+            if (++statusTickCounter % 8 == 0) refreshAudioStatusAsync()
             main.postDelayed(this, 250L)
         }
     }
@@ -101,6 +161,7 @@ class HybridBridge(
                 try {
                     val c = future.get()
                     controller = c
+                    connectAttempts = 0
                     c.addListener(listener)
                     // Perintah play/antrean yang sempat dikirim sebelum controller siap dijalankan sekarang.
                     val pending = pendingPlay
@@ -110,6 +171,7 @@ class HybridBridge(
                     if (pending != null) play(pending)
                     if (pendingQueue != null) applySyncQueue(c, pendingQueue)
                     push("ready", force = true)
+                    refreshAudioStatusAsync()
                     tickerOn = true
                     main.removeCallbacks(ticker)
                     main.post(ticker)
@@ -134,6 +196,7 @@ class HybridBridge(
         pendingSync = null
         debouncedPlayRunnable?.let { main.removeCallbacks(it) }
         debouncedPlayRunnable = null
+        cancelVolumeRamp()
         tickerOn = false
         main.removeCallbacks(ticker)
         try { stemEq?.release() } catch (_: Throwable) {}
@@ -179,13 +242,29 @@ class HybridBridge(
                 val index = o.optInt("index", 0).coerceIn(0, items.size - 1)
                 val pos = o.optLong("positionMs", 0L).coerceAtLeast(0L)
                 applyModes(ctrl, o.optString("repeat", "off"), o.optBoolean("shuffle", false))
-                ctrl.setMediaItems(items, index, pos)
-                ctrl.volume = o.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f)
+                targetVolume = o.optDouble("volume", 1.0).toFloat().coerceIn(0f, 1f)
+                val shouldPlay = o.optBoolean("play", true)
                 val speed = o.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2f)
-                ctrl.playbackParameters = PlaybackParameters(speed, ctrl.playbackParameters.pitch)
-                ctrl.prepare()
-                ctrl.playWhenReady = o.optBoolean("play", true)
-                push("track", force = true)
+                val wasPlaying = ctrl.isPlaying
+                val startNext: () -> Unit = {
+                    if (!released && seq >= activeSeq) {
+                        val c2 = controller
+                        if (c2 != null) {
+                            c2.setMediaItems(items, index, pos)
+                            c2.volume = if (shouldPlay && wasPlaying) 0.02f else targetVolume
+                            c2.playbackParameters = PlaybackParameters(speed, c2.playbackParameters.pitch)
+                            c2.prepare()
+                            c2.playWhenReady = shouldPlay
+                            if (shouldPlay) rampVolume(if (wasPlaying) 0.02f else 0.15f, targetVolume, 380L)
+                            push("track", force = true)
+                        }
+                    }
+                }
+                if (wasPlaying && shouldPlay) {
+                    rampVolume(ctrl.volume, 0.02f, 180L) { startNext() }
+                } else {
+                    startNext()
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "hybridPlay: ${t.message}")
             }
@@ -266,12 +345,35 @@ class HybridBridge(
 
     fun next() = onMain {
         val c = controller ?: return@onMain
-        if (c.hasNextMediaItem()) c.seekToNextMediaItem()
+        if (!c.hasNextMediaItem()) return@onMain
+        if (c.isPlaying) {
+            rampVolume(c.volume, 0.02f, 160L) {
+                val c2 = controller ?: return@rampVolume
+                if (c2.hasNextMediaItem()) {
+                    c2.seekToNextMediaItem()
+                    rampVolume(0.02f, targetVolume, 360L)
+                }
+            }
+        } else {
+            c.seekToNextMediaItem()
+        }
     }
 
     fun prev() = onMain {
         val c = controller ?: return@onMain
-        if (c.currentPosition > 3000L || !c.hasPreviousMediaItem()) c.seekTo(0L) else c.seekToPreviousMediaItem()
+        if (c.currentPosition > 3000L || !c.hasPreviousMediaItem()) {
+            c.seekTo(0L)
+        } else if (c.isPlaying) {
+            rampVolume(c.volume, 0.02f, 160L) {
+                val c2 = controller ?: return@rampVolume
+                if (c2.hasPreviousMediaItem()) {
+                    c2.seekToPreviousMediaItem()
+                    rampVolume(0.02f, targetVolume, 360L)
+                }
+            }
+        } else {
+            c.seekToPreviousMediaItem()
+        }
     }
 
     fun seek(ms: Double) = onMain { controller?.seekTo(ms.toLong().coerceAtLeast(0L)) }
@@ -282,7 +384,12 @@ class HybridBridge(
 
     fun setShuffle(on: Boolean) = onMain { controller?.let { applyModes(it, null, on) } }
 
-    fun setVolume(v: Double) = onMain { controller?.volume = v.toFloat().coerceIn(0f, 1f) }
+    fun setVolume(v: Double) = onMain {
+        val nv = v.toFloat().coerceIn(0f, 1f)
+        targetVolume = nv
+        cancelVolumeRamp()
+        controller?.volume = nv
+    }
 
     fun setSpeed(s: Double) = onMain {
         val c = controller ?: return@onMain
@@ -296,25 +403,148 @@ class HybridBridge(
         c.playbackParameters = PlaybackParameters(curSpeed, pitch.coerceIn(0.5f, 2f))
     }
 
-    fun setStemDsp(vocal: Int, guitar: Int, bass: Int, drum: Int) {
-        RushtifyMediaService.stemProcessor.setStems(vocal, guitar, bass, drum)
-        onMain {
-            val sid = RushtifyMediaService.audioSessionId
-            if (sid <= 0) return@onMain
-            try {
-                if (sid != boundSessionId || stemBass == null) {
-                    try { stemEq?.release() } catch (_: Throwable) {}
-                    try { stemBass?.release() } catch (_: Throwable) {}
-                    stemEq = null
-                    stemBass = BassBoost(0, sid).apply { enabled = true }
-                    boundSessionId = sid
-                }
-                val bbStrength = if (bass > 100) ((bass - 100) * 10).coerceIn(0, 1000) else 0
-                stemBass?.setStrength(bbStrength.toShort())
-            } catch (t: Throwable) {
-                Log.w(TAG, "setStemDsp bassBoost: ${t.message}")
+    // ---------- IPC ke engine audio di proses :audio ----------
+
+    private fun sendAudioCommand(action: String, args: Bundle = Bundle()): ListenableFuture<SessionResult>? {
+        val c = controller ?: return null
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            onMain {
+                try { controller?.sendCustomCommand(SessionCommand(action, args), args) }
+                catch (t: Throwable) { Log.w(TAG, "sendAudioCommand($action): ${t.message}") }
             }
+            return null
         }
+        return try {
+            c.sendCustomCommand(SessionCommand(action, args), args)
+        } catch (t: Throwable) {
+            Log.w(TAG, "sendAudioCommand($action): ${t.message}")
+            null
+        }
+    }
+
+    private fun refreshAudioStatusAsync() {
+        val fut = sendAudioCommand(CMD_GET_AUDIO_STATUS) ?: return
+        try {
+            fut.addListener({
+                if (released) return@addListener
+                try {
+                    val res = fut.get()
+                    val extras = res.extras
+                    extras?.getString("json")?.let { cachedAudioStatusJson = it }
+                    val sid = extras?.getInt("sessionId", 0) ?: 0
+                    if (sid > 0) {
+                        cachedSessionId = sid
+                        onMain { applyBassBoost(sid, lastBassPct) }
+                    }
+                } catch (_: Throwable) {}
+            }, ContextCompat.getMainExecutor(activity))
+        } catch (_: Throwable) {}
+    }
+
+    private fun blockingCommandJson(action: String, args: Bundle = Bundle(), timeoutMs: Long = 1800L): String? {
+        val fut = sendAudioCommand(action, args) ?: return null
+        return try {
+            fut.get(timeoutMs, TimeUnit.MILLISECONDS).extras?.getString("json")
+        } catch (t: Throwable) {
+            Log.w(TAG, "blockingCommand($action): ${t.message}")
+            null
+        }
+    }
+
+    private fun applyBassBoost(sid: Int, bass: Int) {
+        if (sid <= 0) return
+        try {
+            if (sid != boundSessionId || stemBass == null) {
+                try { stemEq?.release() } catch (_: Throwable) {}
+                try { stemBass?.release() } catch (_: Throwable) {}
+                stemEq = null
+                stemBass = BassBoost(0, sid).apply { enabled = true }
+                boundSessionId = sid
+            }
+            val bbStrength = if (bass > 100) ((bass - 100) * 10).coerceIn(0, 1000) else 0
+            stemBass?.setStrength(bbStrength.toShort())
+        } catch (t: Throwable) {
+            Log.w(TAG, "applyBassBoost: ${t.message}")
+        }
+    }
+
+    fun setStemDsp(vocal: Int, guitar: Int, bass: Int, drum: Int, piano: Int = 100) {
+        lastBassPct = bass
+        sendAudioCommand(CMD_SET_STEMS, Bundle().apply {
+            putInt("vocal", vocal); putInt("guitar", guitar)
+            putInt("bass", bass); putInt("drum", drum)
+            putInt("piano", piano)
+        })
+        onMain {
+            val sid = cachedSessionId
+            if (sid <= 0) {
+                refreshAudioStatusAsync()
+                return@onMain
+            }
+            applyBassBoost(sid, bass)
+        }
+    }
+
+    /** Terapkan settings dari UI Web ke engine audio native secara live (lintas proses). */
+    fun setAudioConfig(settingsJson: String) {
+        try {
+            JSONObject(settingsJson)
+            sendAudioCommand(CMD_SET_AUDIO_CONFIG, Bundle().apply {
+                putString("json", settingsJson)
+            })
+            Log.d(TAG, "AudioConfig terkirim ke :audio")
+        } catch (t: Throwable) {
+            Log.w(TAG, "setAudioConfig: ${t.message}")
+        }
+    }
+
+    fun audioStatus(): String {
+        // Dipanggil dari thread JavaBridge → blocking get aman (bukan main thread)
+        blockingCommandJson(CMD_GET_AUDIO_STATUS)?.let { return it }
+        return cachedAudioStatusJson.ifBlank {
+            AudioEngineConfig.load(activity).toJson().toString()
+        }
+    }
+
+    fun outputDevices(): String =
+        blockingCommandJson(CMD_GET_OUTPUTS) ?: "{\"devices\":[]}"
+
+    fun selectOutputDevice(routeId: String, onResult: (Boolean) -> Unit = {}) {
+        // Blocking agar pemanggil sinkron (hybridSelectAudioOutput) mendapat hasil nyata
+        val fut = sendAudioCommand(CMD_SELECT_OUTPUT, Bundle().apply {
+            putString("routeId", routeId)
+        })
+        if (fut == null) {
+            onResult(false)
+            return
+        }
+        try {
+            val res = fut.get(2500, TimeUnit.MILLISECONDS)
+            onResult(res.extras?.getBoolean("selected", false) ?: false)
+        } catch (t: Throwable) {
+            Log.w(TAG, "selectOutputDevice: ${t.message}")
+            onResult(false)
+        }
+    }
+
+    fun prefetchTrack(trackJson: String) {
+        try {
+            val o = JSONObject(trackJson)
+            sendAudioCommand(CMD_PREFETCH, Bundle().apply {
+                putString("id", o.optString("id", ""))
+                putString("title", o.optString("title", ""))
+                putString("artist", o.optString("artist", ""))
+            })
+        } catch (_: Throwable) {}
+    }
+
+    fun clearAudioCache() {
+        sendAudioCommand(CMD_CLEAR_CACHE)
+    }
+
+    /** Minta proses :audio mencoba lagi menyalakan engine Rust (static lintas proses tidak berguna). */
+    fun retryEngine() {
+        sendAudioCommand(CMD_RETRY_ENGINE)
     }
 
     /** State sinkron untuk getter currentTime/duration di JS. */
@@ -357,10 +587,11 @@ class HybridBridge(
         val thumb = t.optString("thumbnail", "")
         val durationMs = t.optLong("durationMs", 0L)
         var url = t.optString("url", "")
-        if (url.isBlank()) {
-            url = "$BASE/api/proxy-audio?id=${enc(id)}&title=${enc(title)}&artist=${enc(artist)}"
-        } else if (url.startsWith("/")) {
+        if (url.startsWith("/downloads/") || url.startsWith("/api/proxy-audio")) {
             url = BASE + url
+        } else if (url.isBlank() || url.contains("/api/proxy-audio")) {
+            // Direct ResolvingDataSource: tanpa hop proxy localhost, cache key stabil per lagu
+            url = RushtifyMediaService.streamUri(id, title, artist)
         }
         val extras = Bundle().apply {
             putString("id", id)
@@ -426,6 +657,20 @@ class HybridBridge(
         obj.put("shuffle", c.shuffleModeEnabled)
         val item = c.currentMediaItem
         if (item != null) obj.put("track", trackJson(item))
+        // Status engine dari cache proses :audio (diperbarui refreshAudioStatusAsync)
+        val cached = cachedAudioStatusJson
+        if (cached.isNotBlank()) {
+            try {
+                val st = JSONObject(cached)
+                obj.put("codec", st.optString("codec", "UNKNOWN"))
+                obj.put("streamCodec", st.optString("streamCodec", "Opus"))
+                obj.put("bitrateKbps", st.optInt("bitrateKbps", 0))
+                obj.put("itag", st.optInt("itag", 0))
+                obj.put("cacheHit", st.optBoolean("cacheHit", false))
+                obj.put("offload", st.optBoolean("offloadActive", false))
+                obj.put("lufs", st.optDouble("lufs", -14.0))
+            } catch (_: Throwable) {}
+        }
         return obj.toString()
     }
 

@@ -32,6 +32,7 @@ use windows::Win32::UI::Controls::Dialogs::*;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const CLASS: PCWSTR = w!("MadifyJendela");
@@ -39,6 +40,8 @@ const POPUP: PCWSTR = w!("MadifySaran");
 const MENU: PCWSTR = w!("MadifyMenu");
 pub const EXTWIN: PCWSTR = w!("MadifyEkstensi");
 const COPY_ID: usize = 0x4d414459;
+const TRAY_MSG: u32 = WM_USER + 100;
+const TRAY_ID: u32 = 1;
 
 /// Shell desktop Rushtify memakai mesin browser Madify (WebView2) — sumber
 /// terbuka MIT: https://github.com/madriztra/Madify (https://github.com/madriztra/Madify-Source).
@@ -78,7 +81,7 @@ fn find_engine() -> Option<PathBuf> {
     let cwd = std::env::current_dir().unwrap_or_else(|_| here.clone());
     let mut dirs = vec![here.clone(), here.join(".."), cwd.clone(), cwd.join("..")];
     dirs.dedup();
-    let names = ["rushtify-engine.exe", "rushtify.exe"];
+    let names = ["rushtune-engine.exe", "rushtune.exe", "rushtify-engine.exe", "rushtify.exe"];
     let same = |p: &std::path::Path| match (me.as_ref().and_then(|m| m.canonicalize().ok()), p.canonicalize().ok()) {
         (Some(a), Some(b)) => a == b,
         _ => false,
@@ -163,7 +166,11 @@ fn main() {
             .filter(|d| d.is_dir());
         let data = match portable {
             Some(d) => d,
-            None => base.join("Rushtify").join("browser"),
+            None => {
+                let renamed = base.join("RushTune").join("browser");
+                let legacy = base.join("Rushtify").join("browser");
+                if renamed.is_dir() || !legacy.is_dir() { renamed } else { legacy }
+            }
         };
         std::env::set_var("MADIFY_DATA", data);
     }
@@ -177,7 +184,7 @@ fn main() {
         // Satu jendela biasa per folder data, supaya riwayat tidak saling menimpa.
         let mut h = DefaultHasher::new();
         dir.hash(&mut h);
-        let tag = HSTRING::from(format!("Rushtify-{:016x}", h.finish()));
+        let tag = HSTRING::from(format!("RushTune-{:016x}", h.finish()));
         if !private {
             let _mutex = CreateMutexW(None, false, &tag); // sengaja dibiarkan hidup sampai proses selesai
             if GetLastError() == ERROR_ALREADY_EXISTS {
@@ -188,7 +195,7 @@ fn main() {
         let target = url.clone().unwrap_or_else(|| RUSHTIFY_URL.to_string());
         let engine_child = ensure_engine(&target);
         if let Err(e) = run(dir, private, url, &tag) {
-            fatal(&format!("Rushtify gagal dibuka.\n\n{e}"));
+            fatal(&format!("RushTune gagal dibuka.\n\n{e}"));
         }
         // Engine yang dinyalakan shell ini ikut dihentikan saat jendela terakhir ditutup.
         if let Some(mut ch) = engine_child {
@@ -199,7 +206,7 @@ fn main() {
 }
 
 fn fatal(t: &str) {
-    unsafe { MessageBoxW(None, &HSTRING::from(t), w!("Rushtify"), MB_OK | MB_ICONERROR) };
+    unsafe { MessageBoxW(None, &HSTRING::from(t), w!("RushTune"), MB_OK | MB_ICONERROR) };
 }
 
 /// Serahkan alamat ke jendela yang sudah terbuka.
@@ -270,7 +277,7 @@ unsafe fn run(dir: PathBuf, private: bool, url: Option<String>, tag: &HSTRING) -
 
     let dpi = GetDpiForSystem() as i32;
     let hwnd = CreateWindowExW(
-        WINDOW_EX_STYLE(0), CLASS, w!("Rushtify"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        WINDOW_EX_STYLE(0), CLASS, w!("RushTune"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, 1280 * dpi / 96, 820 * dpi / 96, None, None, Some(inst), None,
     )?;
     MAIN.set(hwnd);
@@ -309,6 +316,25 @@ unsafe fn run(dir: PathBuf, private: bool, url: Option<String>, tag: &HSTRING) -
     // Terapkan WM_NCCALCSIZE: bar judul bawaan hilang, bar tab naik ke atas.
     let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     let _ = ShowWindow(hwnd, if big { SW_SHOWMAXIMIZED } else { SW_SHOWDEFAULT });
+    // Ikon tray + hotkey media global (Tahap 5)
+    unsafe {
+        let mut nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: hwnd,
+            uID: TRAY_ID,
+            uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+            uCallbackMessage: TRAY_MSG,
+            hIcon: LoadIconW(Some(inst), PCWSTR(1 as _)).unwrap_or_default(),
+            ..Default::default()
+        };
+        let tip: Vec<u16> = "RushTune".encode_utf16().collect();
+        let n = tip.len().min(nid.szTip.len() - 1);
+        nid.szTip[..n].copy_from_slice(&tip[..n]);
+        let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+        let _ = RegisterHotKey(Some(hwnd), 1, MOD_CONTROL | MOD_ALT, u32::from(b'M'));
+        let _ = RegisterHotKey(Some(hwnd), 2, MOD_CONTROL | MOD_ALT, 0x27); // VK_RIGHT
+        let _ = RegisterHotKey(Some(hwnd), 3, MOD_CONTROL | MOD_ALT, 0x25); // VK_LEFT
+    }
     drain();
     SetTimer(Some(hwnd), 1, 5000, None);
 
@@ -523,15 +549,67 @@ unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             return LRESULT(1);
         }
         WM_ENDSESSION => dispatch(Ev::Save),
+        WM_HOTKEY => {
+            match wp.0 {
+                1 => dispatch(Ev::Cmd(app::Cmd::MediaToggle)),
+                2 => dispatch(Ev::Cmd(app::Cmd::MediaNext)),
+                3 => dispatch(Ev::Cmd(app::Cmd::MediaPrev)),
+                _ => {}
+            }
+        }
         WM_CLOSE => dispatch(Ev::Cmd(app::Cmd::Quit)),
         WM_DESTROY => {
+            let nid = NOTIFYICONDATAW {
+                cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+                hWnd: hwnd,
+                uID: TRAY_ID,
+                ..Default::default()
+            };
+            let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+            let _ = UnregisterHotKey(Some(hwnd), 1);
+            let _ = UnregisterHotKey(Some(hwnd), 2);
+            let _ = UnregisterHotKey(Some(hwnd), 3);
             let app = APP.with(|a| a.try_borrow_mut().ok().and_then(|mut a| a.take()));
             drop(app);
             PostQuitMessage(0);
         }
+        _ if msg == TRAY_MSG => {
+            tray_event(hwnd, lp);
+        }
         _ => return DefWindowProcW(hwnd, msg, wp, lp),
     }
     LRESULT(0)
+}
+
+/// Klik tray: dobel-klik kiri memulihkan jendela, klik kanan membuka menu.
+unsafe fn tray_event(hwnd: HWND, lp: LPARAM) {
+    const WM_LBUTTONDBLCLK: u32 = 0x0203;
+    const WM_RBUTTONUP: u32 = 0x0205;
+    let mouse = (lp.0 & 0xffff) as u32;
+    if mouse == WM_LBUTTONDBLCLK {
+        let _ = ShowWindow(hwnd, SW_RESTORE);
+        let _ = SetForegroundWindow(hwnd);
+    } else if mouse == WM_RBUTTONUP {
+        let menu = CreatePopupMenu().unwrap_or_default();
+        if menu.is_invalid() {
+            return;
+        }
+        let _ = AppendMenuW(menu, MF_STRING, 1, w!("Buka RushTune"));
+        let _ = AppendMenuW(menu, MF_STRING, 2, w!("Keluar"));
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let _ = SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, None, hwnd, None);
+        let _ = DestroyMenu(menu);
+        match cmd.0 as u32 {
+            1 => {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+                let _ = SetForegroundWindow(hwnd);
+            }
+            2 => dispatch(Ev::Cmd(app::Cmd::Quit)),
+            _ => {}
+        }
+    }
 }
 
 unsafe extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {

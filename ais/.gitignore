@@ -1,0 +1,11 @@
+# Heavy AI weights are hosted on HuggingFace / GitHub Releases (never committed to git)
+*.onnx
+*.gguf
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.part
+build/
+tmp/
+__pycache__/

@@ -23,7 +23,7 @@ use downloader::Downloader;
 use innertube::{
     get_album_details, get_artist_profile, get_auto_radio, get_community_playlists,
     get_dynamic_trending, get_live_charts, get_search_suggestions,
-    search_youtube_music_with_filter, search_youtube_videos,
+    search_youtube_music_with_filter, search_youtube_music_with_filter_hl, search_youtube_videos,
 };
 use std::collections::HashMap;
 use std::fs;
@@ -478,6 +478,16 @@ const EMBEDDED_LOCAL_TRANSLATE_JS: &str = include_str!("../web-ui/local-translat
 const EMBEDDED_ONBOARDING_JS: &str = include_str!("../web-ui/onboarding.js");
 const EMBEDDED_HYBRID_AUDIO_JS: &str = include_str!("../web-ui/hybrid-audio.js");
 const EMBEDDED_MINIMAL_CSS: &str = include_str!("../web-ui/minimal.css");
+const EMBEDDED_GUESS_GAME_JS: &str = include_str!("../web-ui/lazy/guess-game.js");
+// Tahap 2: monolit index.html dipecah ke core/ (eager) + lazy/ (dynamic import)
+const EMBEDDED_CORE_APP_JS: &str = include_str!("../web-ui/core/app.js");
+const EMBEDDED_CORE_UPDATER_JS: &str = include_str!("../web-ui/core/updater.js");
+const EMBEDDED_CORE_STYLE_PREFS_JS: &str = include_str!("../web-ui/core/style-prefs.js");
+const EMBEDDED_CORE_DOM_HELPERS_JS: &str = include_str!("../web-ui/core/dom-helpers.js");
+const EMBEDDED_CORE_QUICK_MENU_JS: &str = include_str!("../web-ui/core/quick-menu.js");
+const EMBEDDED_CORE_ROMBAK_JS: &str = include_str!("../web-ui/core/rombak-enhancements.js");
+const EMBEDDED_LAZY_EQ_WIZARD_JS: &str = include_str!("../web-ui/lazy/eq-wizard.js");
+const EMBEDDED_LAZY_RECOGNITION_JS: &str = include_str!("../web-ui/lazy/recognition.js");
 
 fn launch_windows_desktop_app(url: &str) {
     // Kalau engine dinyalakan oleh shell desktop Tauri (RUSHTIFY_SHELL=1),
@@ -706,7 +716,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if exe_dir.join("../web-ui").exists() {
         exe_dir.join("../web-ui")
     } else {
-        PathBuf::from(r"C:\Users\rusel\.gemini\antigravity\scratch\rushtify\web-ui")
+        PathBuf::from(r"C:\Users\rusel\.gemini\antigravity\scratch\rushtune\web-ui")
     };
 
     // Resolusi database: utamakan `rushtify.db` milik pengguna, lalu file legacy
@@ -1756,11 +1766,13 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .cloned()
                 .unwrap_or_else(|| "ID".into());
 
-            let tracks = match search_youtube_music_with_filter(
+            let hl_param = params.get("hl").cloned();
+            let tracks = match search_youtube_music_with_filter_hl(
                 &state.client,
                 &q,
                 &country,
                 &filter,
+                hl_param.as_deref(),
             )
             .await
             {
@@ -1791,8 +1803,29 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .get("provider")
                 .cloned()
                 .unwrap_or_else(|| "auto".into());
+            let quality = params
+                .get("quality")
+                .cloned()
+                .unwrap_or_else(|| "adaptive".into());
+            let prefer_aac = params
+                .get("aac")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            let force_refresh = params
+                .get("refresh")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
 
-            match resolver::resolve_audio_stream_with_fallback(&id, &title, &artist).await {
+            match resolver::resolve_audio_stream_with_fallback_ex(
+                &id,
+                &title,
+                &artist,
+                &quality,
+                prefer_aac,
+                force_refresh,
+            )
+            .await
+            {
                 Ok(stream_info) => {
                     let mut info_val = serde_json::to_value(&stream_info).unwrap_or_default();
                     if let Some(obj) = info_val.as_object_mut() {
@@ -1839,7 +1872,28 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
             } else if let Some(id) = params.get("id").cloned() {
                 let title = params.get("title").cloned().unwrap_or_default();
                 let artist = params.get("artist").cloned().unwrap_or_default();
-                match resolver::resolve_audio_stream_with_fallback(&id, &title, &artist).await {
+                let quality = params
+                    .get("quality")
+                    .cloned()
+                    .unwrap_or_else(|| "adaptive".into());
+                let prefer_aac = params
+                    .get("aac")
+                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                let force_refresh = params
+                    .get("refresh")
+                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                match resolver::resolve_audio_stream_with_fallback_ex(
+                    &id,
+                    &title,
+                    &artist,
+                    &quality,
+                    prefer_aac,
+                    force_refresh,
+                )
+                .await
+                {
                     Ok(info) => info.stream_url,
                     Err(e) => {
                         send_response(
@@ -2850,8 +2904,233 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
             send_json(socket, 200, &chords_data).await;
         }
 
+        "/api/stems/models" => {
+            let models_dir = state.downloader.downloads_dir.join("stems_models");
+            let defs = [
+                (
+                    "htdemucs-6s-f16",
+                    "htdemucs_6s-27M-v1.0-F16.gguf",
+                    "HTDemucs 6-Stem F16 (stems.cpp GGUF)",
+                    74.3_f64,
+                    6,
+                    "6stem_f16",
+                    "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-F16.gguf",
+                    "Default 6-Stem GGUF F16 (74.3 MB via GitHub Releases v2.1.0)",
+                ),
+                (
+                    "htdemucs-6s-q8km",
+                    "htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+                    "HTDemucs 6-Stem Q8_K_M (INT8 GGUF)",
+                    42.0_f64,
+                    6,
+                    "6stem_q8km",
+                    "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+                    "Kualitas tinggi INT8 (~42 MB GGUF Q8_K_M via GitHub Releases)",
+                ),
+                (
+                    "htdemucs-6s-q4km",
+                    "htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+                    "HTDemucs 6-Stem Q4_K_M (INT4 GGUF)",
+                    24.0_f64,
+                    6,
+                    "6stem_q4km",
+                    "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+                    "Mode hemat kuota INT4 (~24 MB GGUF Q4_K_M via GitHub Releases)",
+                ),
+                (
+                    "htdemucs-4s-f16",
+                    "htdemucs-42M-v1.0-F16.gguf",
+                    "HTDemucs 4-Stem F16 (stems.cpp GGUF)",
+                    105.0_f64,
+                    4,
+                    "4stem_f16",
+                    "https://huggingface.co/thepatch/htdemucs-GGUF/resolve/main/htdemucs-42M-v1.0-F16.gguf",
+                    "4-Stem GGUF siap unduh langsung dari HuggingFace (Vokal, Bass, Drum, Lain)",
+                ),
+            ];
+            let list: Vec<serde_json::Value> = defs
+                .iter()
+                .map(|(id, file, name, mb, stems, role, url, note)| {
+                    let path = models_dir.join(file);
+                    let disk_mb = path
+                        .metadata()
+                        .map(|m| (m.len() as f64) / (1024.0 * 1024.0))
+                        .unwrap_or(0.0);
+                    serde_json::json!({
+                        "id": id,
+                        "file": file,
+                        "name": name,
+                        "size_mb": mb,
+                        "disk_mb": (disk_mb * 10.0).round() / 10.0,
+                        "stems": stems,
+                        "role": role,
+                        "url": url,
+                        "note": note,
+                        "installed": path.exists(),
+                        "path": path.to_string_lossy()
+                    })
+                })
+                .collect();
+            send_json(
+                socket,
+                200,
+                &serde_json::json!({
+                    "engine": "stems.cpp",
+                    "models_dir": models_dir.to_string_lossy(),
+                    "idle_ram_mb": 0,
+                    "models": list
+                }),
+            )
+            .await;
+        }
+
+        "/api/stems/download" => {
+            let model_id = params.get("model").cloned().unwrap_or_default();
+            let target = match model_id.as_str() {
+                "htdemucs-6s-f16" => Some((
+                    "htdemucs_6s-27M-v1.0-F16.gguf",
+                    "https://huggingface.co/thepatch/htdemucs-GGUF/resolve/main/htdemucs_6s-27M-v1.0-F16.gguf",
+                )),
+                "htdemucs-6s-q8km" => Some((
+                    "htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+                    "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+                )),
+                "htdemucs-6s-q4km" => Some((
+                    "htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+                    "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+                )),
+                "htdemucs-4s-f16" => Some((
+                    "htdemucs-42M-v1.0-F16.gguf",
+                    "https://huggingface.co/thepatch/htdemucs-GGUF/resolve/main/htdemucs-42M-v1.0-F16.gguf",
+                )),
+                _ => None,
+            };
+            let Some((filename, url)) = target else {
+                send_json(
+                    socket,
+                    400,
+                    &serde_json::json!({ "ok": false, "error": "Model tidak dikenal" }),
+                )
+                .await;
+                return;
+            };
+            let models_dir = state.downloader.downloads_dir.join("stems_models");
+            if let Err(e) = tokio::fs::create_dir_all(&models_dir).await {
+                send_json(
+                    socket,
+                    500,
+                    &serde_json::json!({ "ok": false, "error": e.to_string() }),
+                )
+                .await;
+                return;
+            }
+            let final_path = models_dir.join(filename);
+            let part_path = models_dir.join(format!("{}.part", filename));
+            let client = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(300))
+                .build()
+                .unwrap_or_default();
+            match client.get(url).send().await {
+                Ok(resp) if resp.status().is_success() => match resp.bytes().await {
+                    Ok(bytes) => {
+                        if let Err(e) = tokio::fs::write(&part_path, &bytes).await {
+                            send_json(
+                                socket,
+                                500,
+                                &serde_json::json!({ "ok": false, "error": e.to_string() }),
+                            )
+                            .await;
+                            return;
+                        }
+                        if let Err(e) = tokio::fs::rename(&part_path, &final_path).await {
+                            let _ = tokio::fs::remove_file(&part_path).await;
+                            send_json(
+                                socket,
+                                500,
+                                &serde_json::json!({ "ok": false, "error": e.to_string() }),
+                            )
+                            .await;
+                            return;
+                        }
+                        let size_mb = ((bytes.len() as f64) / (1024.0 * 1024.0) * 10.0).round() / 10.0;
+                        send_json(
+                            socket,
+                            200,
+                            &serde_json::json!({
+                                "ok": true,
+                                "model": model_id,
+                                "file": filename,
+                                "size_mb": size_mb,
+                                "path": final_path.to_string_lossy()
+                            }),
+                        )
+                        .await;
+                    }
+                    Err(e) => {
+                        send_json(
+                            socket,
+                            502,
+                            &serde_json::json!({ "ok": false, "error": e.to_string() }),
+                        )
+                        .await;
+                    }
+                },
+                Ok(resp) => {
+                    send_json(
+                        socket,
+                        502,
+                        &serde_json::json!({ "ok": false, "error": format!("HTTP {}", resp.status()) }),
+                    )
+                    .await;
+                }
+                Err(e) => {
+                    send_json(
+                        socket,
+                        502,
+                        &serde_json::json!({ "ok": false, "error": e.to_string() }),
+                    )
+                    .await;
+                }
+            }
+        }
+
+        "/api/stems/delete" => {
+            let model_id = params.get("model").cloned().unwrap_or_default();
+            let filename = match model_id.as_str() {
+                "htdemucs-6s-f16" => Some("htdemucs_6s-27M-v1.0-F16.gguf"),
+                "htdemucs-6s-q8km" => Some("htdemucs_6s-27M-v1.0-Q8_K_M.gguf"),
+                "htdemucs-6s-q4km" => Some("htdemucs_6s-27M-v1.0-Q4_K_M.gguf"),
+                "htdemucs-4s-f16" => Some("htdemucs-42M-v1.0-F16.gguf"),
+                _ => None,
+            };
+            if let Some(f) = filename {
+                let path = state.downloader.downloads_dir.join("stems_models").join(f);
+                let existed = path.exists();
+                if existed {
+                    let _ = tokio::fs::remove_file(&path).await;
+                }
+                send_json(
+                    socket,
+                    200,
+                    &serde_json::json!({ "ok": true, "model": model_id, "deleted": existed }),
+                )
+                .await;
+            } else {
+                send_json(
+                    socket,
+                    400,
+                    &serde_json::json!({ "ok": false, "error": "Model tidak dikenal" }),
+                )
+                .await;
+            }
+        }
+
         "/api/stems/status" => {
             let id = params.get("id").cloned().unwrap_or_default();
+            let _req_model = params
+                .get("model")
+                .cloned()
+                .unwrap_or_else(|| "htdemucs-6s-f16".to_string());
             let safe_id = id.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
             let stem_dir = state.downloader.downloads_dir.join("stems").join(&safe_id);
 
@@ -3634,6 +3913,87 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "text/css; charset=utf-8",
                         EMBEDDED_MINIMAL_CSS.as_bytes(),
+                    )
+                    .await
+                }
+                "guess-game.js" | "lazy/guess-game.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_GUESS_GAME_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/app.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_APP_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/updater.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_UPDATER_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/style-prefs.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_STYLE_PREFS_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/dom-helpers.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_DOM_HELPERS_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/quick-menu.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_QUICK_MENU_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/rombak-enhancements.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_ROMBAK_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "lazy/eq-wizard.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_LAZY_EQ_WIZARD_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "lazy/recognition.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_LAZY_RECOGNITION_JS.as_bytes(),
                     )
                     .await
                 }

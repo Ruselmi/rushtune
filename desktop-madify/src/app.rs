@@ -72,6 +72,7 @@ pub enum Cmd {
     Star, History, Bookmarks, Downloads, Settings, Memory, Private, ToggleBar, Fullscreen, Print,
     ZoomIn, ZoomOut, ZoomReset, Quit, Burn, Unfull,
     Pip, SideTabs, Extensions, Reader, Translate,
+    MediaToggle, MediaNext, MediaPrev,
 }
 
 pub enum ExtEv {
@@ -1172,6 +1173,13 @@ impl App {
         }
     }
 
+    /// Jalankan skrip pada tab aktif (dipakai hotkey media global).
+    fn eval_active_js(&self, js: &str) {
+        if let Some(v) = &self.tabs[self.active].view {
+            v.eval_js(js);
+        }
+    }
+
     fn quit(&mut self) {
         if self.tabs.iter().any(|t| t.downloads > 0) {
             self.modals.push(Modal::ConfirmQuit);
@@ -2167,6 +2175,9 @@ impl App {
             }
             Cmd::Unfull => self.set_full(false),
             Cmd::Quit => self.quit(),
+            Cmd::MediaToggle => self.eval_active_js("(function(){var p=window.player;if(!p)return;if(typeof p.toggle==='function')p.toggle();else if(typeof p.togglePlayPause==='function')p.togglePlayPause();else if(p.isPlaying)p.pause();else p.play();})()"),
+            Cmd::MediaNext => self.eval_active_js("(function(){var p=window.player;if(p&&typeof p.next==='function')p.next(true);})()"),
+            Cmd::MediaPrev => self.eval_active_js("(function(){var p=window.player;if(p&&typeof p.prev==='function')p.prev();})()"),
         }
     }
 
@@ -2393,7 +2404,7 @@ impl App {
             self.set_edit(&now.1);
             self.shown_url = now;
         }
-        let title = format!("{} - Rushtify{}", self.tabs[active].label(), if self.private { " (Privat)" } else { "" });
+        let title = format!("{} - RushTune{}", self.tabs[active].label(), if self.private { " (Privat)" } else { "" });
         unsafe {
             let mut buf = [0u16; 512];
             let n = GetWindowTextW(self.hwnd, &mut buf) as usize;
@@ -2735,7 +2746,7 @@ fn run_modal(m: Modal) {
             }
         }
         Modal::Msg(t) => unsafe {
-            MessageBoxW(Some(MAIN.get()), &HSTRING::from(t), w!("Rushtify"), MB_OK | MB_ICONINFORMATION);
+            MessageBoxW(Some(MAIN.get()), &HSTRING::from(t), w!("RushTune"), MB_OK | MB_ICONINFORMATION);
         },
         Modal::Private => {
             let r = std::env::current_exe().and_then(|e| {

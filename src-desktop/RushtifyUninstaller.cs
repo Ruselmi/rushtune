@@ -4,16 +4,16 @@ using System.IO;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace Rushtify
+namespace RushTune
 {
-    static class RushtifyUninstaller
+    static class RushTuneUninstaller
     {
         [STAThread]
         static void Main(string[] args)
         {
             DialogResult res = MessageBox.Show(
-                "Apakah Anda yakin ingin menghapus (uninstall) Rushtify dari laptop Anda?",
-                "Uninstall Rushtify",
+                "Apakah Anda yakin ingin menghapus (uninstall) RushTune dari laptop Anda?",
+                "Uninstall RushTune",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question
             );
@@ -26,7 +26,7 @@ namespace Rushtify
             try
             {
                 // 1. Terminate running processes
-                string[] procsToKill = new string[] { "rushtify", "rushtify-engine", "Rushtify" };
+                string[] procsToKill = new string[] { "rushtune", "rushtune-engine", "RushTune", "rushtify", "rushtify-engine", "Rushtify" };
                 foreach (string pName in procsToKill)
                 {
                     try
@@ -41,13 +41,13 @@ namespace Rushtify
                 }
 
                 // 2. Remove Shortcuts
-                string desktopShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Rushtify.lnk");
+                string desktopShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "RushTune.lnk");
                 if (File.Exists(desktopShortcut))
                 {
                     try { File.Delete(desktopShortcut); } catch { }
                 }
 
-                string startMenuShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "Rushtify.lnk");
+                string startMenuShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "RushTune.lnk");
                 if (File.Exists(startMenuShortcut))
                 {
                     try { File.Delete(startMenuShortcut); } catch { }
@@ -56,6 +56,7 @@ namespace Rushtify
                 // 3. Remove Registry Uninstall Key
                 try
                 {
+                    Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RushTune", false);
                     Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rushtify", false);
                 }
                 catch { }
@@ -80,7 +81,7 @@ namespace Rushtify
                 Process.Start(psi);
 
                 MessageBox.Show(
-                    "Rushtify telah berhasil dihapus dari laptop Anda.",
+                    "RushTune telah berhasil dihapus dari laptop Anda.",
                     "Uninstall Selesai",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information
@@ -88,7 +89,7 @@ namespace Rushtify
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Gagal menghapus Rushtify: " + ex.Message, "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Gagal menghapus RushTune: " + ex.Message, "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

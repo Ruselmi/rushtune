@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "default_engine": "stems_cpp",
+  "bundled_in_app": false,
+  "idle_ram_mb": 0,
+  "engines": {
+    "stems_cpp": {
+      "repo": "https://github.com/betweentwomidnights/stems.cpp",
+      "runtime": "ggml/gguf",
+      "accelerators": ["CPU (ARM NEON / AVX2)", "Vulkan", "CUDA", "Metal"],
+      "models": [
+        {
+          "id": "htdemucs-6s-f16",
+          "file": "htdemucs_6s-27M-v1.0-F16.gguf",
+          "name": "HTDemucs 6-Stem F16 (GGUF)",
+          "quant": "F16",
+          "size_mb": 74.3,
+          "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
+          "role": "6stem_default",
+          "url": "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-F16.gguf",
+          "note": "Default 6-Stem GGUF F16 (74.3 MB) — di-host di GitHub Releases v2.1.0 (mirror thepatch/htdemucs-GGUF)."
+        },
+        {
+          "id": "htdemucs-6s-q8km",
+          "file": "htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+          "name": "HTDemucs 6-Stem Q8_K_M (INT8 GGUF)",
+          "quant": "Q8_K_M",
+          "size_mb": 42.0,
+          "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
+          "role": "6stem_int8",
+          "url": "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q8_K_M.gguf",
+          "note": "Kualitas tinggi INT8 (~42 MB). Dibuat via ais/scripts/quantize_gguf_q8_q4.ps1 & di-host di GitHub Releases."
+        },
+        {
+          "id": "htdemucs-6s-q4km",
+          "file": "htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+          "name": "HTDemucs 6-Stem Q4_K_M (INT4 GGUF)",
+          "quant": "Q4_K_M",
+          "size_mb": 24.0,
+          "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
+          "role": "6stem_int4",
+          "url": "https://github.com/Ruselmi/rushtune/releases/download/v2.1.0/htdemucs_6s-27M-v1.0-Q4_K_M.gguf",
+          "note": "Mode hemat kuota INT4 (~24 MB). Dibuat via ais/scripts/quantize_gguf_q8_q4.ps1 & di-host di GitHub Releases."
+        },
+        {
+          "id": "htdemucs-4s-f16",
+          "file": "htdemucs-42M-v1.0-F16.gguf",
+          "name": "HTDemucs 4-Stem F16 (GGUF)",
+          "quant": "F16",
+          "size_mb": 105.0,
+          "stems": ["vocals", "drums", "bass", "other"],
+          "role": "4stem",
+          "url": "https://huggingface.co/thepatch/htdemucs-GGUF/resolve/main/htdemucs-42M-v1.0-F16.gguf",
+          "note": "4-Stem GGUF siap unduh langsung dari HuggingFace."
+        }
+      ]
+    }
+  }
+}

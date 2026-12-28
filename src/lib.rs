@@ -21,6 +21,7 @@ use downloader::Downloader;
 use innertube::{
     get_album_details, get_artist_profile, get_auto_radio, get_dynamic_trending, get_live_charts,
     get_search_suggestions, get_youtube_official_lyrics, search_youtube_music_with_filter,
+    search_youtube_music_with_filter_hl,
     search_youtube_videos,
 };
 use std::collections::HashMap;
@@ -1099,8 +1100,15 @@ async fn handle_request(
                 .get("country")
                 .cloned()
                 .unwrap_or_else(|| "ID".to_string());
-            let items = match search_youtube_music_with_filter(&state.client, &q, &country, &filter)
-                .await
+            let hl_param = params.get("hl").cloned();
+            let items = match search_youtube_music_with_filter_hl(
+                &state.client,
+                &q,
+                &country,
+                &filter,
+                hl_param.as_deref(),
+            )
+            .await
             {
                 Ok(items) => items,
                 Err(e) => {
@@ -1388,7 +1396,28 @@ async fn handle_request(
                 .unwrap_or_default();
             let title = params.get("title").cloned().unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
-            match resolver::resolve_audio_stream_with_fallback(&id, &title, &artist).await {
+            let quality = params
+                .get("quality")
+                .cloned()
+                .unwrap_or_else(|| "adaptive".into());
+            let prefer_aac = params
+                .get("aac")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            let force_refresh = params
+                .get("refresh")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            match resolver::resolve_audio_stream_with_fallback_ex(
+                &id,
+                &title,
+                &artist,
+                &quality,
+                prefer_aac,
+                force_refresh,
+            )
+            .await
+            {
                 Ok(info) => send_json(socket, 200, &info).await,
                 Err(e) => {
                     send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await
@@ -1403,7 +1432,28 @@ async fn handle_request(
             } else if let Some(id) = params.get("id").cloned() {
                 let title = params.get("title").cloned().unwrap_or_default();
                 let artist = params.get("artist").cloned().unwrap_or_default();
-                match resolver::resolve_audio_stream_with_fallback(&id, &title, &artist).await {
+                let quality = params
+                    .get("quality")
+                    .cloned()
+                    .unwrap_or_else(|| "adaptive".into());
+                let prefer_aac = params
+                    .get("aac")
+                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                let force_refresh = params
+                    .get("refresh")
+                    .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                    .unwrap_or(false);
+                match resolver::resolve_audio_stream_with_fallback_ex(
+                    &id,
+                    &title,
+                    &artist,
+                    &quality,
+                    prefer_aac,
+                    force_refresh,
+                )
+                .await
+                {
                     Ok(info) => info.stream_url,
                     Err(e) => {
                         send_response(

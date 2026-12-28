@@ -6,9 +6,9 @@ using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace Rushtify
+namespace RushTune
 {
-    static class RushtifyLauncher
+    static class RushTuneLauncher
     {
         private static Process engineProc = null;
         private static NotifyIcon trayIcon = null;
@@ -19,11 +19,13 @@ namespace Rushtify
             try
             {
                 string appDir = AppDomain.CurrentDomain.BaseDirectory;
-                string engineExe = Path.Combine(appDir, "rushtify-engine.exe");
-                if (!File.Exists(engineExe))
+                string engineExe = null;
+                foreach (string cand in new string[] { "rushtune-engine.exe", "rushtune.exe", "rushtify-engine.exe", "rushtify.exe" })
                 {
-                    engineExe = Path.Combine(appDir, "rushtify.exe");
+                    string p = Path.Combine(appDir, cand);
+                    if (File.Exists(p)) { engineExe = p; break; }
                 }
+                if (engineExe == null) engineExe = Path.Combine(appDir, "rushtune-engine.exe");
 
                 string appUrl = "http://127.0.0.1:7180";
 
@@ -54,7 +56,7 @@ namespace Rushtify
                 // Launch desktop app window
                 Process browserProc = LaunchAppWindow(appUrl);
 
-                // Set up tray icon so Rushtify runs smoothly in the background
+                // Set up tray icon so RushTune runs smoothly in the background
                 SetupTray(appUrl, appDir);
 
                 if (browserProc != null)
@@ -66,7 +68,7 @@ namespace Rushtify
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Gagal membuka Rushtify:\n" + ex.Message, "Rushtify", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Gagal membuka RushTune:\n" + ex.Message, "RushTune", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Cleanup();
             }
         }
@@ -85,11 +87,11 @@ namespace Rushtify
                 {
                     trayIcon.Icon = SystemIcons.Application;
                 }
-                trayIcon.Text = "Rushtify - Pemutar Musik";
+                trayIcon.Text = "RushTune - Pemutar Musik";
                 trayIcon.Visible = true;
 
                 ContextMenu menu = new ContextMenu();
-                menu.MenuItems.Add("Buka Rushtify", (s, e) => LaunchAppWindow(appUrl));
+                menu.MenuItems.Add("Buka RushTune", (s, e) => LaunchAppWindow(appUrl));
                 menu.MenuItems.Add("Keluar", (s, e) => {
                     Cleanup();
                     Environment.Exit(0);
@@ -143,7 +145,7 @@ namespace Rushtify
         static Process LaunchAppWindow(string url)
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string profileDir = Path.Combine(localAppData, "Rushtify", "BrowserProfile");
+            string profileDir = Path.Combine(localAppData, "RushTune", "BrowserProfile");
             Directory.CreateDirectory(profileDir);
 
             string[] candidateBrowsers = new string[]
@@ -167,7 +169,7 @@ namespace Rushtify
             if (chosenBrowser != null)
             {
                 string arguments = string.Format(
-                    "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1280,820 --no-first-run --no-default-browser-check --app-id=RushtifyApp",
+                    "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1280,820 --no-first-run --no-default-browser-check --app-id=RushTuneApp",
                     url, profileDir
                 );
 

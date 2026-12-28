@@ -111,21 +111,53 @@ export class PlayerCore {
       autoCacheFavorites: true,
       offlineCacheFirst: true,
       superPowerSave: true,
-      tempCacheLimitMb: 250,
+      tempCacheLimitMb: 50,
       fixedCacheThreshold: 3,
       skipSilenceEnabled: false,
       contentFilterMode: 'all',
       listenBrainzToken: '',
       listenBrainzEnabled: false,
       discordRpcEnabled: false,
+      discordClientId: '',
+      ytHistoryReporter: false,
       maxCacheMb: 1024,
       ytMusicCookie: '',
       spotifyClientId: '',
       backendInstance: 'official',
       sponsorBlockEnabled: true,
-      crossfadeSeconds: 3,
+      crossfadeSeconds: 5,
+      crossfadeDuration: 5,
       autoEqProfile: 'off',
-      smartPrecacheNext: true
+      smartPrecacheNext: true,
+      // Tahap 1 — Engine Audio Metrolist (native Android + desktop)
+      wifiQuality: 'high',
+      cellularQuality: 'saver',
+      autoSkipOnError: false,
+      audioOffload: true,
+      dseeBwe: true,
+      volumeNormalization: true,
+      loudnessTarget: -14,
+      bluetoothAacMatch: true,
+      automix: true,
+      preResolvePct: 10,
+      // Tahap 4 — Privasi, pemutar lengkap, konten & personalisasi
+      pausePlayHistory: false,
+      pauseSearchHistory: false,
+      persistentQueue: true,
+      preventDuplicates: true,
+      pauseOnMute: false,
+      seekStepSeconds: 10,
+      smartShuffle: false,
+      contentCountry: 'ID',
+      contentLang: 'id',
+      hideVideo: false,
+      hideShorts: false,
+      flagSecure: false,
+      keepScreenOn: false,
+      hideStatusBar: false,
+      initialTab: 'home',
+      gridSize: 'm',
+      highRefresh: false
     }, JSON.parse(localStorage.getItem('rushtify_player_settings') || localStorage.getItem('aster_player_settings') || '{}'));
 
     this.refreshDownloadedIndex();
@@ -155,16 +187,111 @@ export class PlayerCore {
 
     this.loadLibraryData();
     this.setupListeners();
+    try {
+      window.addEventListener('rushtune:audiostatus', (e) => this.applyAudioStatus(e && e.detail));
+    } catch (_) {}
+    this.applyAudioEngineSettings();
     this.setupMediaSession();
     this.startProgressLoop();
-    this.restorePersistentQueue();
+    if (this.settings.persistentQueue !== false) this.restorePersistentQueue();
   }
 
   saveSettings(newSettings) {
     Object.assign(this.settings, newSettings);
+    // Normalisasi mirror key ganda agar semua jalur UI konsisten (Tahap 1):
+    // tiga kontrol cache menulis key berbeda, slider lama menulis
+    // crossfadeDuration, dan quality-pills lama menulis audioQuality.
+    if (newSettings && typeof newSettings === 'object') {
+      const cacheHit = ['tempCacheLimitMb', 'maxCacheMb', 'cacheSizeMb'].find(k => k in newSettings);
+      if (cacheHit) {
+        const v = Number(newSettings[cacheHit]);
+        if (Number.isFinite(v) && v > 0) {
+          this.settings.tempCacheLimitMb = v;
+          this.settings.maxCacheMb = v;
+          this.settings.cacheSizeMb = v;
+        }
+      }
+      if ('wifiQuality' in newSettings) this.settings.audioQuality = newSettings.wifiQuality;
+      else if ('audioQuality' in newSettings) this.settings.wifiQuality = newSettings.audioQuality;
+      if ('crossfadeDuration' in newSettings) this.settings.crossfadeSeconds = newSettings.crossfadeDuration;
+      else if ('crossfadeSeconds' in newSettings) this.settings.crossfadeDuration = newSettings.crossfadeSeconds;
+    }
     try {
       localStorage.setItem('rushtify_player_settings', JSON.stringify(this.settings)); localStorage.setItem('aster_player_settings', JSON.stringify(this.settings));
     } catch (e) {}
+    // Terapkan langsung ke engine native tanpa restart
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.hybridSetAudioConfig === 'function') {
+        window.AndroidApp.hybridSetAudioConfig(JSON.stringify(this.settings));
+      }
+    } catch (e) {}
+    if (newSettings && ('autoSkipOnError' in newSettings || 'crossfadeSeconds' in newSettings || 'crossfadeDuration' in newSettings)) {
+      this.applyAudioEngineSettings();
+    }
+  }
+
+  /** Sinkronkan opsi engine ke native & perbarui badge codec/kualitas di UI. */
+  applyAudioEngineSettings() {
+    try {
+      // Push config settings saat startup agar native tidak tertahan di default
+      // Pref/konstanta sampai saveSettings pertama (dipanggil dari konstruktor).
+      if (window.AndroidApp && typeof window.AndroidApp.hybridSetAudioConfig === 'function') {
+        window.AndroidApp.hybridSetAudioConfig(JSON.stringify(this.settings));
+      }
+      if (window.AndroidApp && typeof window.AndroidApp.hybridGetAudioStatus === 'function') {
+        this.applyAudioStatus(JSON.parse(window.AndroidApp.hybridGetAudioStatus() || '{}'));
+      }
+    } catch (e) {}
+  }
+
+  applyAudioStatus(s) {
+    if (!s) return;
+    this.audioStatus = Object.assign({}, this.audioStatus || {}, s);
+    try {
+      const badge = document.getElementById('audioCodecBadge');
+      if (badge) {
+        const codec = s.streamCodec || s.codec || 'Opus';
+        const bitrate = s.bitrateKbps ? ` · ${s.bitrateKbps} kbps` : '';
+        const extra = s.cacheHit ? ' · cache' : (s.offload ? ' · offload' : '');
+        badge.textContent = `${codec}${bitrate}${extra}`;
+        badge.title = s.resolvedBy ? `Resolver: ${s.resolvedBy} · Codec BT: ${s.codec || '-'}` : '';
+      }
+      const lufsEl = document.getElementById('audioLufsBadge');
+      if (lufsEl && typeof s.lufs === 'number' && s.lufs > -50) {
+        lufsEl.textContent = `LUFS ${s.lufs.toFixed(1)}`;
+      }
+    } catch (e) {}
+  }
+
+  /** Daftar perangkat output audio (MediaRouter2 / setSinkId). */
+  async getAudioOutputs() {
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.hybridGetAudioOutputs === 'function') {
+        const raw = await window.AndroidApp.hybridGetAudioOutputs();
+        const o = JSON.parse(raw || '{}');
+        return Array.isArray(o.devices) ? o.devices : [];
+      }
+      if (this.audio && typeof this.audio.setSinkId === 'function' && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        return devs.filter(d => d.kind === 'audiooutput').map(d => ({
+          id: d.deviceId, name: d.label || 'Speaker', selected: false, type: 'audiooutput'
+        }));
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  async selectAudioOutput(id) {
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.hybridSelectAudioOutput === 'function') {
+        return !!window.AndroidApp.hybridSelectAudioOutput(id);
+      }
+      if (this.audio && typeof this.audio.setSinkId === 'function') {
+        await this.audio.setSinkId(id);
+        return true;
+      }
+    } catch (e) {}
+    return false;
   }
 
   // --- SKIP PENALTY & SMART ADAPTIVE RECOMMENDATION FATIGUE ---
@@ -352,8 +479,13 @@ export class PlayerCore {
     const upcoming = this.getUpcomingTrackInfo();
     if (!upcoming) return;
 
-    // Pre-warm secondary deck 12s before end for 0ms Gapless / Crossfade readiness
-    if (remaining <= 12 && this._prewarmedTrackId !== upcoming.track.id) {
+    const rawX = this.settings.crossfadeSeconds !== undefined
+      ? this.settings.crossfadeSeconds
+      : (this.settings.crossfadeDuration !== undefined ? this.settings.crossfadeDuration : 5);
+    const xSec = Math.max(0, Math.min(12, Number(rawX) || 0));
+
+    // Pre-warm secondary deck before end for 0ms Gapless / Crossfade readiness
+    if (remaining <= Math.max(12, xSec + 6) && this._prewarmedTrackId !== upcoming.track.id) {
       this._prewarmedTrackId = upcoming.track.id;
       this.resolveTrackUrlFast(upcoming.track).then(url => {
         if (url && this._prewarmedTrackId === upcoming.track.id && !this.crossfading) {
@@ -363,7 +495,6 @@ export class PlayerCore {
       }).catch(() => {});
     }
 
-    const xSec = Number(this.settings.crossfadeSeconds) || 0;
     if (xSec <= 0 || durSec <= xSec * 2 || remaining > xSec || remaining <= 0.2) return;
 
     this.crossfading = true;
@@ -464,6 +595,74 @@ export class PlayerCore {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify(payload)
+      });
+    } catch (_) {}
+  }
+
+  // Discord Rich Presence via IPC lokal (best-effort; butuh Client ID aplikasi Discord pengguna).
+  _updateDiscordPresence(track) {
+    try {
+      const clientId = (this.settings.discordClientId || '').trim();
+      if (!this.settings.discordRpcEnabled || !clientId) return;
+      const activity = track && track.title ? {
+        details: track.title,
+        state: track.artist || '',
+        assets: { large_text: 'RushTune' },
+        timestamps: { start: Date.now() },
+        instance: false,
+      } : null;
+      const send = () => {
+        try {
+          this._discordWs?.send(JSON.stringify({
+            cmd: 'SET_ACTIVITY',
+            args: { pid: 0, activity },
+            nonce: String(Date.now()),
+          }));
+        } catch (_) {}
+      };
+      if (this._discordWs && this._discordWs.readyState === 1) { send(); return; }
+      const ws = new WebSocket('ws://127.0.0.1:6463/?v=1');
+      this._discordWs = ws;
+      ws.onopen = () => ws.send(JSON.stringify({ v: 1, client_id: clientId }));
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.evt === 'READY') send();
+        } catch (_) {}
+      };
+      ws.onerror = () => { try { ws.close(); } catch (_) {} if (this._discordWs === ws) this._discordWs = null; };
+    } catch (_) {}
+  }
+
+  // YouTube History Reporter (best-effort): laporkan lagu selesai didengar ke
+  // riwayat akun YouTube Music memakai SAPISIDHASH dari cookie pengguna sendiri.
+  async reportYouTubeWatchHistory(track) {
+    if (!this.settings.ytHistoryReporter || !track || !track.id || track.id.length !== 11) return;
+    try {
+      const cookieStr = this.settings.ytMusicCookie || '';
+      const m1 = cookieStr.match(/SAPISID=([^;]+)/);
+      const m2 = cookieStr.match(/__Secure-3PAPISID=([^;]+)/);
+      const sapisid = (m1 && m1[1]) || (m2 && m2[1]) || '';
+      if (!sapisid) return;
+      const visitorData = (() => { try { return localStorage.getItem('rushtune_yt_visitor_data') || ''; } catch (_) { return ''; } })();
+      const ts = Math.floor(Date.now() / 1000);
+      const origin = 'https://music.youtube.com';
+      const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${ts} ${sapisid} ${origin}`));
+      const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `SAPISIDHASH ${ts}_${hex}`,
+        'Origin': origin,
+        ...(visitorData ? { 'X-Goog-Visitor-Id': visitorData } : {}),
+      };
+      await fetch('https://music.youtube.com/youtubei/v1/history/join', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20240101.01.00', hl: 'en', gl: 'US', ...(visitorData ? { visitorData } : {}) } },
+          videoId: track.id,
+          watchTime: Math.round(Number(track.duration) || 0),
+        }),
       });
     } catch (_) {}
   }
@@ -809,8 +1008,11 @@ export class PlayerCore {
   }
 
   async cacheTrack(track, opts = {}) {
-    if (this.hybrid) return;
     if (!track || !track.id) return;
+    if (typeof window.prefetchOfflineLyrics === 'function') {
+      try { window.prefetchOfflineLyrics(track); } catch (_) {}
+    }
+    if (this.hybrid) return;
     const tier = opts.tier === 'fixed' ? 'fixed' : 'temp';
     if (this.downloadedMap.has(track.id)) return;
     const idx = this.loadCacheIndex();
@@ -1610,6 +1812,7 @@ export class PlayerCore {
   // --- FAVORITES & STATS (SQLITE PERSISTED) ---
   recordTrackPlay(track) {
     if (!track || !track.id) return;
+    if (this.settings.pausePlayHistory) return;
     if (track.id.includes('test') || track.id.includes('sore-sssst') || track.id.includes('RushTune') || (track.title && track.title.toLowerCase().includes('pilih lagu'))) return;
     this.history = this.history.filter(t => t.id !== track.id);
     this.history.unshift(track);
@@ -2345,6 +2548,16 @@ export class PlayerCore {
     try {
       if (this.currentTrack) {
         this.recordTrackCompleted(this.currentTrack);
+        // ListenBrainz: scrobble "single" untuk pendengaran selesai (Tahap 4)
+        this.submitListenBrainz(this.currentTrack, 'single');
+        this.reportYouTubeWatchHistory(this.currentTrack);
+        this._updateDiscordPresence(null);
+      }
+      // Sleep Timer "berhenti setelah lagu ini" (Tahap 4, diatur app.js)
+      if (typeof window !== 'undefined' && window.__rtSleepAfterTrack) {
+        window.__rtSleepAfterTrack = false;
+        this.pause();
+        return;
       }
       if (this.repeatMode === 'one') {
         this.seek(0);
@@ -2486,6 +2699,7 @@ export class PlayerCore {
       this.lastVolume = this.audio.volume || 0.9;
       this.setVolume(0);
       this.isMuted = true;
+      if (this.settings.pauseOnMute) this.pause();
     }
     return this.isMuted;
   }
@@ -2589,11 +2803,11 @@ export class PlayerCore {
       if (details.seekTime !== undefined) this.seek(details.seekTime);
     });
     safeHandler('seekbackward', (details) => {
-      const offset = details.seekOffset || 10;
+      const offset = details.seekOffset || this.settings.seekStepSeconds || 10;
       this.seek(Math.max(0, (this.audio.currentTime || 0) - offset));
     });
     safeHandler('seekforward', (details) => {
-      const offset = details.seekOffset || 10;
+      const offset = details.seekOffset || this.settings.seekStepSeconds || 10;
       this.seek((this.audio.currentTime || 0) + offset);
     });
     safeHandler('stop', () => {
@@ -2694,7 +2908,7 @@ export class PlayerCore {
         erroredTrack.streamUrl = '';
         const qTitle = encodeURIComponent(erroredTrack.title || '');
         const qArtist = encodeURIComponent(erroredTrack.artist || '');
-        const res = await fetch(`/api/stream?id=${encodeURIComponent(erroredTrack.id)}&title=${qTitle}&artist=${qArtist}&refresh=1&_t=${Date.now()}`);
+        const res = await fetch(`/api/stream?id=${encodeURIComponent(erroredTrack.id)}&title=${qTitle}&artist=${qArtist}&refresh=1&${this._streamQueryParams()}&_t=${Date.now()}`);
         if (this.activePlayId !== playSession) return;
         if (res.ok) {
           const data = await res.json();
@@ -2705,7 +2919,9 @@ export class PlayerCore {
               youtubeId: data.id || erroredTrack.id,
               streamUrl: data.streamUrl,
               duration: data.duration,
-              thumbnail: data.thumbnail
+              thumbnail: data.thumbnail,
+              codec: data.codec || null,
+              itag: data.itag || null
             });
             this.audio.src = `/api/proxy-audio?url=${encodeURIComponent(data.streamUrl)}`;
             if (this.hybrid) this.audio._setPendingPayload(this._hybridQueuePayload(true, 0));
@@ -2774,14 +2990,24 @@ export class PlayerCore {
       showToast(`"${erroredTrack.title || 'Lagu'}" gagal diputar (stream diblokir).`);
     }
     this._consecutiveErrors = (this._consecutiveErrors || 0) + 1;
-    // Jangan pernah lompat ke lagu lain jika user baru saja mengklik lagu ini secara langsung!
-    if (!this._userInitiatedPlay && this.queue && this.queue.length > 1 && this._consecutiveErrors <= 2) {
+    // AUTO-SKIP DEFAULT OFF (0% auto-skip akibat error jaringan sesaat).
+    // Native ResolvingDataSource sudah melakukan silent retry 2x lintas client.
+    if (this.settings.autoSkipOnError === true &&
+        !this._userInitiatedPlay && this.queue && this.queue.length > 1 && this._consecutiveErrors <= 2) {
       setTimeout(() => {
         if (this.activePlayId === playSession && !this.isPlaying) {
           this.next();
         }
       }, 600);
     }
+  }
+
+  _streamQueryParams() {
+    const s = this.settings || {};
+    const isWifi = !('connection' in navigator) || navigator.connection.type !== 'cellular';
+    const quality = (isWifi ? s.wifiQuality : s.cellularQuality) || s.audioQuality || 'adaptive';
+    const aac = (s.bluetoothAacMatch && this.audioStatus && /AAC|LDAC|APTX/i.test(String(this.audioStatus.codec || ''))) ? '1' : '0';
+    return `quality=${encodeURIComponent(quality)}&aac=${aac}`;
   }
 
   async resolveTrackStream(track) {
@@ -2793,7 +3019,7 @@ export class PlayerCore {
       const qTitle = encodeURIComponent(track.title || '');
       const qArtist = encodeURIComponent(track.artist || '');
       const qProvider = encodeURIComponent(localStorage.getItem('rushtify_provider') || localStorage.getItem('rushtune_provider') || 'auto');
-      const res = await fetch(`/api/stream?id=${encodeURIComponent(track.id)}&title=${qTitle}&artist=${qArtist}&provider=${qProvider}`);
+      const res = await fetch(`/api/stream?id=${encodeURIComponent(track.id)}&title=${qTitle}&artist=${qArtist}&provider=${qProvider}&${this._streamQueryParams()}`);
       if (res.ok) {
         const data = await res.json();
         if (data.streamUrl) {
@@ -2802,7 +3028,12 @@ export class PlayerCore {
             youtubeId: data.id,
             streamUrl: data.streamUrl,
             duration: data.duration,
-            thumbnail: data.thumbnail
+            thumbnail: data.thumbnail,
+            codec: data.codec || null,
+            itag: data.itag || null,
+            client: data.client || null,
+            bitrate: data.bitrate || null,
+            format: data.format || null
           };
           track.youtubeId = data.id;
           this.resolvedCache.set(track.id, info);
@@ -2811,6 +3042,17 @@ export class PlayerCore {
       }
     } catch (e) {}
     return null;
+  }
+
+  async playQueue(tracks, startIndex = 0) {
+    if (!Array.isArray(tracks) || tracks.length === 0) return;
+    const list = this.deduplicateQueue(tracks);
+    if (!list.length) return;
+    const idx = Math.max(0, Math.min(Number(startIndex) || 0, list.length - 1));
+    this.queue = list;
+    this.queueIndex = idx;
+    if (typeof this.onQueueUpdate === 'function') this.onQueueUpdate(this.queue, this.queueIndex);
+    return this.playTrack(this.queue[this.queueIndex], false, this.queueIndex);
   }
 
   async playTrack(track, addToQueue = true, queueIndexHint = -1) {
@@ -2872,6 +3114,7 @@ export class PlayerCore {
 
     this.onTrackChange(track);
     this.submitListenBrainz(track, 'playing_now');
+    this._updateDiscordPresence(track);
     this._scrobbledThisPlay = false;
     this.savePersistentQueue(false);
     this.fetchSponsorBlockSegments(track.id);
@@ -2970,10 +3213,20 @@ export class PlayerCore {
             this._consecutiveErrors = 0;
             this.isLoading = false;
             this.onLoading(false);
-            if (!this.hybrid) this.smoothFadeIn(320);
+            if (!this.hybrid) {
+              const cfMs = Math.max(280, Math.min(1800, Number(this.settings.crossfadeDuration || 1.2) * 350));
+              this.smoothFadeIn(cfMs);
+            }
             this.updateMediaSession(this.currentTrack);
             if (!this.hybrid && !playedFromLocal && (this.settings.offlineCacheFirst !== false || playCount >= 2 || this.settings.autoCacheFavorites)) {
               this.cacheTrack(this.currentTrack);
+            } else if (this.hybrid && this.currentTrack && this.currentTrack.id) {
+              const _t = this.currentTrack;
+              setTimeout(() => {
+                if (typeof window.prefetchOfflineLyrics === 'function') {
+                  try { window.prefetchOfflineLyrics(_t); } catch (_) {}
+                }
+              }, 1200);
             }
             this.preResolveUpcoming();
             this.preloadNextInQueue();
@@ -3158,9 +3411,12 @@ export class PlayerCore {
   addToFixedQueue(track, toTop = false) {
     if (!track || !track.id) return;
     const clean = this.cleanTrack(track);
-    // Lagu yang sedang diputar tidak perlu masuk daftar fix (tidak boleh dobel).
-    if (this.currentTrack && this.currentTrack.id === clean.id) return;
-    this.fixedQueue = (this.fixedQueue || []).filter(t => t.id !== clean.id);
+    // Lagu yang sedang diputar tidak perlu masuk daftar fix (tidak boleh dobel),
+    // kecuali pengguna mematikan "Cegah Duplikat" di pengaturan.
+    const dedupe = this.settings.preventDuplicates !== false;
+    if (dedupe && this.currentTrack && this.currentTrack.id === clean.id) return;
+    if (dedupe) this.fixedQueue = (this.fixedQueue || []).filter(t => t.id !== clean.id);
+    else this.fixedQueue = (this.fixedQueue || []);
     if (toTop) this.fixedQueue.unshift(clean);
     else this.fixedQueue.push(clean);
     this.saveFixedQueue();
@@ -3439,7 +3695,18 @@ export class PlayerCore {
       const pool = unplayedIndices.length > 0 ? unplayedIndices
         : this.queue.map((_, idx) => idx).filter(idx => idx !== this.queueIndex);
       if (pool.length > 0) {
-        this.queueIndex = pool[Math.floor(Math.random() * pool.length)];
+        if (this.settings.smartShuffle && pool.length > 1) {
+          // Smart Shuffle: dari sampel acak, utamakan lagu yang jarang diputar
+          const sample = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
+          sample.sort((a, b) => {
+            const ca = this.playCounts[this.queue[a]?.id] || 0;
+            const cb = this.playCounts[this.queue[b]?.id] || 0;
+            return ca - cb;
+          });
+          this.queueIndex = sample[0];
+        } else {
+          this.queueIndex = pool[Math.floor(Math.random() * pool.length)];
+        }
         this.playTrack(this.queue[this.queueIndex], false);
         this.onQueueUpdate(this.queue, this.queueIndex);
         return;

@@ -19,6 +19,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.aster.music.RushtifyMediaService
 import com.aster.music.RushtifyWidgetHelper
@@ -74,6 +75,35 @@ class PlaybackHolder(private val context: Context) {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var lastAudioSessionId = 0
+
+    // SessionId audio dari proses :audio (Tahap 2: tidak lagi baca static lintas proses)
+    @Volatile private var fetchedSessionId = 0
+    @Volatile private var sessionFetchInFlight = false
+
+    private fun fetchSessionIdAsync() {
+        if (sessionFetchInFlight || released) return
+        val c = controller ?: return
+        sessionFetchInFlight = true
+        try {
+            val fut = c.sendCustomCommand(
+                SessionCommand("com.rushtune.GET_AUDIO_STATUS", Bundle()),
+                Bundle()
+            )
+            fut.addListener({
+                sessionFetchInFlight = false
+                if (released) return@addListener
+                try {
+                    val sid = fut.get().extras?.getInt("sessionId", 0) ?: 0
+                    if (sid > 0 && sid != fetchedSessionId) {
+                        fetchedSessionId = sid
+                        ensureAudioFx()
+                    }
+                } catch (_: Throwable) {}
+            }, ContextCompat.getMainExecutor(context))
+        } catch (_: Throwable) {
+            sessionFetchInFlight = false
+        }
+    }
 
     private val sleepTicker = object : Runnable {
         override fun run() {
@@ -317,8 +347,12 @@ class PlaybackHolder(private val context: Context) {
     }
 
     private fun ensureAudioFx() {
-        val sid = RushtifyMediaService.audioSessionId
-        if (sid <= 0 || sid == lastAudioSessionId) return
+        val sid = fetchedSessionId
+        if (sid <= 0) {
+            fetchSessionIdAsync()
+            return
+        }
+        if (sid == lastAudioSessionId) return
         lastAudioSessionId = sid
         try { equalizer?.release() } catch (_: Throwable) {}
         try { bassBoost?.release() } catch (_: Throwable) {}

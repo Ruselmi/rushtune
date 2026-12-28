@@ -59,6 +59,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var webViewAlive = false
+
+    // Permintaan izin WebView (mikrofon/kamera) yang menunggu hasil runtime permission
+    private var pendingWebPermissionRequest: android.webkit.PermissionRequest? = null
     private var rootContainer: FrameLayout? = null
     private var hybridBridge: HybridBridge? = null
     private var webViewDestroyRunnable: Runnable? = null
@@ -124,6 +127,36 @@ class MainActivity : AppCompatActivity() {
 
 
     private var notificationReceiverRegistered = false
+
+    // Music Alarm native (Tahap 4 lanjutan): AlarmManager → receiver ini → HybridBridge.play
+    private val ACTION_MUSIC_ALARM = "com.rushtune.MUSIC_ALARM"
+    private var musicAlarmReceiverRegistered = false
+
+    private val musicAlarmReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            try {
+                val trackJson = intent?.getStringExtra("track_json").orEmpty()
+                if (trackJson.isNotBlank()) {
+                    hybridBridge?.play(trackJson)
+                } else {
+                    hybridBridge?.resume()
+                }
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun registerMusicAlarmReceiver() {
+        if (musicAlarmReceiverRegistered) return
+        try {
+            val filter = IntentFilter(ACTION_MUSIC_ALARM)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(musicAlarmReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(musicAlarmReceiver, filter)
+            }
+            musicAlarmReceiverRegistered = true
+        } catch (_: Throwable) {}
+    }
 
     private fun registerNotificationActions() {
         if (notificationReceiverRegistered) return
@@ -426,16 +459,125 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Tahap 4: terapkan preferensi jendela (FLAG_SECURE / KeepScreenOn / HideStatusBar)
+    private fun applyWindowPrivacyPrefs() {
+        try {
+            val p = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+            val secure = p.getBoolean("flag_secure", false)
+            if (secure) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            val keep = p.getBoolean("keep_screen_on", isTvDevice)
+            if (keep) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            if (!isTvDevice && p.getBoolean("hide_status_bar", false)) {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    hide(WindowInsetsCompat.Type.systemBars())
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            }
+        } catch (t: Throwable) {
+            android.util.Log.w("RushTune", "applyWindowPrivacyPrefs: ${t.message}")
+        }
+    }
+
+    private var loginActivityActive = false
+
     private val ytLoginLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        loginActivityActive = false
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val cookie = result.data?.getStringExtra("yt_cookie").orEmpty()
+            val visitorData = result.data?.getStringExtra("visitor_data").orEmpty()
+            val dataSyncId = result.data?.getStringExtra("datasync_id").orEmpty()
+            val sessionIndex = result.data?.getStringExtra("session_index").orEmpty()
+            val channelName = result.data?.getStringExtra("channel_name").orEmpty()
+            val channelAvatar = result.data?.getStringExtra("channel_avatar").orEmpty()
+
+            // --- Multi-Channel Picker (Tahap 3) ---
+            var channelsJson = "[]"
+            var activeChannelName = channelName
+            try {
+                val prefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                val arr = org.json.JSONArray(prefs.getString("yt_channels", "[]") ?: "[]")
+                val entry = JSONObject().apply {
+                    put("name", channelName.ifBlank { "Akun Google" })
+                    put("avatar", channelAvatar)
+                    put("visitorData", visitorData)
+                    put("dataSyncId", dataSyncId)
+                    put("sessionIndex", sessionIndex)
+                }
+                var replaced = false
+                for (i in 0 until arr.length()) {
+                    val ex = arr.optJSONObject(i) ?: continue
+                    val sameName = ex.optString("name") == entry.optString("name")
+                    val sameVisitor = visitorData.isBlank() ||
+                        ex.optString("visitorData") == visitorData ||
+                        ex.optString("visitorData").isBlank()
+                    if (sameName && sameVisitor) { arr.put(i, entry); replaced = true; break }
+                }
+                if (!replaced) arr.put(entry)
+                prefs.edit().putString("yt_channels", arr.toString()).apply()
+                channelsJson = arr.toString()
+                if (arr.length() > 1 && !isFinishing && !isDestroyed) {
+                    val names = Array(arr.length()) { idx ->
+                        arr.optJSONObject(idx)?.optString("name")?.ifBlank { "Akun Google" } ?: "Akun Google"
+                    }
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Pilih Saluran YouTube Music")
+                        .setItems(names) { _, which ->
+                            val chosen = arr.optJSONObject(which) ?: return@setItems
+                            val ed = prefs.edit()
+                            chosen.optString("visitorData").takeIf { it.isNotBlank() }?.let { ed.putString("yt_visitor_data", it) }
+                            chosen.optString("dataSyncId").takeIf { it.isNotBlank() }?.let { ed.putString("yt_datasync_id", it) }
+                            chosen.optString("sessionIndex").takeIf { it.isNotBlank() }?.let { ed.putString("yt_session_index", it) }
+                            val chosenName = chosen.optString("name")
+                            if (chosenName.isNotBlank()) ed.putString("yt_active_channel", chosenName)
+                            ed.apply()
+                            activeChannelName = chosenName
+                            Toast.makeText(
+                                this,
+                                "Saluran aktif: ${chosenName.ifBlank { "Akun Google" }}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        .setNegativeButton("Nanti Saja", null)
+                        .show()
+                }
+            } catch (t: Throwable) {
+                android.util.Log.w("RushTune", "channel picker: ${t.message}")
+            }
+
+            if (visitorData.isNotBlank() || dataSyncId.isNotBlank() || sessionIndex.isNotBlank()) {
+                val ed = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE).edit()
+                if (visitorData.isNotBlank()) ed.putString("yt_visitor_data", visitorData)
+                if (dataSyncId.isNotBlank()) ed.putString("yt_datasync_id", dataSyncId)
+                if (sessionIndex.isNotBlank()) ed.putString("yt_session_index", sessionIndex)
+                if (channelName.isNotBlank()) ed.putString("yt_active_channel", channelName)
+                ed.apply()
+            }
             if (cookie.isNotBlank() && ::webView.isInitialized && webViewAlive) {
                 val quoted = JSONObject.quote(cookie)
+                val tokensJson = JSONObject().apply {
+                    put("visitorData", visitorData)
+                    put("dataSyncId", dataSyncId)
+                    put("sessionIndex", sessionIndex)
+                    put("channelName", channelName)
+                    put("channelAvatar", channelAvatar)
+                    put("activeChannel", activeChannelName)
+                    try { put("channels", org.json.JSONArray(channelsJson)) } catch (_: Throwable) {}
+                }.toString()
+                val quotedTokens = JSONObject.quote(tokensJson)
                 webView.post {
                     webView.evaluateJavascript(
-                        "window.onNativeYtLogin && window.onNativeYtLogin($quoted);",
+                        "window.onNativeYtLoginTokens && window.onNativeYtLoginTokens($quotedTokens); window.onNativeYtLogin && window.onNativeYtLogin($quoted);",
                         null
                     )
                 }
@@ -447,6 +589,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         createNotificationChannel()
         registerNotificationActions()
+        registerMusicAlarmReceiver()
 
         // Engine Rust + SQLite kini berjalan di proses :audio (RushtifyMediaService),
         // dimulai otomatis saat HybridBridge mengikat MediaController di bawah.
@@ -476,6 +619,7 @@ class MainActivity : AppCompatActivity() {
             window.statusBarColor = 0xFF090C10.toInt()
             window.navigationBarColor = 0xFF090C10.toInt()
         }
+        applyWindowPrivacyPrefs()
 
         val rootLayout = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -726,17 +870,60 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     if (needRuntime.isNotEmpty()) {
+                        // Tunda keputusan sampai pengguna menjawab dialog izin runtime,
+                        // supaya getUserMedia di web tidak langsung ditolak permanen.
+                        try { pendingWebPermissionRequest?.deny() } catch (_: Throwable) {}
+                        pendingWebPermissionRequest = request
                         androidx.core.app.ActivityCompat.requestPermissions(
                             this@MainActivity, needRuntime.toTypedArray(), 9002
                         )
-                    }
-                    if (grants.isNotEmpty()) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Izinkan akses mikrofon/kamera untuk fitur ini",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else if (grants.isNotEmpty()) {
                         request.grant(grants.toTypedArray())
                     } else {
                         request.deny()
                     }
                 }
             }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 9002) return
+        val pending = pendingWebPermissionRequest ?: return
+        pendingWebPermissionRequest = null
+        try {
+            val grants = mutableListOf<String>()
+            pending.resources.forEach { res ->
+                val runtimePerm = when (res) {
+                    android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
+                        android.Manifest.permission.RECORD_AUDIO
+                    android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
+                        android.Manifest.permission.CAMERA
+                    else -> null
+                }
+                val ok = runtimePerm == null ||
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        this, runtimePerm
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (ok) grants.add(res)
+            }
+            if (grants.isNotEmpty()) {
+                pending.grant(grants.toTypedArray())
+            } else {
+                pending.deny()
+            }
+        } catch (_: Throwable) {
+            try { pending.deny() } catch (_: Throwable) {}
         }
     }
 
@@ -825,14 +1012,16 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("aster_music_prefs", Context.MODE_PRIVATE)
 
         // Engine Rust berjalan di proses :audio; beri waktu singkat saat start pertama.
+        // Dulu 25×200ms=5s memblokir thread IO WebView per request — cukup ±1,2s,
+        // request gagal sesaat akan dicoba ulang oleh JS/engine fallback di bawah.
         if (!isEngineUp()) {
-            for (i in 0 until 25) {
+            for (i in 0 until 8) {
                 if (isEngineUp()) break
                 // Bila engine belum hidup (mis. sempat gagal bind), minta service mencoba lagi.
-                if (i == 8) {
-                    try { RushtifyMediaService.retryEngineIfNeeded() } catch (_: Throwable) {}
+                if (i == 3) {
+                    try { hybridBridge?.retryEngine() } catch (_: Throwable) {}
                 }
-                try { Thread.sleep(200) } catch (_: InterruptedException) { break }
+                try { Thread.sleep(150) } catch (_: InterruptedException) { break }
             }
         }
 
@@ -2257,6 +2446,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        loginActivityActive = false
         if (::webView.isInitialized && webViewAlive) {
             webView.resumeTimers()
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.exit();", null)
@@ -2268,6 +2458,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (loginActivityActive) return
         if (::webView.isInitialized && webViewAlive) {
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
             webView.pauseTimers()
@@ -2276,6 +2467,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (loginActivityActive) return
         if (::webView.isInitialized && webViewAlive) {
             webView.evaluateJavascript("window.RushtifyPowerSave && window.RushtifyPowerSave.enter();", null)
             try {
@@ -2306,6 +2498,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        try { pendingWebPermissionRequest?.deny() } catch (_: Throwable) {}
+        pendingWebPermissionRequest = null
         cancelWebViewDestroy()
         try { hybridBridge?.release() } catch (_: Exception) {}
         hybridBridge = null
@@ -2314,6 +2508,10 @@ class MainActivity : AppCompatActivity() {
             if (notificationReceiverRegistered) {
                 unregisterReceiver(notificationActionReceiver)
                 notificationReceiverRegistered = false
+                if (musicAlarmReceiverRegistered) {
+                    try { unregisterReceiver(musicAlarmReceiver) } catch (_: Throwable) {}
+                    musicAlarmReceiverRegistered = false
+                }
             }
         } catch (_: Exception) {}
         try {
@@ -2354,6 +2552,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun openYtMusicLogin() {
             runOnUiThread {
+                loginActivityActive = true
                 ytLoginLauncher.launch(Intent(this@MainActivity, YtMusicLoginActivity::class.java))
             }
         }
@@ -2477,6 +2676,295 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getMaterialYouPalette(): String {
+            return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                fun hex(res: Int): String {
+                    val c = androidx.core.content.ContextCompat.getColor(this@MainActivity, res)
+                    return String.format("#%06X", 0xFFFFFF and c)
+                }
+                JSONObject().apply {
+                    put("supported", true)
+                    put("primary", hex(android.R.color.system_accent1_300))
+                    put("primaryStrong", hex(android.R.color.system_accent1_500))
+                    put("primaryDark", hex(android.R.color.system_accent1_700))
+                    put("surface", hex(android.R.color.system_neutral1_900))
+                }.toString()
+            } else {
+                JSONObject().apply {
+                    put("supported", false)
+                    put("primary", "#6FD8A3")
+                    put("primaryStrong", "#4FB885")
+                    put("primaryDark", "#2A6D4D")
+                    put("surface", "#121518")
+                }.toString()
+            }
+        }
+
+        private fun currentVersionName(): String = try {
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            pi.versionName ?: "2.0.0"
+        } catch (_: Exception) { "2.0.0" }
+
+        private fun currentVersionCode(): Long = try {
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) pi.longVersionCode
+            else @Suppress("DEPRECATION") pi.versionCode.toLong()
+        } catch (_: Exception) { 3L }
+
+        private fun currentArchLabel(): String {
+            val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty().lowercase()
+            return if (abi.contains("arm64") || abi.contains("x86_64")) "arm64-v8a" else "armeabi-v7a"
+        }
+
+        private fun compareSemver(a: String, b: String): Int {
+            fun parse(s: String) = s.trim().removePrefix("v").removePrefix("V")
+                .substringBefore("-").split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+            val pa = parse(a)
+            val pb = parse(b)
+            val len = maxOf(pa.size, pb.size, 3)
+            for (i in 0 until len) {
+                val va = pa.getOrElse(i) { 0 }
+                val vb = pb.getOrElse(i) { 0 }
+                if (va != vb) return va.compareTo(vb)
+            }
+            return 0
+        }
+
+        @JavascriptInterface
+        fun getAppVersionInfo(): String {
+            return JSONObject().apply {
+                put("versionName", currentVersionName())
+                put("versionCode", currentVersionCode())
+                put("arch", currentArchLabel())
+                put("platform", "android")
+                put("repo", "Ruselmi/rushtune")
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun checkGitHubUpdate(forceRefresh: Boolean) {
+            Thread {
+                val prefs = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                val now = System.currentTimeMillis()
+                val cacheInterval = 2L * 60L * 60L * 1000L
+                val lastCheck = prefs.getLong("gh_update_last_check", 0L)
+                val cachedJson = prefs.getString("gh_update_cache_json", "").orEmpty()
+                val dispatch: (String) -> Unit = { payload ->
+                    if (::webView.isInitialized && webViewAlive) {
+                        val quoted = JSONObject.quote(payload)
+                        webView.post {
+                            webView.evaluateJavascript("window.onGitHubUpdateResult && window.onGitHubUpdateResult($quoted);", null)
+                        }
+                    }
+                }
+                if (!forceRefresh && cachedJson.isNotBlank() && (now - lastCheck) < cacheInterval) {
+                    dispatch(cachedJson)
+                    return@Thread
+                }
+                val out = JSONObject()
+                val currentVer = currentVersionName()
+                val arch = currentArchLabel()
+                try {
+                    val conn = (URL("https://api.github.com/repos/Ruselmi/rushtune/releases/latest").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10000
+                        readTimeout = 12000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "RushTune-Updater/$currentVer")
+                    }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        conn.disconnect()
+                        throw RuntimeException("HTTP $code dari GitHub")
+                    }
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    conn.disconnect()
+                    val rel = JSONObject(body)
+                    val tag = rel.optString("tag_name", currentVer)
+                    val latestVer = tag.removePrefix("v").removePrefix("V")
+                    val assets = rel.optJSONArray("assets") ?: JSONArray()
+                    var matchedUrl = ""
+                    var matchedName = ""
+                    var matchedSize = 0L
+                    var fallbackUrl = ""
+                    var fallbackName = ""
+                    var fallbackSize = 0L
+                    for (i in 0 until assets.length()) {
+                        val a = assets.optJSONObject(i) ?: continue
+                        val name = a.optString("name", "")
+                        if (!name.lowercase().endsWith(".apk")) continue
+                        val dl = a.optString("browser_download_url", "")
+                        val sz = a.optLong("size", 0L)
+                        if (fallbackUrl.isEmpty()) {
+                            fallbackUrl = dl; fallbackName = name; fallbackSize = sz
+                        }
+                        if (name.contains(arch, ignoreCase = true)) {
+                            matchedUrl = dl; matchedName = name; matchedSize = sz
+                            break
+                        }
+                    }
+                    if (matchedUrl.isEmpty()) {
+                        matchedUrl = fallbackUrl; matchedName = fallbackName; matchedSize = fallbackSize
+                    }
+                    val hasUpdate = compareSemver(latestVer, currentVer) > 0
+                    out.put("ok", true)
+                    out.put("hasUpdate", hasUpdate)
+                    out.put("currentVersion", currentVer)
+                    out.put("latestVersion", latestVer)
+                    out.put("tagName", tag)
+                    out.put("arch", arch)
+                    out.put("releaseNotes", rel.optString("body", ""))
+                    out.put("publishedAt", rel.optString("published_at", ""))
+                    out.put("htmlUrl", rel.optString("html_url", "https://github.com/Ruselmi/rushtune/releases/latest"))
+                    out.put("downloadUrl", matchedUrl)
+                    out.put("assetName", matchedName)
+                    out.put("assetSize", matchedSize)
+                    val jsonStr = out.toString()
+                    prefs.edit()
+                        .putLong("gh_update_last_check", now)
+                        .putString("gh_update_cache_json", jsonStr)
+                        .apply()
+                    dispatch(jsonStr)
+                } catch (e: Exception) {
+                    // Fallback tanpa rate-limit: ikuti redirect /releases/latest untuk baca tag terbaru
+                    try {
+                        val rConn = (URL("https://github.com/Ruselmi/rushtune/releases/latest").openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            instanceFollowRedirects = false
+                            connectTimeout = 9000
+                            readTimeout = 9000
+                            setRequestProperty("User-Agent", "RushTune-Updater/$currentVer")
+                        }
+                        val rc = rConn.responseCode
+                        val loc = rConn.getHeaderField("Location").orEmpty()
+                        rConn.disconnect()
+                        val tag = if (rc in 300..399 && loc.contains("/tag/")) {
+                            loc.substringAfter("/tag/").substringBefore("?").trim()
+                        } else ""
+                        if (tag.isNotBlank()) {
+                            val latestVer = tag.removePrefix("v").removePrefix("V")
+                            val assetName = if (arch == "arm64-v8a") "RushTune-Android-64bit-arm64-v8a.apk" else "RushTune-Android-32bit-armeabi-v7a.apk"
+                            val dlUrl = "https://github.com/Ruselmi/rushtune/releases/download/$tag/$assetName"
+                            out.put("ok", true)
+                            out.put("hasUpdate", compareSemver(latestVer, currentVer) > 0)
+                            out.put("currentVersion", currentVer)
+                            out.put("latestVersion", latestVer)
+                            out.put("tagName", tag)
+                            out.put("arch", arch)
+                            out.put("releaseNotes", "Info diambil melalui redirect GitHub (API sedang dibatasi).")
+                            out.put("htmlUrl", "https://github.com/Ruselmi/rushtune/releases/tag/$tag")
+                            out.put("downloadUrl", dlUrl)
+                            out.put("assetName", assetName)
+                            out.put("assetSize", 0L)
+                            dispatch(out.toString())
+                            return@Thread
+                        }
+                    } catch (_: Exception) {}
+                    out.put("ok", false)
+                    out.put("hasUpdate", false)
+                    out.put("currentVersion", currentVer)
+                    out.put("arch", arch)
+                    out.put("htmlUrl", "https://github.com/Ruselmi/rushtune/releases/latest")
+                    out.put("error", e.message ?: "Gagal memeriksa pembaruan GitHub")
+                    dispatch(out.toString())
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallUpdate(downloadUrl: String, fileName: String) {
+            if (downloadUrl.isBlank() || !downloadUrl.startsWith("https://")) return
+            val safeName = fileName.ifBlank { "RushTune-update.apk" }.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val postProgress: (Int, String, String) -> Unit = { pct, status, msg ->
+                if (::webView.isInitialized && webViewAlive) {
+                    val m = JSONObject.quote(msg)
+                    val s = JSONObject.quote(status)
+                    webView.post {
+                        webView.evaluateJavascript("window.onUpdateDownloadProgress && window.onUpdateDownloadProgress($pct, $s, $m);", null)
+                    }
+                }
+            }
+            Thread {
+                try {
+                    postProgress(0, "downloading", "Menghubungkan ke server GitHub...")
+                    val dir = java.io.File(cacheDir, "updates").apply { mkdirs() }
+                    val apkFile = java.io.File(dir, safeName)
+                    if (apkFile.exists()) apkFile.delete()
+                    val conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        instanceFollowRedirects = true
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", "RushTune-Updater/${currentVersionName()}")
+                    }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        conn.disconnect()
+                        throw RuntimeException("Gagal mengunduh (HTTP $code)")
+                    }
+                    val total = conn.contentLengthLong.coerceAtLeast(1L)
+                    var readTotal = 0L
+                    var lastPct = -1
+                    conn.inputStream.use { input ->
+                        java.io.FileOutputStream(apkFile).use { output ->
+                            val buf = ByteArray(16 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                output.write(buf, 0, n)
+                                readTotal += n
+                                val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
+                                if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                                    lastPct = pct
+                                    postProgress(pct, "downloading", "Mengunduh pembaruan... $pct%")
+                                }
+                            }
+                            output.flush()
+                        }
+                    }
+                    conn.disconnect()
+                    postProgress(100, "ready", "Unduhan selesai. Membuka pemasang...")
+                    runOnUiThread {
+                        try {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                                !packageManager.canRequestPackageInstalls()
+                            ) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Izinkan pemasangan dari sumber ini, lalu ketuk Pasang lagi.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                val permIntent = Intent(
+                                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                )
+                                startActivity(permIntent)
+                                postProgress(100, "permission", "Aktifkan izin 'Install unknown apps' lalu ketuk Pasang.")
+                                return@runOnUiThread
+                            }
+                            val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                                this@MainActivity,
+                                "${packageName}.fileprovider",
+                                apkFile
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(installIntent)
+                            postProgress(100, "installed_prompt", "Pemasang Android dibuka.")
+                        } catch (ie: Exception) {
+                            postProgress(0, "error", "Gagal membuka pemasang: ${ie.message}")
+                            Toast.makeText(this@MainActivity, "Gagal membuka pemasang: ${ie.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    postProgress(0, "error", e.message ?: "Gagal mengunduh pembaruan")
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
         fun onPlaybackStateChanged(isPlaying: Boolean, title: String, artist: String, coverUrl: String) {
             runOnUiThread {
                 try {
@@ -2558,7 +3046,158 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setStemDsp5(vocal: Int, guitar: Int, bass: Int, drum: Int, piano: Int) {
+            hybridBridge?.setStemDsp(vocal, guitar, bass, drum, piano)
+        }
+
+        @JavascriptInterface
         fun hybridGetState(): String = hybridBridge?.stateSync() ?: "{}"
+
+        @JavascriptInterface
+        fun hybridSetAudioConfig(settingsJson: String) {
+            hybridBridge?.setAudioConfig(settingsJson)
+        }
+
+        @JavascriptInterface
+        fun hybridGetAudioStatus(): String = hybridBridge?.audioStatus() ?: "{}"
+
+        @JavascriptInterface
+        fun hybridGetAudioOutputs(): String = hybridBridge?.outputDevices() ?: "{\"devices\":[]}"
+
+        @JavascriptInterface
+        fun hybridSelectAudioOutput(routeId: String): Boolean {
+            var ok = false
+            hybridBridge?.selectOutputDevice(routeId) { ok = it }
+            return ok
+        }
+
+        @JavascriptInterface
+        fun hybridPrefetchTrack(trackJson: String) {
+            hybridBridge?.prefetchTrack(trackJson)
+        }
+
+        @JavascriptInterface
+        fun hybridClearAudioCache() {
+            hybridBridge?.clearAudioCache()
+        }
+
+        // Tahap 4: Privasi & layar (diterapkan langsung di jendela Activity ini)
+        @JavascriptInterface
+        fun hybridSetSecureFlag(on: Boolean) {
+            runOnUiThread {
+                try {
+                    getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                        .edit().putBoolean("flag_secure", on).apply()
+                    if (on) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
+        @JavascriptInterface
+        fun hybridSetKeepScreenOn(on: Boolean) {
+            runOnUiThread {
+                try {
+                    getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                        .edit().putBoolean("keep_screen_on", on).apply()
+                    if (on) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
+        @JavascriptInterface
+        fun hybridHideStatusBar(on: Boolean) {
+            runOnUiThread {
+                try {
+                    getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                        .edit().putBoolean("hide_status_bar", on).apply()
+                    val ctrl = WindowInsetsControllerCompat(window, window.decorView)
+                    if (on) {
+                        WindowCompat.setDecorFitsSystemWindows(window, false)
+                        ctrl.hide(WindowInsetsCompat.Type.systemBars())
+                        ctrl.systemBarsBehavior =
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    } else {
+                        WindowCompat.setDecorFitsSystemWindows(window, true)
+                        ctrl.show(WindowInsetsCompat.Type.systemBars())
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
+        // Music Alarm native: AlarmManager membangunkan receiver → HybridBridge.play (fade-in bawaan bridge)
+        @JavascriptInterface
+        fun hybridScheduleAlarm(timeHHMM: String, trackJson: String) {
+            try {
+                val parts = timeHHMM.split(":")
+                val hour = parts.getOrNull(0)?.toIntOrNull() ?: return
+                val minute = parts.getOrNull(1)?.toIntOrNull() ?: return
+                val track = try { JSONObject(trackJson.ifBlank { "{}" }) } catch (_: Throwable) { JSONObject() }
+                val queueItem = JSONObject().apply {
+                    put("id", track.optString("id", ""))
+                    put("title", track.optString("title", "RushTune"))
+                    put("artist", track.optString("artist", ""))
+                    put("thumbnail", track.optString("thumbnail", ""))
+                    put("durationMs", (track.optDouble("duration", 0.0) * 1000).toLong())
+                }
+                val payload = JSONObject().apply {
+                    put("queue", org.json.JSONArray().put(queueItem))
+                    put("index", 0)
+                    put("play", true)
+                    put("positionMs", 0L)
+                    put("seq", System.currentTimeMillis())
+                }.toString()
+                getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE).edit()
+                    .putString("alarm_time", timeHHMM)
+                    .putString("alarm_track_json", payload)
+                    .apply()
+                val intent = Intent(ACTION_MUSIC_ALARM).apply {
+                    setPackage(packageName)
+                    putExtra("track_json", payload)
+                }
+                val pi = android.app.PendingIntent.getBroadcast(
+                    this@MainActivity, 7301, intent,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+                val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                val cal = java.util.Calendar.getInstance().apply {
+                    set(java.util.Calendar.HOUR_OF_DAY, hour)
+                    set(java.util.Calendar.MINUTE, minute)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } else {
+                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                }
+            } catch (t: Throwable) {
+                android.util.Log.w("RushTune", "hybridScheduleAlarm: ${t.message}")
+            }
+        }
+
+        @JavascriptInterface
+        fun hybridCancelAlarm() {
+            try {
+                val intent = Intent(ACTION_MUSIC_ALARM).setPackage(packageName)
+                val pi = android.app.PendingIntent.getBroadcast(
+                    this@MainActivity, 7301, intent,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+                val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                am.cancel(pi)
+                getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE).edit()
+                    .remove("alarm_time").remove("alarm_track_json").apply()
+            } catch (_: Throwable) {}
+        }
 
         @JavascriptInterface
         fun nativeTranslate(text: String, targetLang: String): String {

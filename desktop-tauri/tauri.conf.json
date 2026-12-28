@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Rushtify",
+  "productName": "RushTune",
   "version": "2.0.0",
   "identifier": "app.rushtify.desktop",
   "build": {
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Rushtify",
+        "title": "RushTune",
         "width": 1280,
         "height": 820,
         "minWidth": 960,

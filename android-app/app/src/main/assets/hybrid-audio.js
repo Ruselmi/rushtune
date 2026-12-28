@@ -215,8 +215,25 @@ export class NativeAudioElement {
       ready: !!s.ready, playing: !!s.playing, positionMs: Number(s.positionMs) || 0,
       durationMs: Number(s.durationMs) || 0, bufferedMs: Number(s.bufferedMs) || 0,
       index: typeof s.index === 'number' ? s.index : -1, ended: !!s.ended,
-      buffering: !!s.buffering, error: s.error || null, track: s.track || null
+      buffering: !!s.buffering, error: s.error || null, track: s.track || null,
+      // Field codec/bitrate (sebelumnya terbuang saat hydrate → badge basi setelah WebView recreate)
+      codec: s.codec || this._state.codec || null,
+      streamCodec: s.streamCodec || this._state.streamCodec || null,
+      bitrateKbps: typeof s.bitrateKbps === 'number' ? s.bitrateKbps : this._state.bitrateKbps,
+      itag: typeof s.itag === 'number' ? s.itag : this._state.itag,
+      cacheHit: typeof s.cacheHit === 'boolean' ? s.cacheHit : this._state.cacheHit,
+      offload: typeof s.offload === 'boolean' ? s.offload : this._state.offload,
+      lufs: typeof s.lufs === 'number' ? s.lufs : this._state.lufs
     });
+    if (this._state.codec || this._state.streamCodec) {
+      const status = {
+        codec: this._state.codec, streamCodec: this._state.streamCodec,
+        bitrateKbps: this._state.bitrateKbps, itag: this._state.itag,
+        cacheHit: this._state.cacheHit, offload: this._state.offload, lufs: this._state.lufs
+      };
+      try { window.__rushtuneAudioStatus = status; } catch (_) {}
+      try { window.dispatchEvent(new CustomEvent('rushtune:audiostatus', { detail: status })); } catch (_) {}
+    }
     this._nativeIndex = this._state.index;
     this._nativeId = (s.track && s.track.id) ? s.track.id : '';
     this._loaded = true;
@@ -249,9 +266,29 @@ export class NativeAudioElement {
       error: s.error || null,
       track: s.track || prev.track,
       volume: typeof s.volume === 'number' ? s.volume : prev.volume,
-      speed: typeof s.speed === 'number' ? s.speed : prev.speed
+      speed: typeof s.speed === 'number' ? s.speed : prev.speed,
+      codec: s.codec || prev.codec || null,
+      streamCodec: s.streamCodec || prev.streamCodec || null,
+      bitrateKbps: typeof s.bitrateKbps === 'number' ? s.bitrateKbps : prev.bitrateKbps,
+      itag: typeof s.itag === 'number' ? s.itag : prev.itag,
+      cacheHit: typeof s.cacheHit === 'boolean' ? s.cacheHit : prev.cacheHit,
+      offload: typeof s.offload === 'boolean' ? s.offload : prev.offload,
+      lufs: typeof s.lufs === 'number' ? s.lufs : prev.lufs
     };
     this._lastEventAt = now;
+    if (s.codec || s.streamCodec) {
+      const status = {
+        codec: this._state.codec,
+        streamCodec: this._state.streamCodec,
+        bitrateKbps: this._state.bitrateKbps,
+        itag: this._state.itag,
+        cacheHit: this._state.cacheHit,
+        offload: this._state.offload,
+        lufs: this._state.lufs
+      };
+      try { window.__rushtuneAudioStatus = status; } catch (_) {}
+      try { window.dispatchEvent(new CustomEvent('rushtune:audiostatus', { detail: status })); } catch (_) {}
+    }
     if (s.ready && !this._loaded) { this._loaded = true; this._src = 'hybrid://queue'; }
 
     if (s.error) { this._fail(s.error); return; }

@@ -1,11 +1,16 @@
 [package]
 name = "rushtify"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 
 [lib]
 name = "rushtify"
 crate-type = ["cdylib", "rlib"]
+
+# Binary Windows memakai nama produk RushTune (lib tetap "rushtify" untuk JNI Android)
+[[bin]]
+name = "rushtune"
+path = "src/main.rs"
 
 [dependencies]
 tokio = { version = "1.38", features = ["full"] }

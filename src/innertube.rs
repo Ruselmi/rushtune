@@ -214,6 +214,17 @@ pub async fn search_youtube_music_with_filter(
     country: &str,
     filter: &str,
 ) -> Result<Vec<TrackItem>, Box<dyn std::error::Error + Send + Sync>> {
+    search_youtube_music_with_filter_hl(client, query, country, filter, None).await
+}
+
+/// Varian dengan bahasa konten (hl) eksplisit — pengaturan Bahasa Konten Tahap 4.
+pub async fn search_youtube_music_with_filter_hl(
+    client: &reqwest::Client,
+    query: &str,
+    country: &str,
+    filter: &str,
+    hl_override: Option<&str>,
+) -> Result<Vec<TrackItem>, Box<dyn std::error::Error + Send + Sync>> {
     if query.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -223,17 +234,27 @@ pub async fn search_youtube_music_with_filter(
     } else {
         country
     };
-    let hl = if gl.eq_ignore_ascii_case("ID") {
-        "id"
-    } else {
-        "en"
+    let hl_owned;
+    let hl = match hl_override {
+        Some(v) if !v.trim().is_empty() => {
+            hl_owned = v.trim().to_string();
+            hl_owned.as_str()
+        }
+        _ => {
+            if gl.eq_ignore_ascii_case("ID") {
+                "id"
+            } else {
+                "en"
+            }
+        }
     };
 
     let filter_lower = filter.to_lowercase();
     let cache_key = format!(
-        "{}|{}|{}",
+        "{}|{}|{}|{}",
         filter_lower,
         gl.to_uppercase(),
+        hl.to_lowercase(),
         query.trim().to_lowercase()
     );
     {
@@ -486,6 +507,7 @@ fn parse_responsive_item(item: &serde_json::Value) -> Option<TrackItem> {
 
     if let Some(runs_arr) = runs {
         let mut artist_parts = Vec::new();
+        let mut past_bullet = false;
         for run in runs_arr {
             if let Some(txt) = run.get("text").and_then(|t| t.as_str()) {
                 let t = txt.trim();
@@ -502,15 +524,14 @@ fn parse_responsive_item(item: &serde_json::Value) -> Option<TrackItem> {
                     continue;
                 }
 
-                // Stop collecting artist once we hit the bullet separator ("•")
+                // Stop collecting artist once we hit the bullet separator ("•"),
+                // but keep scanning: the duration run comes AFTER the bullets.
                 if t == "•" || t.contains('•') {
-                    if !artist_parts.is_empty() {
-                        break;
-                    }
+                    past_bullet = true;
                     continue;
                 }
 
-                if !t.contains("ditonton")
+                if !past_bullet && !t.contains("ditonton")
                     && !t.contains("audiens")
                     && !t.contains("penayangan")
                     && !["Lagu", "Video", "Single", "Album", "&", ","].contains(&t)
@@ -1159,6 +1180,30 @@ fn parse_chart_playlist_rows(detail: &serde_json::Value) -> Vec<TrackItem> {
         // Durasi sering ada di kolom flex terpisah pada baris playlist.
         if t.duration.is_empty() {
             if let Some(r) = row.get("musicResponsiveListItemRenderer") {
+                // Kolom durasi tetap (fixedColumns) pada baris playlist grafik
+                if t.duration.is_empty() {
+                    if let Some(fcols) = r.get("fixedColumns").and_then(|v| v.as_array()) {
+                        'fcols: for c in fcols {
+                            if let Some(runs) = c
+                                .pointer("/musicResponsiveListItemFixedColumnRenderer/text/runs")
+                                .and_then(|v| v.as_array())
+                            {
+                                for run in runs {
+                                    if let Some(txt) = run.get("text").and_then(|t| t.as_str()) {
+                                        let txt = txt.trim();
+                                        if !txt.is_empty()
+                                            && txt.contains(':')
+                                            && txt.chars().all(|ch| ch.is_ascii_digit() || ch == ':')
+                                        {
+                                            t.duration = txt.to_string();
+                                            break 'fcols;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if let Some(cols) = r.get("flexColumns").and_then(|v| v.as_array()) {
                     'cols: for c in cols {
                         if let Some(runs) = c
@@ -1273,7 +1318,43 @@ async fn fetch_ymusic_charts_network(
         let fb = format!("Grafik {}", cc);
         handles.push(tokio::spawn(async move {
             let detail = ymusic_browse(&c, &hl, &cc, serde_json::json!({ "browseId": bid })).await?;
-            let tracks = parse_chart_playlist_rows(&detail);
+            let mut tracks = parse_chart_playlist_rows(&detail);
+            // Respons browse grafik tidak membawa teks durasi. Isi durasi dari resolver
+            // stream untuk maksimal 12 trek pertama secara paralel (hasil di-cache Redis engine).
+            if tracks.iter().any(|t| t.duration.is_empty()) {
+                let mut jobs = Vec::new();
+                for t in tracks.iter().take(12).filter(|t| t.duration.is_empty()) {
+                    let id = t.id.clone();
+                    jobs.push(tokio::spawn(async move {
+                        let resolved = tokio::time::timeout(
+                            Duration::from_secs(4),
+                            crate::resolver::resolve_audio_stream_ex(&id, "saver", false, false),
+                        )
+                        .await;
+                        let dur = resolved
+                            .ok()
+                            .and_then(|r| r.ok())
+                            .map(|info| info.duration)
+                            .unwrap_or(0);
+                        (id, dur)
+                    }));
+                }
+                let mut by_id: HashMap<String, u64> = HashMap::new();
+                for h in jobs {
+                    if let Ok((id, d)) = h.await {
+                        if d > 0 {
+                            by_id.insert(id, d);
+                        }
+                    }
+                }
+                for t in tracks.iter_mut() {
+                    if t.duration.is_empty() {
+                        if let Some(d) = by_id.get(&t.id) {
+                            t.duration = format!("{}:{:02}", d / 60, d % 60);
+                        }
+                    }
+                }
+            }
             if tracks.is_empty() {
                 return None;
             }
@@ -1340,7 +1421,11 @@ pub async fn get_ymusic_charts_cached(
     };
     if let Some((sections, ts)) = mem {
         if !sections.is_empty() {
-            if ts.elapsed() >= FRESH {
+            let missing_durations = sections
+                .iter()
+                .flat_map(|s| s.tracks.iter())
+                .any(|t| t.duration.is_empty());
+            if ts.elapsed() >= FRESH || missing_durations {
                 spawn_chart_refresh(client, db, cc.clone(), hl.clone());
             }
             return sections;
@@ -1355,7 +1440,11 @@ pub async fn get_ymusic_charts_cached(
             let mut w = get_charts_cache().write().await;
             w.insert(cc.clone(), (sections.clone(), Instant::now() - age));
         }
-        if age_secs >= FRESH.as_secs() {
+        let missing_durations = sections
+            .iter()
+            .flat_map(|s| s.tracks.iter())
+            .any(|t| t.duration.is_empty());
+        if age_secs >= FRESH.as_secs() || missing_durations {
             spawn_chart_refresh(client, db, cc.clone(), hl.clone());
         }
         return sections;

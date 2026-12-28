@@ -8,7 +8,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace Rushtify
+namespace RushTune
 {
     public class InstallerForm : Form
     {
@@ -25,7 +25,7 @@ namespace Rushtify
 
         public InstallerForm()
         {
-            this.Text = "Instalasi Rushtify";
+            this.Text = "Instalasi RushTune";
             this.Size = new Size(500, 360);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -36,7 +36,7 @@ namespace Rushtify
             this.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
 
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            installDir = Path.Combine(localAppData, "Programs", "Rushtify");
+            installDir = Path.Combine(localAppData, "Programs", "RushTune");
 
             InitUI();
         }
@@ -51,7 +51,7 @@ namespace Rushtify
             panelHeader.Padding = new Padding(24, 18, 24, 12);
 
             lblTitle = new Label();
-            lblTitle.Text = "RUSHTIFY";
+            lblTitle.Text = "RUSHTUNE";
             lblTitle.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
             lblTitle.ForeColor = Color.FromArgb(85, 242, 147); // Accent color
             lblTitle.AutoSize = true;
@@ -86,7 +86,7 @@ namespace Rushtify
 
             // Checkbox launch
             chkLaunch = new CheckBox();
-            chkLaunch.Text = "Jalankan Rushtify setelah selesai";
+            chkLaunch.Text = "Jalankan RushTune setelah selesai";
             chkLaunch.Checked = true;
             chkLaunch.Location = new Point(28, 210);
             chkLaunch.AutoSize = true;
@@ -109,7 +109,7 @@ namespace Rushtify
                 {
                     if (chkLaunch.Checked)
                     {
-                        string launcherExe = Path.Combine(installDir, "Rushtify.exe");
+                        string launcherExe = Path.Combine(installDir, "RushTune.exe");
                         if (File.Exists(launcherExe))
                         {
                             ProcessStartInfo psi = new ProcessStartInfo(launcherExe);
@@ -146,7 +146,7 @@ namespace Rushtify
         {
             try
             {
-                string[] procs = new string[] { "rushtify", "rushtify-engine", "Rushtify" };
+                string[] procs = new string[] { "rushtune", "rushtune-engine", "RushTune", "rushtify", "rushtify-engine", "Rushtify" };
                 foreach (string p in procs)
                 {
                     try
@@ -170,7 +170,7 @@ namespace Rushtify
                 {
                     if (resStream != null)
                     {
-                        string tempZip = Path.Combine(Path.GetTempPath(), "rushtify_payload_" + Guid.NewGuid().ToString("N") + ".zip");
+                        string tempZip = Path.Combine(Path.GetTempPath(), "rushtune_payload_" + Guid.NewGuid().ToString("N") + ".zip");
                         using (FileStream fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write))
                         {
                             resStream.CopyTo(fs);
@@ -180,19 +180,19 @@ namespace Rushtify
                     }
                 }
 
-                string targetExe = Path.Combine(installDir, "Rushtify.exe");
+                string targetExe = Path.Combine(installDir, "RushTune.exe");
                 string iconPath = Path.Combine(installDir, "app.ico");
 
                 string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-                string desktopLnk = Path.Combine(desktopPath, "Rushtify.lnk");
-                CreateShortcut(desktopLnk, targetExe, installDir, iconPath, "Rushtify - Pemutar Musik Modern");
+                string desktopLnk = Path.Combine(desktopPath, "RushTune.lnk");
+                CreateShortcut(desktopLnk, targetExe, installDir, iconPath, "RushTune - Pemutar Musik Modern");
 
                 string startMenuPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs");
-                string startMenuLnk = Path.Combine(startMenuPath, "Rushtify.lnk");
-                CreateShortcut(startMenuLnk, targetExe, installDir, iconPath, "Rushtify - Pemutar Musik Modern");
+                string startMenuLnk = Path.Combine(startMenuPath, "RushTune.lnk");
+                CreateShortcut(startMenuLnk, targetExe, installDir, iconPath, "RushTune - Pemutar Musik Modern");
 
                 RegisterInWindows(targetExe, iconPath);
-                Console.WriteLine("Rushtify successfully installed to " + installDir);
+                Console.WriteLine("RushTune successfully installed to " + installDir);
             }
             catch (Exception ex)
             {
@@ -205,8 +205,8 @@ namespace Rushtify
             try
             {
                 // 1. Kill old processes
-                SetStatus("Menghentikan proses Rushtify lama...", 20);
-                string[] procs = new string[] { "rushtify", "rushtify-engine", "Rushtify" };
+                SetStatus("Menghentikan proses RushTune lama...", 20);
+                string[] procs = new string[] { "rushtune", "rushtune-engine", "RushTune", "rushtify", "rushtify-engine", "Rushtify" };
                 foreach (string p in procs)
                 {
                     try
@@ -237,7 +237,7 @@ namespace Rushtify
                         throw new Exception("Sumber daya paket instalasi (Payload) tidak ditemukan!");
                     }
 
-                    string tempZip = Path.Combine(Path.GetTempPath(), "rushtify_payload_" + Guid.NewGuid().ToString("N") + ".zip");
+                    string tempZip = Path.Combine(Path.GetTempPath(), "rushtune_payload_" + Guid.NewGuid().ToString("N") + ".zip");
                     using (FileStream fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write))
                     {
                         resStream.CopyTo(fs);
@@ -249,25 +249,25 @@ namespace Rushtify
 
                 // 4. Create Shortcuts
                 SetStatus("Membuat pintasan Desktop & Menu Mulai...", 75);
-                string targetExe = Path.Combine(installDir, "Rushtify.exe");
+                string targetExe = Path.Combine(installDir, "RushTune.exe");
                 string iconPath = Path.Combine(installDir, "app.ico");
 
                 // Desktop shortcut
                 string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-                string desktopLnk = Path.Combine(desktopPath, "Rushtify.lnk");
-                CreateShortcut(desktopLnk, targetExe, installDir, iconPath, "Rushtify - Pemutar Musik Modern");
+                string desktopLnk = Path.Combine(desktopPath, "RushTune.lnk");
+                CreateShortcut(desktopLnk, targetExe, installDir, iconPath, "RushTune - Pemutar Musik Modern");
 
                 // Start Menu shortcut
                 string startMenuPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs");
-                string startMenuLnk = Path.Combine(startMenuPath, "Rushtify.lnk");
-                CreateShortcut(startMenuLnk, targetExe, installDir, iconPath, "Rushtify - Pemutar Musik Modern");
+                string startMenuLnk = Path.Combine(startMenuPath, "RushTune.lnk");
+                CreateShortcut(startMenuLnk, targetExe, installDir, iconPath, "RushTune - Pemutar Musik Modern");
 
                 // 5. Windows Registry
                 SetStatus("Mendaftarkan aplikasi ke Windows...", 90);
                 RegisterInWindows(targetExe, iconPath);
 
                 // 6. Complete
-                SetStatus("Instalasi berhasil selesai! Rushtify siap digunakan.", 100);
+                SetStatus("Instalasi berhasil selesai! RushTune siap digunakan.", 100);
                 this.Invoke(new Action(() => {
                     isCompleted = true;
                     chkLaunch.Visible = true;
@@ -318,14 +318,14 @@ namespace Rushtify
             try
             {
                 string uninstallerExe = Path.Combine(installDir, "Uninstall.exe");
-                string keyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Rushtify";
+                string keyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RushTune";
                 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(keyPath))
                 {
                     if (key != null)
                     {
-                        key.SetValue("DisplayName", "Rushtify");
+                        key.SetValue("DisplayName", "RushTune");
                         key.SetValue("DisplayVersion", "2.0.0");
-                        key.SetValue("Publisher", "Rushtify Team");
+                        key.SetValue("Publisher", "RushTune Team");
                         key.SetValue("InstallLocation", installDir);
                         key.SetValue("DisplayIcon", iconPath + ",0");
                         key.SetValue("UninstallString", "\"" + uninstallerExe + "\"");

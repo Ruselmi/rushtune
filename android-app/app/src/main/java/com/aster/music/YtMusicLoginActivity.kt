@@ -3,14 +3,18 @@ package com.aster.music
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -18,6 +22,7 @@ import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -30,9 +35,48 @@ import androidx.appcompat.app.AppCompatActivity
 class YtMusicLoginActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var titleView: TextView
     private var completed = false
     private var finishing = false
+    private var capturedVisitorData = ""
+    private var capturedDataSyncId = ""
+    private var capturedSessionIndex = ""
+    private var capturedChannelName = ""
+    private var capturedChannelAvatar = ""
     private val handler = Handler(Looper.getMainLooper())
+
+    inner class AndroidLoginBridge {
+        @JavascriptInterface
+        fun onRetrieveVisitorData(newVisitorData: String?) {
+            if (!newVisitorData.isNullOrBlank()) {
+                capturedVisitorData = newVisitorData.trim()
+            }
+        }
+
+        @JavascriptInterface
+        fun onRetrieveDataSyncId(newDataSyncId: String?) {
+            if (!newDataSyncId.isNullOrBlank()) {
+                capturedDataSyncId = newDataSyncId.substringBefore("||").trim()
+            }
+        }
+
+        @JavascriptInterface
+        fun onRetrieveSessionIndex(newSessionIndex: String?) {
+            if (!newSessionIndex.isNullOrBlank()) {
+                capturedSessionIndex = newSessionIndex.trim()
+            }
+        }
+
+        @JavascriptInterface
+        fun onRetrieveChannel(name: String?, avatar: String?) {
+            if (!name.isNullOrBlank()) {
+                capturedChannelName = name.trim().take(120)
+            }
+            if (!avatar.isNullOrBlank()) {
+                capturedChannelAvatar = avatar.trim().take(500)
+            }
+        }
+    }
 
     // Cek cookie secara berkala: redirect login Google kadang selesai tanpa
     // memicu onPageFinished di music.youtube.com (mis. redirect di dalam SPA),
@@ -82,7 +126,7 @@ class YtMusicLoginActivity : AppCompatActivity() {
             }
         }
 
-        val titleView = TextView(this).apply {
+        titleView = TextView(this).apply {
             text = "Login YouTube Music"
             setTextColor(Color.WHITE)
             textSize = 16f
@@ -112,6 +156,18 @@ class YtMusicLoginActivity : AppCompatActivity() {
         topBar.addView(btnCapture)
         root.addView(topBar)
 
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 10
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#55F293"))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#232834"))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (3 * resources.displayMetrics.density).toInt().coerceAtLeast(4)
+            )
+        }
+        root.addView(progressBar)
+
         webView = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -121,6 +177,12 @@ class YtMusicLoginActivity : AppCompatActivity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                databaseEnabled = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                javaScriptCanOpenWindowsAutomatically = true
                 setSupportZoom(true)
                 builtInZoomControls = true
                 displayZoomControls = false
@@ -131,7 +193,20 @@ class YtMusicLoginActivity : AppCompatActivity() {
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
 
-        webView.webChromeClient = WebChromeClient()
+        webView.addJavascriptInterface(AndroidLoginBridge(), "AndroidLogin")
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                super.onProgressChanged(view, newProgress)
+                progressBar.progress = newProgress
+                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                if (newProgress < 95 && !finishing && !completed) {
+                    val cur = try { view?.url.orEmpty() } catch (_: Exception) { "" }
+                    titleView.text = if (cur.contains("music.youtube.com")) "Menyelesaikan sesi..." else "Memuat login..."
+                } else if (!finishing && !completed) {
+                    titleView.text = "Login YouTube Music"
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url ?: return false
@@ -152,10 +227,33 @@ class YtMusicLoginActivity : AppCompatActivity() {
                 return true
             }
 
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                progressBar.visibility = View.VISIBLE
+                if (url != null && url.contains("music.youtube.com") && !url.contains("accounts.google.com")) {
+                    titleView.text = "Menyelesaikan sesi..."
+                    tryCaptureCookies(forceWarn = false)
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                progressBar.visibility = View.GONE
                 if (url != null && url.contains("music.youtube.com") && !url.contains("accounts.google.com")) {
+                    view?.evaluateJavascript(
+                        "(function(){try{if(window.yt&&window.yt.config_){var c=window.yt.config_;if(c.VISITOR_DATA)AndroidLogin.onRetrieveVisitorData(String(c.VISITOR_DATA));if(c.DATASYNC_ID)AndroidLogin.onRetrieveDataSyncId(String(c.DATASYNC_ID));if(c.SESSION_INDEX!==undefined)AndroidLogin.onRetrieveSessionIndex(String(c.SESSION_INDEX));}var n='',a='';var b=document.querySelector('#avatar-btn')||document.querySelector('ytmusic-avatar-button button')||document.querySelector('#account-menu-button');if(b){n=b.getAttribute('aria-label')||b.title||'';var im=b.querySelector('img');if(im)a=im.src||'';}if(!a){var ai=document.querySelector('ytmusic-menu-renderer img#avatar-img')||document.querySelector('#header img');if(ai)a=ai.src||'';}n=n.replace(/^(Akun Google|Google Account)[:：]?\\s*/i,'').trim();if(n)AndroidLogin.onRetrieveChannel(n,a||'');}catch(e){}})();",
+                        null
+                    )
                     tryCaptureCookies(forceWarn = false)
+                }
+            }
+
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    progressBar.visibility = View.GONE
+                    titleView.text = "Gagal memuat"
+                    Toast.makeText(this@YtMusicLoginActivity, "Koneksi lambat atau terputus. Tekan Muat Ulang.", Toast.LENGTH_SHORT).show()
                 }
             }
 
@@ -182,14 +280,18 @@ class YtMusicLoginActivity : AppCompatActivity() {
             }
         })
 
+        webView.resumeTimers()
+        webView.onResume()
         val loginUrl = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
         webView.loadUrl(loginUrl)
     }
 
     override fun onResume() {
         super.onResume()
-        handler.removeCallbacks(cookiePoll)
-        handler.postDelayed(cookiePoll, 700L)
+        if (::webView.isInitialized) {
+            webView.resumeTimers()
+            webView.onResume()
+        }
     }
 
     override fun onPause() {
@@ -197,9 +299,11 @@ class YtMusicLoginActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    private fun readYtCookies(): String {
+    private fun readYtCookies(flushFirst: Boolean = false): String {
         val cm = CookieManager.getInstance()
-        try { cm.flush() } catch (_: Exception) {}
+        if (flushFirst) {
+            try { cm.flush() } catch (_: Exception) {}
+        }
         val merged = linkedMapOf<String, String>()
         listOf("https://music.youtube.com", "https://www.youtube.com", "https://accounts.google.com").forEach { origin ->
             val raw = cm.getCookie(origin).orEmpty()
@@ -224,24 +328,30 @@ class YtMusicLoginActivity : AppCompatActivity() {
         if (!forceWarn && (!cur.contains("music.youtube.com") || cur.contains("accounts.google.com"))) {
             return
         }
-        val ytCookies = readYtCookies()
+        val ytCookies = readYtCookies(flushFirst = forceWarn)
         val hasAuth = ytCookies.contains("SAPISID=") || ytCookies.contains("__Secure-3PAPISID=")
 
         if (hasAuth && ytCookies.isNotBlank()) {
             // Kunci lebih dulu supaya polling tidak memicu proses ganda.
             finishing = true
             handler.removeCallbacks(cookiePoll)
+            titleView.text = "Menyimpan sesi..."
             // Beri jeda singkat agar seluruh cookie sesi selesai ditulis, lalu baca ulang.
             handler.postDelayed({
-                val latest = readYtCookies().ifBlank { ytCookies }
+                val latest = readYtCookies(flushFirst = true).ifBlank { ytCookies }
                 completed = true
                 val resultIntent = Intent().apply {
                     putExtra("yt_cookie", latest)
+                    if (capturedVisitorData.isNotBlank()) putExtra("visitor_data", capturedVisitorData)
+                    if (capturedDataSyncId.isNotBlank()) putExtra("datasync_id", capturedDataSyncId)
+                    if (capturedSessionIndex.isNotBlank()) putExtra("session_index", capturedSessionIndex)
+                    if (capturedChannelName.isNotBlank()) putExtra("channel_name", capturedChannelName)
+                    if (capturedChannelAvatar.isNotBlank()) putExtra("channel_avatar", capturedChannelAvatar)
                 }
                 setResult(Activity.RESULT_OK, resultIntent)
                 Toast.makeText(this, "Login YouTube Music berhasil!", Toast.LENGTH_SHORT).show()
                 finish()
-            }, 300L)
+            }, 250L)
         } else if (forceWarn) {
             Toast.makeText(this, "Silakan selesaikan login Google Anda terlebih dahulu.", Toast.LENGTH_SHORT).show()
         }

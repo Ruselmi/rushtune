@@ -171,22 +171,45 @@ object RushMotion {
     fun dur(ms: Int): Int = if (reduced || RushThemeState.powerSave) 0 else ms
 }
 
+/** Turunan nada TonalSpot sederhana: campuran aksen ke latar (tonal palette manual). */
+private fun tonalBlend(c: Color, toward: Color, f: Float): Color = Color(
+    red = c.red * (1f - f) + toward.red * f,
+    green = c.green * (1f - f) + toward.green * f,
+    blue = c.blue * (1f - f) + toward.blue * f,
+    alpha = 1f
+)
+
 @Composable
 fun RushtifyTheme(content: @Composable () -> Unit) {
     val accent = RushThemeState.accentColor
-    val scheme = darkColorScheme(
-        primary = accent,
-        onPrimary = RushColors.OnGreen,
-        primaryContainer = accent.copy(alpha = 0.25f),
-        onPrimaryContainer = Color(0xFFFFFFFF),
-        secondary = accent.copy(alpha = 0.8f),
+    // Basis TonalSpot sistem (dynamic color Android 12+) bila tersedia; aksen
+    // pengguna tetap menimpa primary/container agar identitas RushTune terjaga.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val dynamicScheme = if (android.os.Build.VERSION.SDK_INT >= 31) {
+        try {
+            androidx.compose.material3.dynamicDarkColorScheme(context)
+        } catch (_: Throwable) {
+            null
+        }
+    } else {
+        null
+    }
+    val scheme = (dynamicScheme ?: darkColorScheme(
         background = RushColors.Bg,
         onBackground = RushColors.Text,
         surface = RushColors.Bg,
         onSurface = RushColors.Text,
         surfaceVariant = RushColors.Card,
         onSurfaceVariant = RushColors.Text2,
-        outline = RushColors.LineStrong,
+        outline = RushColors.LineStrong
+    )).copy(
+        primary = accent,
+        onPrimary = RushColors.OnGreen,
+        primaryContainer = tonalBlend(accent, RushColors.Bg, 0.68f),
+        onPrimaryContainer = Color(0xFFFFFFFF),
+        secondary = tonalBlend(accent, RushColors.Bg, 0.35f),
+        secondaryContainer = tonalBlend(accent, RushColors.Bg, 0.82f),
+        tertiary = tonalBlend(accent, RushColors.Bg, 0.18f),
         error = Color(0xFFF2B8B5)
     )
     MaterialTheme(colorScheme = scheme, typography = RushTypography, content = content)

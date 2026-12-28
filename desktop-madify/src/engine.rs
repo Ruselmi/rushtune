@@ -605,6 +605,11 @@ impl View {
     pub fn post_msg(&self, json: &str) {
         let _ = unsafe { self.web.PostWebMessageAsJson(&HSTRING::from(json)) };
     }
+    /// Jalankan skrip di halaman ini (hotkey media global shell).
+    pub fn eval_js(&self, js: &str) {
+        let done = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| Ok(())));
+        let _ = unsafe { self.web.ExecuteScript(&HSTRING::from(js), &done) };
+    }
     fn translate_js() -> String {
         TR_CFG.with(|c| crate::translate::init_js(&c.borrow().0, c.borrow().1, LOOK.get().0))
     }
