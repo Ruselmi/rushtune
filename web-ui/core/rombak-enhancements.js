@@ -1854,9 +1854,15 @@
         const t = setTimeout(() => finish(false), 6000);
         document.head.appendChild(s);
       });
-      this._loadingPromise = loadUrl('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js')
+      this._loadingPromise = loadUrl('core/peerjs.min.js')
+        .then(ok => ok ? true : loadUrl('/core/peerjs.min.js'))
+        .then(ok => ok ? true : loadUrl('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'))
         .then(ok => ok ? true : loadUrl('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'))
-        .then(ok => ok ? true : loadUrl('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'));
+        .then(ok => ok ? true : loadUrl('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'))
+        .then(ok => {
+          if (!ok) this._loadingPromise = null;
+          return ok;
+        });
       return this._loadingPromise;
     },
     getDefaultDeviceLabel() {
