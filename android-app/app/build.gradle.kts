@@ -15,8 +15,8 @@ android {
         applicationId = "com.rushtune.musik"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.4.4"
+        versionCode = 13
+        versionName = "0.4.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -2184,7 +2184,7 @@
             try { window.partyController?.stopPolling?.(); } catch (_) {}
             this.setNetworkPill('Online P2P Lintas Jaringan (Aktif)', true);
             toast('Terhubung P2P ke Room ' + clean + '!');
-            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.4' }, member || {}) }); } catch (_) {}
+            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.4.3' }, member || {}) }); } catch (_) {}
             // Burst 5 NTP pings to lock minimum-RTT offset immediately
             for (let i = 0; i < 5; i++) {
               setTimeout(() => {
