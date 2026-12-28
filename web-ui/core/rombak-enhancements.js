@@ -1690,7 +1690,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // 12. REAL CROSS-DEVICE PEERJS P2P ROOM PARTY (CROSS-VERSION PROTOCOL v1)
+  // 12. REAL CROSS-DEVICE PEERJS P2P ROOM PARTY (STUN/TURN + SUB-50ms SYNC)
   // -------------------------------------------------------------------------
   const PartyP2PBridge = {
     peer: null,
@@ -1699,15 +1699,109 @@
     isHost: false,
     roomCode: '',
     clockOffset: 0,
+    lastRttMs: 0,
+    lastDriftMs: 0,
+    rttSamples: [],
+    lastSyncMsg: null,
+    manualDelayMs: Math.max(-2000, Math.min(2000, Number(localStorage.getItem('rushtune_party_delay_ms') || 0) || 0)),
     pingTimer: null,
+    hostSyncTimer: null,
+    _pendingSeekTimer: null,
     _loadingPromise: null,
     PREFIX: 'rushtune-party-v1-',
     ICE: {
+      iceCandidatePoolSize: 4,
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun.cloudflare.com:3478' }
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        {
+          urls: 'turn:global.relay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turn:global.relay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        },
+        {
+          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject'
+        }
       ]
+    },
+    setManualDelay(ms) {
+      const val = Math.max(-2000, Math.min(2000, Math.round(Number(ms) || 0)));
+      this.manualDelayMs = val;
+      try { localStorage.setItem('rushtune_party_delay_ms', String(val)); } catch (_) {}
+      const slider = document.getElementById('partyDelaySlider');
+      const label = document.getElementById('partyDelayValue');
+      if (slider) slider.value = String(val);
+      if (label) label.textContent = (val > 0 ? '+' : '') + val + ' ms';
+      if (!this.isHost && this.lastSyncMsg) {
+        this.applyGuestSync(this.lastSyncMsg, true);
+      }
+      this.updateSyncBadge();
+    },
+    forceResync() {
+      if (this.isHost) {
+        this.broadcast();
+        toast('Sinkronisasi dikirim ke semua tamu');
+      } else if (this.hostConn && this.hostConn.open) {
+        try { this.hostConn.send({ proto: 1, type: 'ping', t0: Date.now() }); } catch (_) {}
+        if (this.lastSyncMsg) this.applyGuestSync(this.lastSyncMsg, true);
+        toast('Menyinkronkan ulang ke Host...');
+      }
+    },
+    updateSyncBadge() {
+      const el = document.getElementById('partySyncStatus');
+      if (!el) return;
+      const d = Math.round(this.lastDriftMs || 0);
+      const rtt = Math.round(this.lastRttMs || 0);
+      const off = Math.round(this.manualDelayMs || 0);
+      const absD = Math.abs(d);
+      const color = absD <= 60 ? '#38de78' : (absD <= 300 ? '#fbbf24' : '#f87171');
+      el.style.color = color;
+      el.textContent = `●  Drift ${d > 0 ? '+' : ''}${d}ms · RTT ${rtt}ms · Offset ${off > 0 ? '+' : ''}${off}ms`;
+    },
+    injectDelayControl() {
+      const card = document.getElementById('partyConnectedState');
+      if (!card || document.getElementById('partyDelayControlBox')) return;
+      const syncRow = card.querySelector('.party-sync-row');
+      const box = document.createElement('div');
+      box.id = 'partyDelayControlBox';
+      box.style.cssText = 'margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);';
+      const valTxt = (this.manualDelayMs > 0 ? '+' : '') + this.manualDelayMs + ' ms';
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;">' +
+          '<span style="color:var(--text-muted);font-weight:600;">Pengatur Delay / Offset Audio</span>' +
+          '<strong id="partyDelayValue" style="color:var(--md-sys-color-primary);font-variant-numeric:tabular-nums;">' + valTxt + '</strong>' +
+        '</div>' +
+        '<input type="range" id="partyDelaySlider" min="-2000" max="2000" step="25" value="' + this.manualDelayMs + '" style="width:100%;accent-color:var(--md-sys-color-primary,#1ed760);margin-bottom:8px;">' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+          '<button type="button" class="action-btn" data-pdelay-delta="-100" style="padding:4px 8px;font-size:11px;">-100ms</button>' +
+          '<button type="button" class="action-btn" data-pdelay-delta="-25" style="padding:4px 8px;font-size:11px;">-25ms</button>' +
+          '<button type="button" class="action-btn" id="btnPartyDelayReset" style="padding:4px 8px;font-size:11px;">0ms</button>' +
+          '<button type="button" class="action-btn" data-pdelay-delta="25" style="padding:4px 8px;font-size:11px;">+25ms</button>' +
+          '<button type="button" class="action-btn" data-pdelay-delta="100" style="padding:4px 8px;font-size:11px;">+100ms</button>' +
+          '<button type="button" class="action-btn highlight" id="btnPartyForceResync" style="padding:4px 10px;font-size:11px;margin-left:auto;">Sinkron Sekarang</button>' +
+        '</div>';
+      if (syncRow && syncRow.parentNode) syncRow.parentNode.insertBefore(box, syncRow.nextSibling);
+      else card.appendChild(box);
+      box.querySelector('#partyDelaySlider')?.addEventListener('input', (e) => this.setManualDelay(e.target.value));
+      box.querySelector('#btnPartyDelayReset')?.addEventListener('click', () => this.setManualDelay(0));
+      box.querySelector('#btnPartyForceResync')?.addEventListener('click', () => this.forceResync());
+      box.querySelectorAll('[data-pdelay-delta]').forEach(btn => {
+        btn.addEventListener('click', () => this.setManualDelay(this.manualDelayMs + Number(btn.getAttribute('data-pdelay-delta'))));
+      });
+    },
+    setNetworkPill(text, isOnline) {
+      const pill = document.querySelector('#partyNetworkBox .network-mode-pill');
+      if (!pill) return;
+      pill.innerHTML = `<span class="network-status-dot ${isOnline ? 'online' : ''}"></span> ${esc(text)}`;
     },
     loadPeerJs() {
       if (typeof window.Peer === 'function') return Promise.resolve(true);
@@ -1721,11 +1815,14 @@
         document.head.appendChild(s);
       });
       this._loadingPromise = loadUrl('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js')
-        .then(ok => ok ? true : loadUrl('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'));
+        .then(ok => ok ? true : loadUrl('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'))
+        .then(ok => ok ? true : loadUrl('https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'));
       return this._loadingPromise;
     },
     leave() {
       if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
+      if (this.hostSyncTimer) { clearInterval(this.hostSyncTimer); this.hostSyncTimer = null; }
+      if (this._pendingSeekTimer) { clearInterval(this._pendingSeekTimer); this._pendingSeekTimer = null; }
       try { if (this.hostConn) this.hostConn.close(); } catch (_) {}
       this.hostConn = null;
       this.guests.forEach(({ conn }) => { try { conn.close(); } catch (_) {} });
@@ -1734,6 +1831,12 @@
       this.peer = null;
       this.isHost = false;
       this.roomCode = '';
+      this.rttSamples = [];
+      this.lastSyncMsg = null;
+      this.lastDriftMs = 0;
+      if (window.player && window.player.audio) {
+        try { window.player.audio.playbackRate = 1.0; } catch (_) {}
+      }
     },
     buildSnapshot(track, isPlaying, currentTime) {
       const pc = window.partyController;
@@ -1763,9 +1866,84 @@
         }
       });
     },
+    applyGuestSync(msg, forceHardSeek = false) {
+      if (!msg || !window.player) return;
+      this.lastSyncMsg = msg;
+      window.partyController?.updateUI?.({
+        code: this.roomCode,
+        host_name: msg.hostName || 'Host DJ',
+        members: msg.members || [],
+        current_track: msg.track,
+        is_playing: msg.isPlaying,
+        current_time: msg.currentTime
+      });
+      if (!msg.track || !msg.track.id) return;
+      const calcTarget = () => Math.max(
+        0,
+        (Number(msg.currentTime) || 0) +
+        (msg.isPlaying ? Math.max(0, (Date.now() + this.clockOffset - (msg.sentAt || Date.now())) / 1000) : 0) +
+        (this.manualDelayMs / 1000)
+      );
+      const cur = window.player.currentTrack;
+      const same = cur && String(cur.id) === String(msg.track.id);
+      const audio = window.player.audio;
+
+      if (!same) {
+        if (this._pendingSeekTimer) { clearInterval(this._pendingSeekTimer); this._pendingSeekTimer = null; }
+        if (typeof window.handleTrackClick === 'function') window.handleTrackClick(msg.track, [msg.track], 0, true);
+        else if (typeof window.player.playTrack === 'function') window.player.playTrack(msg.track, false);
+        // Post-load seek watcher: eliminates 1-3s buffering start lag
+        let tries = 0;
+        this._pendingSeekTimer = setInterval(() => {
+          tries++;
+          const a = window.player && window.player.audio;
+          if (!a || tries > 30) {
+            clearInterval(this._pendingSeekTimer);
+            this._pendingSeekTimer = null;
+            return;
+          }
+          if (a.readyState >= 2 || !a.paused) {
+            const liveTarget = calcTarget();
+            try {
+              if (Math.abs((a.currentTime || 0) - liveTarget) > 0.12) {
+                a.currentTime = liveTarget;
+              }
+              a.playbackRate = 1.0;
+            } catch (_) {}
+            clearInterval(this._pendingSeekTimer);
+            this._pendingSeekTimer = null;
+          }
+        }, 200);
+        return;
+      }
+
+      if (msg.isPlaying && !window.player.isPlaying) { try { window.player.resume(); } catch (_) {} }
+      else if (!msg.isPlaying && window.player.isPlaying) { try { window.player.pause(); } catch (_) {} }
+      if (!audio) return;
+
+      const target = calcTarget();
+      const curPos = audio.currentTime || 0;
+      const drift = target - curPos; // positive = guest behind host
+      this.lastDriftMs = drift * 1000;
+
+      if (forceHardSeek || Math.abs(drift) > 0.65) {
+        try {
+          audio.currentTime = Math.max(0, target + (msg.isPlaying ? 0.05 : 0));
+          audio.playbackRate = 1.0;
+        } catch (_) {}
+      } else if (Math.abs(drift) <= 0.05) {
+        try { if (audio.playbackRate !== 1.0) audio.playbackRate = 1.0; } catch (_) {}
+      } else {
+        // Smooth phase lock via subtle playbackRate nudge (inaudible pitch shift)
+        const rate = Math.max(0.94, Math.min(1.06, 1 + drift * 0.25));
+        try { audio.playbackRate = rate; } catch (_) {}
+      }
+      this.updateSyncBadge();
+    },
     async startHost(code) {
       const clean = String(code || '').trim().toUpperCase().slice(0, 4);
       if (!clean) return false;
+      this.injectDelayControl();
       const ok = await this.loadPeerJs();
       if (!ok) {
         toast('PeerJS gagal dimuat — cek koneksi internet untuk P2P lintas jaringan.');
@@ -1778,6 +1956,7 @@
         const peer = new window.Peer(this.PREFIX + clean, { config: this.ICE, debug: 0 });
         this.peer = peer;
         peer.on('open', () => {
+          this.setNetworkPill('Online P2P Lintas Jaringan (Host Aktif)', true);
           toast('P2P Room aktif! Kode: ' + clean);
           window.partyController?.log?.('p2p', 'Host P2P siap: ' + this.PREFIX + clean);
         });
@@ -1790,6 +1969,11 @@
               const snap = this.buildSnapshot();
               try { conn.send(snap); } catch (_) {}
               window.partyController?.updateUI?.({ code: clean, host_name: snap.hostName, members: snap.members, current_track: snap.track, is_playing: snap.isPlaying, current_time: snap.currentTime });
+              if (!this.hostSyncTimer) {
+                this.hostSyncTimer = setInterval(() => {
+                  if (this.isHost && this.guests.size > 0) this.broadcast();
+                }, 1500);
+              }
             } else if (msg.type === 'ping') {
               try { conn.send({ proto: 1, type: 'pong', t0: msg.t0, serverTime: Date.now() }); } catch (_) {}
             } else if (msg.type === 'control' && msg.track && typeof window.handleTrackClick === 'function') {
@@ -1798,6 +1982,10 @@
           });
           const drop = () => {
             this.guests.delete(conn.peer);
+            if (this.guests.size === 0 && this.hostSyncTimer) {
+              clearInterval(this.hostSyncTimer);
+              this.hostSyncTimer = null;
+            }
             const snap = this.buildSnapshot();
             window.partyController?.updateUI?.({ code: clean, host_name: snap.hostName, members: snap.members, current_track: snap.track, is_playing: snap.isPlaying, current_time: snap.currentTime });
           };
@@ -1815,6 +2003,7 @@
     async joinHost(code, member) {
       const clean = String(code || '').trim().toUpperCase().slice(0, 4);
       if (!clean) return false;
+      this.injectDelayControl();
       const ok = await this.loadPeerJs();
       if (!ok) {
         toast('PeerJS gagal dimuat — cek koneksi internet.');
@@ -1830,47 +2019,48 @@
           const conn = peer.connect(this.PREFIX + clean, { reliable: true });
           this.hostConn = conn;
           conn.on('open', () => {
+            try { window.partyController?.stopPolling?.(); } catch (_) {}
+            this.setNetworkPill('Online P2P Lintas Jaringan (Aktif)', true);
             toast('Terhubung P2P ke Room ' + clean + '!');
-            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.3' }, member || {}) }); } catch (_) {}
+            try { conn.send({ proto: 1, type: 'hello', member: Object.assign({ appVersion: '0.4.3.2' }, member || {}) }); } catch (_) {}
+            // Burst 5 NTP pings to lock minimum-RTT offset immediately
+            for (let i = 0; i < 5; i++) {
+              setTimeout(() => {
+                if (conn.open) { try { conn.send({ proto: 1, type: 'ping', t0: Date.now() }); } catch (_) {} }
+              }, i * 200);
+            }
             this.pingTimer = setInterval(() => {
               if (conn.open) { try { conn.send({ proto: 1, type: 'ping', t0: Date.now() }); } catch (_) {} }
-            }, 8000);
+            }, 4000);
           });
           conn.on('data', (msg) => {
             if (!msg || typeof msg !== 'object') return;
             if (msg.type === 'pong' && typeof msg.t0 === 'number' && typeof msg.serverTime === 'number') {
               const t1 = Date.now();
-              const rtt = t1 - msg.t0;
-              this.clockOffset = msg.serverTime - (msg.t0 + t1) / 2;
+              const rtt = Math.max(0, t1 - msg.t0);
+              const offset = msg.serverTime - (msg.t0 + t1) / 2;
+              this.rttSamples.push({ rtt, offset });
+              if (this.rttSamples.length > 8) this.rttSamples.shift();
+              const best = this.rttSamples.reduce((a, b) => (a.rtt <= b.rtt ? a : b));
+              this.lastRttMs = best.rtt;
+              this.clockOffset = best.offset;
               if (window.partyController) {
-                window.partyController.clockRttMs = rtt;
-                window.partyController.clockOffsetMs = this.clockOffset;
+                window.partyController.clockRttMs = best.rtt;
+                window.partyController.clockOffsetMs = best.offset;
                 window.partyController.clockSynced = true;
-                window.partyController.renderSyncStatus?.(0);
               }
+              this.updateSyncBadge();
             } else if (msg.type === 'sync') {
-              window.partyController?.updateUI?.({ code: clean, host_name: msg.hostName || 'Host DJ', members: msg.members || [], current_track: msg.track, is_playing: msg.isPlaying, current_time: msg.currentTime });
-              if (msg.track && msg.track.id && window.player) {
-                const cur = window.player.currentTrack;
-                const same = cur && String(cur.id) === String(msg.track.id);
-                const target = (Number(msg.currentTime) || 0) + (msg.isPlaying ? Math.max(0, (Date.now() + this.clockOffset - (msg.sentAt || Date.now())) / 1000) : 0);
-                if (!same) {
-                  if (typeof window.handleTrackClick === 'function') window.handleTrackClick(msg.track, [msg.track], 0, true);
-                  else if (typeof window.player.playTrack === 'function') window.player.playTrack(msg.track, false);
-                } else {
-                  if (msg.isPlaying && !window.player.isPlaying) { try { window.player.resume(); } catch (_) {} }
-                  else if (!msg.isPlaying && window.player.isPlaying) { try { window.player.pause(); } catch (_) {} }
-                  const curPos = (window.player.audio && window.player.audio.currentTime) || 0;
-                  if (Math.abs(curPos - target) > 1.2 && window.player.audio) {
-                    try { window.player.audio.currentTime = Math.max(0, target); } catch (_) {}
-                  }
-                }
-              }
+              this.applyGuestSync(msg, false);
             }
           });
-          conn.on('error', () => toast('Koneksi P2P ke Host terputus.'));
+          conn.on('error', () => {
+            this.setNetworkPill('Koneksi P2P terputus', false);
+            toast('Koneksi P2P ke Host terputus.');
+          });
         });
         peer.on('error', (err) => {
+          this.setNetworkPill('P2P tidak menemukan room', false);
           toast('P2P tidak menemukan Room ' + clean + ' (' + ((err && err.type) || 'offline') + ').');
         });
         return true;
