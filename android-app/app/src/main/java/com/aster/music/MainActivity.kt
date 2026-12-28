@@ -3183,8 +3183,8 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "0.4.4.4.4"
-        } catch (_: Exception) { "0.4.4.4.4" }
+            pi.versionName ?: "0.4.4.4.5"
+        } catch (_: Exception) { "0.4.4.4.5" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)

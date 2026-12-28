@@ -3415,8 +3415,18 @@ trackContextMenu.classList.add('active');
       document.getElementById('btnNpLyricsSmall')?.addEventListener('click', goLyrics);
       document.getElementById('btnNpMinimizeDeck')?.addEventListener('click', () => {
         const ov = document.getElementById('lyricsOverlay');
-        const deck = ov ? ov.querySelector('.lyrics-transport') : null;
-        if (deck) deck.classList.toggle('np-deck-min');
+        if (!ov) return;
+        // RT MINIMIZE FIX: target deck utama (yang punya transport controls), bukan transport mini header panggung
+        const deck = [...ov.querySelectorAll('.lyrics-transport')].find(d => d.querySelector('.lyrics-transport-controls'));
+        if (!deck) return;
+        const min = deck.classList.toggle('np-deck-min');
+        const btn = document.getElementById('btnNpMinimizeDeck');
+        if (btn) {
+          btn.textContent = min ? '+' : '−';
+          btn.title = min ? 'Tampilkan pemutar' : 'Perkecil pemutar';
+          btn.setAttribute('aria-label', btn.title);
+          btn.setAttribute('aria-expanded', String(!min));
+        }
       });
     } catch (_) {}
 

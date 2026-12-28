@@ -1,6 +1,6 @@
 # RushTune — Task & Daftar Animasi Mikro
 
-Versi kerja: **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96` · perubahan bab ini masih **uncommitted**.
+Versi kerja: **0.4.4.4.5** (`versionCode 19`) · basis commit `0d8f052` · rilis 0.4.4.4.4 sudah terbit, patch 0.4.4.4.5 untuk perbaikan tombol minimize deck lirik mobile.
 
 ## Status tugas
 
@@ -125,3 +125,13 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 - Semua APK: `versionCode 18`, `versionName 0.4.4.4.4`, `native-code` sesuai ABI, memuat `assets/fonts/MaterialSymbolsRounded.woff2` (148.460 byte), `assets/icons.js`, `assets/index.html` & `assets/web/index.html` (MD5 sama dengan `web-ui` di disk), `assets/styles.css` & `assets/web/styles.css` (MD5 sama), `assets/core/app.js` (1.072.146 byte), dan `librushtify.so` hasil rebuild.
 - GitHub Release: https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.4 (4 aset, state `uploaded`).
 - Push memakai kredensial GitHub CLI yang sudah login (config `%APPDATA%\GitHub CLI`); `.cargo/config.toml` tidak diikutkan ke commit.
+
+## Bab 0.4.4.4.5 — Perbaikan tombol hide/unhide (minimize) deck lirik mobile
+
+| # | Masalah | Status |
+|---|---------|--------|
+| 1 | Tombol minimize (`#btnNpMinimizeDeck`) tidak pernah mengecilkan deck lirik di mobile | ✅ Selesai — tombol dipindah dari transport mini header (`#lyricsStageMiniHeader`, tersembunyi di mode normal / menumpuk di mode Panggung) ke deck utama `.lyrics-transport`; handler di `web-ui/core/app.js` memilih deck yang punya `.lyrics-transport-controls` (bukan `querySelector` pertama), toggle `.np-deck-min`, ubah label `−` ↔ `+`, title/aria-label "Perkecil pemutar" ↔ "Tampilkan pemutar", `aria-expanded` |
+| 2 | Opsi like/dislike ("love dkk") di atas play di lirik mobile | ✅ Sudah dimatikan total di mobile (`.lyrics-overlay .lyrics-metrolist-bar { display: none !important; }`); diverifikasi computed `display: none` di 390×844 |
+| 3 | Deck minimized tetap lebar & tombol kecil | ✅ CSS `RT MINIMIZE DECK FIX`: deck utama dapat tombol pojok kanan atas (34px, 40px di pointer coarse); saat `.np-deck-min` hanya tersisa pill bulat di kanan bawah berisi tombol `+`; transport mini header Mode Panggung dibuat `position: static` di mobile agar tidak menumpuk deck |
+| 4 | Verifikasi browser pratinjau 8986 (mobile 390×844) | ✅ Lolos — tombol 38×38 px pojok deck, tidak menimpa tombol opsi (jarak ≥3 px); klik → deck 49×49 px hanya tombol `+` (controls/progress/tab/metrolist `display: none`), `aria-expanded=false`; klik lagi → deck 352×117 px pulih, `aria-expanded=true`; mode Panggung: transport mini header `position: static` di dalam header, tidak menumpuk deck |
+
