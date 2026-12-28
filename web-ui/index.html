@@ -3209,6 +3209,33 @@
               <button type="button" class="m3-back-btn" data-close-subpage aria-label="Kembali ke Pengaturan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg></button>
               <h3 class="m3-subpage-title">Penyimpanan &amp; Hemat Daya</h3>
             </div>
+
+          <!-- LOKASI UNDUHAN & FOLDER MUSIK LOKAL -->
+          <div class="settings-section-card">
+            <div class="settings-section-title">
+              <span>Lokasi Unduhan &amp; Folder Musik Lokal</span>
+            </div>
+            <div class="settings-grid-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+              <div class="settings-item-info">
+                <span class="settings-item-title">Lokasi Unduhan Musik</span>
+                <span class="settings-item-desc">Default di folder Musik / Home perangkat (Windows, Android, macOS, Linux)</span>
+              </div>
+              <input type="text" id="settingDownloadDir" class="select-dark" style="width:100%;padding:8px 12px;font-size:12.5px;" placeholder="Folder Music/RushTune">
+            </div>
+            <div class="settings-grid-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+              <div class="settings-item-info">
+                <span class="settings-item-title">Folder Musik Lokal (bisa lebih dari 1)</span>
+                <span class="settings-item-desc">Daftarkan beberapa folder berisi file MP3/FLAC/WAV/M4A/OGG lalu pindai semuanya sekaligus</span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" id="settingLocalFolderInput" class="select-dark" style="flex:1;min-width:180px;padding:8px 12px;font-size:12.5px;" placeholder="Path folder musik lokal (kosongkan untuk pilih folder)">
+                <button type="button" id="btnAddLocalFolder" class="action-btn">+ Tambah Folder</button>
+                <button type="button" id="btnScanAllLocalFolders" class="action-btn highlight">Scan Semua Folder</button>
+              </div>
+              <div id="settingLocalFoldersList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;"></div>
+            </div>
+          </div>
+
           <!-- 3. MANAJEMEN PENYIMPANAN & CACHE OFFLINE -->
 
           <div class="settings-section-card">

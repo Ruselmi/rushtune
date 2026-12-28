@@ -637,7 +637,89 @@
   }
   window.renderFavoritesCollageHub = renderFavoritesCollageHub;
 
+  function initStorageFoldersSettings() {
+    const dlInput = document.getElementById('settingDownloadDir');
+    const folderInput = document.getElementById('settingLocalFolderInput');
+    const addBtn = document.getElementById('btnAddLocalFolder');
+    const scanBtn = document.getElementById('btnScanAllLocalFolders');
+    const listEl = document.getElementById('settingLocalFoldersList');
+    if (!dlInput || dlInput.dataset.bound) return;
+    dlInput.dataset.bound = '1';
+
+    const ua = navigator.userAgent || '';
+    const defaultDl = /Android/i.test(ua)
+      ? '/storage/emulated/0/Music/RushTune'
+      : (/Win/i.test(ua) ? '%USERPROFILE%\\Music\\RushTune' : '~/Music/RushTune');
+    const DL_KEY = 'rushtune_download_dir';
+    const FOLDERS_KEY = 'rushtune_local_folders';
+    const loadFolders = () => {
+      try { const a = JSON.parse(localStorage.getItem(FOLDERS_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+    };
+    const saveFolders = (a) => {
+      try { localStorage.setItem(FOLDERS_KEY, JSON.stringify(a)); } catch (_) {}
+    };
+
+    dlInput.value = localStorage.getItem(DL_KEY) || defaultDl;
+    dlInput.addEventListener('change', () => {
+      const v = dlInput.value.trim() || defaultDl;
+      dlInput.value = v;
+      try { localStorage.setItem(DL_KEY, v); } catch (_) {}
+      toast('Lokasi unduhan musik disimpan: ' + v);
+    });
+
+    const renderList = () => {
+      if (!listEl) return;
+      const arr = loadFolders();
+      listEl.innerHTML = '';
+      if (!arr.length) {
+        listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Belum ada folder musik lokal terdaftar.</div>';
+        return;
+      }
+      arr.forEach((f, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'filter-chip active';
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;';
+        chip.innerHTML = `<span>${esc(f.path || f.name || '')}</span><button type="button" aria-label="Hapus folder" style="background:none;border:0;color:inherit;cursor:pointer;font-size:14px;line-height:1;">&times;</button>`;
+        chip.querySelector('button')?.addEventListener('click', () => {
+          const next = loadFolders();
+          next.splice(idx, 1);
+          saveFolders(next);
+          renderList();
+        });
+        listEl.appendChild(chip);
+      });
+    };
+    renderList();
+
+    addBtn?.addEventListener('click', () => {
+      const raw = (folderInput && folderInput.value || '').trim();
+      if (!raw) {
+        document.getElementById('localFolderInput')?.click();
+        return;
+      }
+      const next = loadFolders().filter(x => (x.path || x.name) !== raw);
+      next.unshift({ name: raw.split(/[\\/]/).pop() || raw, path: raw, count: 0, addedAt: Date.now() });
+      saveFolders(next.slice(0, 30));
+      folderInput.value = '';
+      renderList();
+      toast('Folder musik lokal ditambahkan.');
+    });
+
+    scanBtn?.addEventListener('click', () => {
+      const count = loadFolders().length;
+      if (typeof window.switchView === 'function') window.switchView('local');
+      if (count === 0) {
+        document.getElementById('localFolderInput')?.click();
+        toast('Pilih folder musik untuk mulai memindai.');
+      } else {
+        toast(`Memindai ${count} folder musik lokal...`);
+        document.getElementById('localFolderInput')?.click();
+      }
+    });
+  }
+
   function initLibraryEnhancer() {
+    initStorageFoldersSettings();
     const viewFav = document.getElementById('view-favorites');
     if (!viewFav || document.getElementById('libraryEnhancerBar')) return;
     const bar = document.createElement('div');
@@ -650,6 +732,7 @@
         '<button type="button" class="filter-chip" data-lib-filter="top">Top Played</button>' +
         '<button type="button" class="filter-chip" data-lib-filter="recent">Baru Ditambahkan</button>' +
         '<button type="button" class="filter-chip" data-lib-filter="pinned">Disematkan</button>' +
+        '<button type="button" class="filter-chip" data-lib-filter="local">Lokal</button>' +
       '</div>' +
       '<select id="libSortSelect" class="select-dark" aria-label="Urutkan koleksi" style="width:155px;padding:6px 10px;font-size:12px;">' +
         '<option value="recent">Terbaru</option>' +
@@ -758,6 +841,10 @@
       const chip = e.target.closest('[data-lib-filter]');
       if (!chip) return;
       curFilter = chip.getAttribute('data-lib-filter');
+      if (curFilter === 'local') {
+        if (typeof window.switchView === 'function') window.switchView('local');
+        return;
+      }
       bar.querySelectorAll('[data-lib-filter]').forEach(c => c.classList.toggle('active', c === chip));
       renderAutoList();
     });
