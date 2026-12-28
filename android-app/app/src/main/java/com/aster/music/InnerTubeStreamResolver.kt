@@ -306,11 +306,35 @@ class InnerTubeStreamResolver(private val context: Context) {
                 val c = Candidate(url, itag, mime, bitrate, durationSec, spec.name)
                 if (best == null || score(c, quality, preferAac) > score(best, quality, preferAac)) best = c
             }
+            if (best != null && !probeStreamReachable(best.url, spec.userAgent)) {
+                Log.w(TAG, "Stream HTTP 403/unreachable from ${spec.name} ($vid), skipping candidate")
+                return null
+            }
             return best
         } catch (_: Throwable) {
             return null
         } finally {
             conn.disconnect()
+        }
+    }
+
+    private fun probeStreamReachable(url: String, userAgent: String): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 1500
+                readTimeout = 1500
+                setRequestProperty("Range", "bytes=0-0")
+                if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
+            }
+            val code = conn.responseCode
+            code == 200 || code == 206
+        } catch (_: Throwable) {
+            false
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -365,7 +389,7 @@ class InnerTubeStreamResolver(private val context: Context) {
         }
         val idx = order.indexOf(c.itag)
         val rank = if (idx >= 0) (1000 - idx * 140).toDouble() else 200.0
-        return rank + (c.bitrate / 1000).coerceAtMost(320) * 0.15 + if (c.client == "VISIONOS" || c.client == "IOS") 20.0 else 0.0
+        return rank + (c.bitrate / 1000).coerceAtMost(320) * 0.15 + if (c.client == "ANDROID_VR") 25.0 else 0.0
     }
 
     private fun isDirectAudioHost(url: String): Boolean {

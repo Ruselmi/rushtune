@@ -4,7 +4,6 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
-using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -35,6 +34,11 @@ namespace RushTune
 
     public class InstallerForm : Form
     {
+        private static readonly string[] DESKTOP_PKG_URLS = new string[] {
+            "https://github.com/Ruselmi/rushtune/releases/latest/download/RushTune-Windows-Desktop.zip",
+            "https://github.com/Ruselmi/rushtune/releases/download/v0.4/RushTune-Windows-Desktop.zip"
+        };
+
         private Label lblTitle;
         private Label lblSubtitle;
         private Label lblLang;
@@ -50,6 +54,7 @@ namespace RushTune
         private Panel panelHeader;
 
         private string installDir;
+        private bool isUpdateMode = false;
         private bool isInstalling = false;
         private bool isCompleted = false;
 
@@ -62,7 +67,11 @@ namespace RushTune
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls;
 
-            this.Text = "Instalasi RushTune v0.4";
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            installDir = Path.Combine(localAppData, "Programs", "RushTune");
+            isUpdateMode = File.Exists(Path.Combine(installDir, "RushTune.exe"));
+
+            this.Text = isUpdateMode ? "Pembaruan RushTune" : "Instalasi RushTune";
             this.Size = new Size(540, 490);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -71,9 +80,6 @@ namespace RushTune
             this.BackColor = Color.FromArgb(13, 14, 21);
             this.ForeColor = Color.White;
             this.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
-
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            installDir = Path.Combine(localAppData, "Programs", "RushTune");
 
             InitUI();
         }
@@ -86,24 +92,25 @@ namespace RushTune
             panelHeader.BackColor = Color.FromArgb(20, 22, 34);
 
             lblTitle = new Label();
-            lblTitle.Text = "RUSHTUNE v0.4";
+            lblTitle.Text = isUpdateMode ? "PERBARUI RUSHTUNE" : "RUSHTUNE v0.4";
             lblTitle.Font = new Font("Segoe UI", 16F, FontStyle.Bold);
             lblTitle.ForeColor = Color.FromArgb(85, 242, 147);
             lblTitle.AutoSize = true;
             lblTitle.Location = new Point(24, 16);
 
             lblSubtitle = new Label();
-            lblSubtitle.Text = "Pemutar Musik Modern (100% Rust Core + AMLL Lyrics + stems.cpp AI)";
+            lblSubtitle.Text = isUpdateMode
+                ? "RushTune sudah terpasang — perbarui ke versi terbaru dari GitHub Releases"
+                : "Web Installer Ringan (unduh Tauri v2 + Rust Core terbaru dari GitHub)";
             lblSubtitle.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
             lblSubtitle.ForeColor = Color.FromArgb(148, 163, 184);
             lblSubtitle.AutoSize = true;
-            lblSubtitle.Location = new Point(25, 49);
+            lblSubtitle.Location = new Point(25, 50);
 
             panelHeader.Controls.Add(lblTitle);
             panelHeader.Controls.Add(lblSubtitle);
             this.Controls.Add(panelHeader);
 
-            // Language
             lblLang = new Label();
             lblLang.Text = "Bahasa Antarmuka (25 Bahasa):";
             lblLang.Location = new Point(26, 108);
@@ -148,7 +155,6 @@ namespace RushTune
             cmbLang.SelectedIndex = 0;
             this.Controls.Add(cmbLang);
 
-            // Country
             lblCountry = new Label();
             lblCountry.Text = "Negara / Wilayah Konten (50 Negara):";
             lblCountry.Location = new Point(26, 168);
@@ -218,7 +224,6 @@ namespace RushTune
             cmbCountry.SelectedIndex = 0;
             this.Controls.Add(cmbCountry);
 
-            // AI model download
             chkDownloadAi = new CheckBox();
             chkDownloadAi.Text = "Unduh Model AI Pemisah Suara (stems.cpp GGUF) sekalian";
             chkDownloadAi.Checked = false;
@@ -255,11 +260,12 @@ namespace RushTune
             cmbAiModel.SelectedIndex = 0;
             this.Controls.Add(cmbAiModel);
 
-            // Status
             lblStatus = new Label();
-            lblStatus.Text = "Siap dipasang ke: " + installDir;
-            lblStatus.Location = new Point(28, 304);
-            lblStatus.Size = new Size(468, 36);
+            lblStatus.Text = isUpdateMode
+                ? "Siap memperbarui RushTune di: " + installDir + " (data lagu & akun tetap aman)"
+                : "Siap memasang RushTune ke: " + installDir;
+            lblStatus.Location = new Point(28, 302);
+            lblStatus.Size = new Size(468, 38);
             lblStatus.ForeColor = Color.FromArgb(203, 213, 225);
             this.Controls.Add(lblStatus);
 
@@ -280,9 +286,9 @@ namespace RushTune
             this.Controls.Add(chkLaunch);
 
             btnAction = new Button();
-            btnAction.Text = "Pasang Sekarang";
-            btnAction.Location = new Point(346, 382);
-            btnAction.Size = new Size(150, 38);
+            btnAction.Text = isUpdateMode ? "Perbarui Sekarang" : "Pasang Sekarang";
+            btnAction.Location = new Point(336, 382);
+            btnAction.Size = new Size(160, 38);
             btnAction.FlatStyle = FlatStyle.Flat;
             btnAction.FlatAppearance.BorderSize = 0;
             btnAction.BackColor = Color.FromArgb(85, 242, 147);
@@ -320,7 +326,7 @@ namespace RushTune
                 chkDownloadAi.Enabled = false;
                 cmbAiModel.Enabled = false;
                 btnAction.Enabled = false;
-                btnAction.Text = "Memasang...";
+                btnAction.Text = isUpdateMode ? "Memperbarui..." : "Memasang...";
                 btnAction.BackColor = Color.FromArgb(30, 41, 59);
                 btnAction.ForeColor = Color.FromArgb(148, 163, 184);
 
@@ -342,38 +348,83 @@ namespace RushTune
             progressBar.Value = Math.Min(100, Math.Max(0, progress));
         }
 
-        private void ExtractPayloadWithOverwrite(string targetDir)
+        private bool DownloadFileWithProgress(string[] urls, string outFile, string label, int pctStart, int pctEnd, out string errMsg)
         {
-            Assembly asm = Assembly.GetExecutingAssembly();
-            using (Stream resStream = asm.GetManifestResourceStream("Payload"))
+            errMsg = "";
+            string partFile = outFile + ".part";
+            foreach (string url in urls)
             {
-                if (resStream == null)
-                    throw new Exception("Sumber daya paket instalasi (Payload) tidak ditemukan!");
-
-                string tempZip = Path.Combine(Path.GetTempPath(), "rushtune_payload_" + Guid.NewGuid().ToString("N") + ".zip");
-                using (FileStream fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write))
+                if (string.IsNullOrEmpty(url)) continue;
+                try
                 {
-                    resStream.CopyTo(fs);
-                }
+                    if (File.Exists(partFile)) File.Delete(partFile);
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                    req.UserAgent = "RushTune-WebSetup/0.4";
+                    req.Timeout = 30000;
+                    req.ReadWriteTimeout = 120000;
+                    req.AllowAutoRedirect = true;
 
-                using (ZipArchive archive = ZipFile.OpenRead(tempZip))
-                {
-                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    using (Stream stream = resp.GetResponseStream())
+                    using (FileStream fs = new FileStream(partFile, FileMode.Create, FileAccess.Write))
                     {
-                        string destPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
-                        if (!destPath.StartsWith(Path.GetFullPath(targetDir), StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        if (string.IsNullOrEmpty(entry.Name))
+                        long total = resp.ContentLength;
+                        long received = 0;
+                        byte[] buf = new byte[32768];
+                        int read;
+                        int lastPct = -1;
+                        while ((read = stream.Read(buf, 0, buf.Length)) > 0)
                         {
-                            Directory.CreateDirectory(destPath);
-                            continue;
+                            fs.Write(buf, 0, read);
+                            received += read;
+                            int pct = total > 0 ? (int)(pctStart + (received * (pctEnd - pctStart) / total)) : (pctStart + pctEnd) / 2;
+                            if (pct != lastPct)
+                            {
+                                lastPct = pct;
+                                double mb = received / (1024.0 * 1024.0);
+                                double totMb = total > 0 ? total / (1024.0 * 1024.0) : 0;
+                                string msg = totMb > 0
+                                    ? string.Format("Mengunduh {0}: {1:0.0} / {2:0.0} MB ({3}%)", label, mb, totMb, (int)(received * 100 / total))
+                                    : string.Format("Mengunduh {0}: {1:0.0} MB...", label, mb);
+                                SetStatus(msg, pct);
+                            }
                         }
-                        string dir = Path.GetDirectoryName(destPath);
-                        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-                        entry.ExtractToFile(destPath, true);
                     }
+
+                    if (File.Exists(outFile)) File.Delete(outFile);
+                    File.Move(partFile, outFile);
+                    return true;
                 }
-                try { File.Delete(tempZip); } catch { }
+                catch (Exception ex)
+                {
+                    errMsg = ex.Message;
+                    try { if (File.Exists(partFile)) File.Delete(partFile); } catch { }
+                }
+            }
+            return false;
+        }
+
+        private void ExtractZipWithOverwrite(string zipPath, string targetDir)
+        {
+            using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    string destPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
+                    if (!destPath.StartsWith(Path.GetFullPath(targetDir), StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (string.IsNullOrEmpty(entry.Name))
+                    {
+                        Directory.CreateDirectory(destPath);
+                        continue;
+                    }
+                    // Never overwrite user database on update
+                    if (entry.Name.Equals("rushtify.db", StringComparison.OrdinalIgnoreCase) && File.Exists(destPath))
+                        continue;
+                    string dir = Path.GetDirectoryName(destPath);
+                    if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                    entry.ExtractToFile(destPath, true);
+                }
             }
         }
 
@@ -410,76 +461,18 @@ namespace RushTune
             Thread.Sleep(300);
         }
 
-        private bool DownloadAiModel(AiModelItem model, out string errMsg)
-        {
-            errMsg = "";
-            string modelsDir = Path.Combine(installDir, "downloads", "stems_models");
-            Directory.CreateDirectory(modelsDir);
-            string outFile = Path.Combine(modelsDir, model.FileName);
-            string partFile = outFile + ".part";
-
-            string[] urls = string.IsNullOrEmpty(model.FallbackUrl)
-                ? new string[] { model.PrimaryUrl }
-                : new string[] { model.PrimaryUrl, model.FallbackUrl };
-
-            foreach (string url in urls)
-            {
-                try
-                {
-                    if (File.Exists(partFile)) File.Delete(partFile);
-                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
-                    req.UserAgent = "RushTune-Setup/0.4";
-                    req.Timeout = 30000;
-                    req.ReadWriteTimeout = 120000;
-                    req.AllowAutoRedirect = true;
-
-                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-                    using (Stream stream = resp.GetResponseStream())
-                    using (FileStream fs = new FileStream(partFile, FileMode.Create, FileAccess.Write))
-                    {
-                        long total = resp.ContentLength;
-                        long received = 0;
-                        byte[] buf = new byte[32768];
-                        int read;
-                        int lastPct = -1;
-                        while ((read = stream.Read(buf, 0, buf.Length)) > 0)
-                        {
-                            fs.Write(buf, 0, read);
-                            received += read;
-                            int pct = total > 0 ? (int)(65 + (received * 28 / total)) : 75;
-                            if (pct != lastPct)
-                            {
-                                lastPct = pct;
-                                double mb = received / (1024.0 * 1024.0);
-                                double totMb = total > 0 ? total / (1024.0 * 1024.0) : 0;
-                                string msg = totMb > 0
-                                    ? string.Format("Mengunduh {0}: {1:0.0} / {2:0.0} MB...", model.FileName, mb, totMb)
-                                    : string.Format("Mengunduh {0}: {1:0.0} MB...", model.FileName, mb);
-                                SetStatus(msg, pct);
-                            }
-                        }
-                    }
-
-                    if (File.Exists(outFile)) File.Delete(outFile);
-                    File.Move(partFile, outFile);
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    errMsg = ex.Message;
-                    try { if (File.Exists(partFile)) File.Delete(partFile); } catch { }
-                }
-            }
-            return false;
-        }
-
         public void RunSilentInstall()
         {
             try
             {
                 KillOldProcesses();
                 if (!Directory.Exists(installDir)) Directory.CreateDirectory(installDir);
-                ExtractPayloadWithOverwrite(installDir);
+                string tempZip = Path.Combine(Path.GetTempPath(), "rushtune_desktop_latest.zip");
+                string err;
+                if (!DownloadFileWithProgress(DESKTOP_PKG_URLS, tempZip, "RushTune Desktop", 10, 80, out err))
+                    throw new Exception("Gagal mengunduh paket dari GitHub: " + err);
+                ExtractZipWithOverwrite(tempZip, installDir);
+                try { File.Delete(tempZip); } catch { }
                 WriteSetupPrefs();
 
                 string targetExe = Path.Combine(installDir, "RushTune.exe");
@@ -497,24 +490,35 @@ namespace RushTune
 
         private void DoInstall()
         {
+            string tempZip = Path.Combine(Path.GetTempPath(), "rushtune_desktop_latest.zip");
             try
             {
-                SetStatus("Menghentikan proses RushTune lama...", 12);
+                SetStatus("Menghentikan proses RushTune lama...", 6);
                 KillOldProcesses();
 
-                SetStatus("Menyiapkan folder instalasi...", 22);
+                SetStatus("Menyiapkan folder instalasi...", 10);
                 if (!Directory.Exists(installDir)) Directory.CreateDirectory(installDir);
 
-                SetStatus("Mengekstrak file aplikasi & mesin Rust v0.4...", 40);
-                ExtractPayloadWithOverwrite(installDir);
+                SetStatus("Menghubungi GitHub Releases...", 12);
+                string dlErr;
+                if (!DownloadFileWithProgress(DESKTOP_PKG_URLS, tempZip, "RushTune Desktop", 12, 58, out dlErr))
+                {
+                    throw new Exception("Gagal mengunduh dari GitHub: " + dlErr);
+                }
+
+                SetStatus("Mengekstrak Tauri v2 & mesin Rust terbaru...", 60);
+                ExtractZipWithOverwrite(tempZip, installDir);
+                try { File.Delete(tempZip); } catch { }
                 WriteSetupPrefs();
 
                 string aiNote = "";
                 if (downloadAi && selectedAi != null)
                 {
-                    SetStatus("Mengunduh model AI " + selectedAi.FileName + "...", 65);
+                    string modelsDir = Path.Combine(installDir, "downloads", "stems_models");
+                    Directory.CreateDirectory(modelsDir);
+                    string outFile = Path.Combine(modelsDir, selectedAi.FileName);
                     string aiErr;
-                    if (!DownloadAiModel(selectedAi, out aiErr))
+                    if (!DownloadFileWithProgress(new string[] { selectedAi.PrimaryUrl, selectedAi.FallbackUrl }, outFile, selectedAi.FileName, 64, 92, out aiErr))
                     {
                         aiNote = " (Catatan: unduh AI gagal: " + aiErr + " — bisa diunduh lagi di Pengaturan AI.)";
                     }
@@ -529,7 +533,10 @@ namespace RushTune
                 SetStatus("Mendaftarkan aplikasi ke Windows...", 97);
                 RegisterInWindows(targetExe, iconPath);
 
-                SetStatus("Instalasi selesai! RushTune v0.4 siap digunakan." + aiNote, 100);
+                string doneMsg = isUpdateMode
+                    ? "Pembaruan selesai! RushTune siap digunakan." + aiNote
+                    : "Instalasi selesai! RushTune siap digunakan." + aiNote;
+                SetStatus(doneMsg, 100);
                 this.Invoke(new Action(() => {
                     isInstalling = false;
                     isCompleted = true;
@@ -542,9 +549,10 @@ namespace RushTune
             }
             catch (Exception ex)
             {
+                try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
                 this.Invoke(new Action(() => {
                     isInstalling = false;
-                    lblStatus.Text = "Gagal memasang: " + ex.Message;
+                    lblStatus.Text = "Gagal: " + ex.Message;
                     lblStatus.ForeColor = Color.FromArgb(248, 113, 113);
                     btnAction.Text = "Tutup";
                     btnAction.Enabled = true;

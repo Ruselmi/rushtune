@@ -2699,8 +2699,8 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
             webView.pauseTimers()
         }
-        // WebView dihancurkan setelah masa tenggang; ExoPlayer + engine tetap hidup di :audio.
-        scheduleWebViewDestroy()
+        // Jangan hancurkan WebView saat pindah aplikasi agar posisi UI/tab tidak reset ke Home.
+        // ExoPlayer + engine tetap hidup di :audio.
     }
 
     override fun onTrimMemory(level: Int) {
@@ -2714,7 +2714,6 @@ class MainActivity : AppCompatActivity() {
                     webView.freeMemory()
                 }
             } catch (_: Exception) {}
-            if (level >= TRIM_MEMORY_UI_HIDDEN) destroyWebViewNow()
         }
     }
 
