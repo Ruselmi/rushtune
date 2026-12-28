@@ -3466,6 +3466,17 @@
 
             <div class="settings-section-card">
               <div class="settings-section-title">Opsi Pembaruan</div>
+              <div class="settings-grid-row" id="updaterChannelRow">
+                <div class="settings-item-info">
+                  <span class="settings-item-title">Varian APK Update (Signed / Unsigned)</span>
+                  <span class="settings-item-desc" id="updaterSigningStatus">Otomatis mengikuti tanda tangan aplikasi yang terpasang</span>
+                </div>
+                <select id="selectApkUpdateChannel" class="select-dark" style="width:190px;">
+                  <option value="auto">Otomatis (Sesuai App)</option>
+                  <option value="signed">Signed (Resmi)</option>
+                  <option value="unsigned">Unsigned (Bebas Sign)</option>
+                </select>
+              </div>
               <div class="settings-grid-row">
                 <div class="settings-item-info">
                   <span class="settings-item-title">Cek Pembaruan Otomatis</span>

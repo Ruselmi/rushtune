@@ -209,14 +209,30 @@
     refreshInfo() {
       const verEl = document.getElementById('updaterCurrentVersionLabel');
       const archEl = document.getElementById('updaterCurrentArchLabel');
+      const chRow = document.getElementById('updaterChannelRow');
+      const chSel = document.getElementById('selectApkUpdateChannel');
+      const chStatus = document.getElementById('updaterSigningStatus');
       if (window.AndroidApp && typeof window.AndroidApp.getAppVersionInfo === 'function') {
         try {
           const v = JSON.parse(window.AndroidApp.getAppVersionInfo());
           if (verEl) verEl.textContent = 'RushTune v' + (v.versionName || CURRENT_APP_VERSION);
           if (archEl) archEl.textContent = 'Android · Arsitektur: ' + (v.arch || 'arm64-v8a');
-          return;
         } catch (e) {}
+        if (chRow) chRow.style.display = '';
+        if (typeof window.AndroidApp.getApkSigningChannel === 'function') {
+          try {
+            const c = JSON.parse(window.AndroidApp.getApkSigningChannel());
+            if (chSel) chSel.value = c.preferred || 'auto';
+            if (chStatus) {
+              const detLbl = c.detected === 'signed' ? 'Signed Resmi' : 'Unsigned/Custom';
+              const effLbl = c.effective === 'signed' ? 'Signed' : 'Unsigned';
+              chStatus.textContent = `Terpasang: ${detLbl} · Unduh: ${effLbl}`;
+            }
+          } catch (e) {}
+        }
+        return;
       }
+      if (chRow) chRow.style.display = 'none';
       if (verEl) verEl.textContent = 'RushTune v' + CURRENT_APP_VERSION;
       if (archEl) archEl.textContent = 'Windows / Web · x64';
     },
@@ -276,6 +292,23 @@
 
   const btnCheck = document.getElementById('btnCheckGitHubUpdate');
   if (btnCheck) btnCheck.addEventListener('click', () => RushTuneUpdater.check(true));
+  const selChannel = document.getElementById('selectApkUpdateChannel');
+  if (selChannel) {
+    selChannel.addEventListener('change', (e) => {
+      const val = e.target.value || 'auto';
+      if (window.AndroidApp && typeof window.AndroidApp.setApkUpdateChannel === 'function') {
+        try { window.AndroidApp.setApkUpdateChannel(val); } catch (_) {}
+      }
+      RushTuneUpdater.refreshInfo();
+      if (typeof showToast === 'function') {
+        const msg = val === 'auto'
+          ? 'Kanal update: Otomatis mengikuti tanda tangan app'
+          : `Kanal update diubah ke ${val === 'signed' ? 'Signed Resmi' : 'Unsigned'} (uninstall 1× jika beda tanda tangan)`;
+        showToast(msg, 4000);
+      }
+      RushTuneUpdater.check(true);
+    });
+  }
   const btnInstall = document.getElementById('btnInstallGitHubUpdate');
   if (btnInstall) btnInstall.addEventListener('click', () => RushTuneUpdater.install());
   const btnLog = document.getElementById('btnToggleUpdaterChangelog');

@@ -3030,6 +3030,73 @@ class MainActivity : AppCompatActivity() {
             }.toString()
         }
 
+        private val OFFICIAL_SIGNING_SHA256 = "f53192c4d06a6d77d4f14150a40ebc0b3c6a768273fcebdd788e1cd79c6dfda8"
+
+        private fun installedSigningSha256(): String {
+            return try {
+                val sigBytes: ByteArray? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    val pi = packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+                    val si = pi.signingInfo
+                    if (si != null) {
+                        val certs = if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+                        certs?.firstOrNull()?.toByteArray()
+                    } else null
+                } else {
+                    @Suppress("DEPRECATION")
+                    val pi = packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_SIGNATURES)
+                    @Suppress("DEPRECATION")
+                    pi.signatures?.firstOrNull()?.toByteArray()
+                }
+                if (sigBytes == null || sigBytes.isEmpty()) return ""
+                val digest = java.security.MessageDigest.getInstance("SHA-256").digest(sigBytes)
+                digest.joinToString("") { "%02x".format(it) }
+            } catch (_: Throwable) { "" }
+        }
+
+        private fun detectedApkChannel(): String {
+            val sha = installedSigningSha256()
+            return if (sha.equals(OFFICIAL_SIGNING_SHA256, ignoreCase = true)) "signed" else "unsigned"
+        }
+
+        private fun preferredApkChannel(): String {
+            val raw = getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                .getString("apk_update_channel", "auto") ?: "auto"
+            return if (raw == "signed" || raw == "unsigned") raw else "auto"
+        }
+
+        private fun effectiveApkChannel(): String {
+            val pref = preferredApkChannel()
+            return if (pref == "signed" || pref == "unsigned") pref else detectedApkChannel()
+        }
+
+        @JavascriptInterface
+        fun getApkSigningChannel(): String {
+            val det = detectedApkChannel()
+            val pref = preferredApkChannel()
+            val eff = if (pref == "signed" || pref == "unsigned") pref else det
+            return JSONObject().apply {
+                put("detected", det)
+                put("preferred", pref)
+                put("effective", eff)
+                put("sha256", installedSigningSha256())
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun setApkUpdateChannel(channel: String) {
+            val norm = when (channel.lowercase()) {
+                "signed" -> "signed"
+                "unsigned" -> "unsigned"
+                else -> "auto"
+            }
+            getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("apk_update_channel", norm)
+                .remove("gh_update_cache_json")
+                .remove("gh_update_last_check")
+                .apply()
+        }
+
         @JavascriptInterface
         fun checkGitHubUpdate(forceRefresh: Boolean) {
             Thread {
@@ -3071,29 +3138,51 @@ class MainActivity : AppCompatActivity() {
                     val rel = JSONObject(body)
                     val tag = rel.optString("tag_name", currentVer)
                     val latestVer = tag.removePrefix("v").removePrefix("V")
+                    val detectedChannel = detectedApkChannel()
+                    val channel = effectiveApkChannel()
                     val assets = rel.optJSONArray("assets") ?: JSONArray()
                     var matchedUrl = ""
                     var matchedName = ""
                     var matchedSize = 0L
+                    var archFallbackUrl = ""
+                    var archFallbackName = ""
+                    var archFallbackSize = 0L
                     var fallbackUrl = ""
                     var fallbackName = ""
                     var fallbackSize = 0L
                     for (i in 0 until assets.length()) {
                         val a = assets.optJSONObject(i) ?: continue
                         val name = a.optString("name", "")
-                        if (!name.lowercase().endsWith(".apk")) continue
+                        val lower = name.lowercase()
+                        if (!lower.endsWith(".apk")) continue
                         val dl = a.optString("browser_download_url", "")
                         val sz = a.optLong("size", 0L)
                         if (fallbackUrl.isEmpty()) {
                             fallbackUrl = dl; fallbackName = name; fallbackSize = sz
                         }
-                        if (name.contains(arch, ignoreCase = true)) {
+                        if (!lower.contains(arch.lowercase())) continue
+                        val isUnsigned = lower.contains("-unsigned")
+                        val isSigned = lower.contains("-signed")
+                        if (channel == "unsigned" && isUnsigned) {
                             matchedUrl = dl; matchedName = name; matchedSize = sz
                             break
                         }
+                        if (channel == "signed" && isSigned) {
+                            matchedUrl = dl; matchedName = name; matchedSize = sz
+                            break
+                        }
+                        if (channel == "signed" && !isUnsigned && archFallbackUrl.isEmpty()) {
+                            archFallbackUrl = dl; archFallbackName = name; archFallbackSize = sz
+                        } else if (archFallbackUrl.isEmpty()) {
+                            archFallbackUrl = dl; archFallbackName = name; archFallbackSize = sz
+                        }
                     }
                     if (matchedUrl.isEmpty()) {
-                        matchedUrl = fallbackUrl; matchedName = fallbackName; matchedSize = fallbackSize
+                        if (archFallbackUrl.isNotEmpty()) {
+                            matchedUrl = archFallbackUrl; matchedName = archFallbackName; matchedSize = archFallbackSize
+                        } else {
+                            matchedUrl = fallbackUrl; matchedName = fallbackName; matchedSize = fallbackSize
+                        }
                     }
                     val hasUpdate = compareSemver(latestVer, currentVer) > 0
                     out.put("ok", true)
@@ -3102,6 +3191,8 @@ class MainActivity : AppCompatActivity() {
                     out.put("latestVersion", latestVer)
                     out.put("tagName", tag)
                     out.put("arch", arch)
+                    out.put("channel", channel)
+                    out.put("detectedChannel", detectedChannel)
                     out.put("releaseNotes", rel.optString("body", ""))
                     out.put("publishedAt", rel.optString("published_at", ""))
                     out.put("htmlUrl", rel.optString("html_url", "https://github.com/Ruselmi/rushtune/releases/latest"))
@@ -3131,8 +3222,11 @@ class MainActivity : AppCompatActivity() {
                             loc.substringAfter("/tag/").substringBefore("?").trim()
                         } else ""
                         if (tag.isNotBlank()) {
+                            val detectedChannel = detectedApkChannel()
+                            val channel = effectiveApkChannel()
+                            val suffix = if (channel == "unsigned") "-unsigned" else "-signed"
                             val latestVer = tag.removePrefix("v").removePrefix("V")
-                            val assetName = if (arch == "arm64-v8a") "RushTune-Android-64bit-arm64-v8a.apk" else "RushTune-Android-32bit-armeabi-v7a.apk"
+                            val assetName = if (arch == "arm64-v8a") "RushTune-Android-64bit-arm64-v8a${suffix}.apk" else "RushTune-Android-32bit-armeabi-v7a${suffix}.apk"
                             val dlUrl = "https://github.com/Ruselmi/rushtune/releases/download/$tag/$assetName"
                             out.put("ok", true)
                             out.put("hasUpdate", compareSemver(latestVer, currentVer) > 0)
@@ -3140,6 +3234,8 @@ class MainActivity : AppCompatActivity() {
                             out.put("latestVersion", latestVer)
                             out.put("tagName", tag)
                             out.put("arch", arch)
+                            out.put("channel", channel)
+                            out.put("detectedChannel", detectedChannel)
                             out.put("releaseNotes", "Info diambil melalui redirect GitHub (API sedang dibatasi).")
                             out.put("htmlUrl", "https://github.com/Ruselmi/rushtune/releases/tag/$tag")
                             out.put("downloadUrl", dlUrl)
