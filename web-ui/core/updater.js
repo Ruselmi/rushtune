@@ -146,7 +146,8 @@
       return;
     }
     if (installBtn) installBtn.textContent = 'Unduh & Pasang Pembaruan';
-    if (info.hasUpdate) {
+    const isActuallyNewer = !!(info.hasUpdate && info.latestVersion && compareSemver(info.latestVersion, info.currentVersion || CURRENT_APP_VERSION) > 0);
+    if (isActuallyNewer) {
       const sizeMb = info.assetSize ? (' · ' + (info.assetSize / (1024 * 1024)).toFixed(1) + ' MB') : '';
       if (statusTitle) statusTitle.textContent = 'Versi baru tersedia: v' + info.latestVersion;
       if (statusDesc) statusDesc.textContent = 'Asset: ' + (info.assetName || info.tagName) + sizeMb;

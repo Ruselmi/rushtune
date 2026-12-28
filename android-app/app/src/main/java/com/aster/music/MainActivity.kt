@@ -3290,6 +3290,14 @@ class MainActivity : AppCompatActivity() {
             }
             Thread {
                 try {
+                    // Ekstrak versi dari URL rilis (/releases/download/vX.Y.Z/...), bukan nama file APK
+                    val urlVerMatch = Regex("/releases/download/v?([0-9]+(?:\\.[0-9]+)+)/").find(downloadUrl)
+                    val targetVer = urlVerMatch?.groupValues?.getOrNull(1) ?: ""
+                    val curVerNow = currentVersionName()
+                    if (targetVer.isNotBlank() && compareSemver(targetVer, curVerNow) <= 0) {
+                        postProgress(100, "ready", "Versi terbaru (v$curVerNow) sudah terpasang.")
+                        return@Thread
+                    }
                     postProgress(0, "downloading", "Menghubungkan ke server GitHub...")
                     val dir = java.io.File(cacheDir, "updates").apply { mkdirs() }
                     // Simpan hanya 1 file update: hapus semua file APK lama sebelum mengunduh yang baru
@@ -3330,10 +3338,9 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     conn.disconnect()
-                    // Catat versi update agar APK otomatis dihapus saat aplikasi selesai diperbarui
+                    // Catat versi update dari URL rilis agar APK otomatis dihapus saat aplikasi selesai diperbarui
                     try {
-                        val verMatch = Regex("v?(\\d+\\.\\d+(?:\\.\\d+)*)").find(safeName)
-                        val pendingVer = verMatch?.groupValues?.getOrNull(1) ?: ""
+                        val pendingVer = urlVerMatch?.groupValues?.getOrNull(1) ?: ""
                         getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
                             .edit()
                             .putString("pending_update_version", pendingVer.ifBlank { "pending" })
