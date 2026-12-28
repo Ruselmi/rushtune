@@ -1466,8 +1466,14 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 return;
             }
 
-            match state
-                .downloader
+            let custom_dir = params
+                .get("download_dir")
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty() && !s.contains('%') && !s.starts_with('~'));
+            let temp_dl = custom_dir.map(downloader::Downloader::new);
+            let active_dl = temp_dl.as_ref().unwrap_or(&state.downloader);
+
+            match active_dl
                 .download_stream(
                     &state.stream_client,
                     Some(&state.lyrics),

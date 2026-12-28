@@ -78,15 +78,69 @@ impl Downloader {
     }
 
     pub fn list_downloads(&self) -> Vec<DownloadedTrack> {
+        let mut list: Vec<DownloadedTrack> = Vec::new();
         let meta_file = self.downloads_dir.join("metadata.json");
         if meta_file.exists() {
             if let Ok(content) = fs::read_to_string(&meta_file) {
-                if let Ok(list) = serde_json::from_str::<Vec<DownloadedTrack>>(&content) {
-                    return list;
+                if let Ok(parsed) = serde_json::from_str::<Vec<DownloadedTrack>>(&content) {
+                    list = parsed;
                 }
             }
         }
-        Vec::new()
+        // Fallback: pindai file audio langsung di folder unduhan bila metadata.json kosong/belum sinkron
+        let mut known_files: std::collections::HashSet<String> =
+            list.iter().map(|t| t.file_name.to_lowercase()).collect();
+        if let Ok(entries) = fs::read_dir(&self.downloads_dir) {
+            let mut added = false;
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_file() {
+                    continue;
+                }
+                let ext = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                if !matches!(ext.as_str(), "webm" | "mp3" | "m4a" | "flac" | "ogg" | "wav" | "opus") {
+                    continue;
+                }
+                let fname = match path.file_name().and_then(|n| n.to_str()) {
+                    Some(n) => n.to_string(),
+                    None => continue,
+                };
+                if known_files.contains(&fname.to_lowercase()) {
+                    continue;
+                }
+                let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(&fname);
+                let (artist, title) = match stem.split_once(" - ") {
+                    Some((a, t)) => (a.trim().to_string(), t.trim().to_string()),
+                    None => ("Musik Unduhan".to_string(), stem.trim().to_string()),
+                };
+                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                let lrc_name = format!("{}.lrc", stem);
+                let has_lyrics = self.downloads_dir.join(&lrc_name).exists();
+                let id = format!("local_{}", fname.chars().filter(|c| c.is_alphanumeric()).take(16).collect::<String>());
+                known_files.insert(fname.to_lowercase());
+                list.push(DownloadedTrack {
+                    id,
+                    title,
+                    artist,
+                    duration: String::new(),
+                    thumbnail: String::new(),
+                    file_name: fname,
+                    file_size: size,
+                    download_date: "Offline".to_string(),
+                    has_lyrics,
+                    lyrics_file: if has_lyrics { Some(lrc_name) } else { None },
+                });
+                added = true;
+            }
+            if added {
+                self.save_metadata(&list);
+            }
+        }
+        list
     }
 
     pub fn save_metadata(&self, list: &[DownloadedTrack]) {
