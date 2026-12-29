@@ -325,3 +325,5 @@ Verifikasi: hash `web-ui/<f>` == `assets/<f>` == `assets/web/<f>` untuk semua fi
   kualitas seluler terpisah, tambahkan `copyIf("cellularQuality")` di `AudioEngineConfig.kt`.
 - **Belum diverifikasi**: perilaku nyata offload, silent retry 403, dan Neural BWE di perangkat
   (`59I78HNV4LIBX8HA`) — butuh build release + uji ADB.
+
+- **[2026-12-29] Freecode (rilis 0.4.4.4.6)** - Build 4 APK v0.4.4.4.6 (versionCode 20) setelah `exitVideoFullscreen()` memperbaiki error Kotlin `onHideCustomView`; `librushtify.so` arm64 13.653.192 B + armv7 10.224.928 B (dengan route DLNA); percakapan paralel sempat menambah blok `.lbg-pill` ke `styles.css` (08:55:54) sehingga dilakukan rebuild incremental 12 dtk. Terverifikasi: versionCode 20/versionName 0.4.4.4.6, native-code sesuai ABI, sertifikat signed `f53192c4…dfda8` / unsigned `e9874de4…55010b2d`, apksigner `Verifies`, asset `assets/web/*` & `.so` cocok MD5. Commit `6db72ba` di-push ke `origin/main`; GitHub Release https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.6 (4 aset `uploaded`). Belum diuji di HP fisik (ADB belum mendeteksi `59I78HNV4LIBX8HA`).

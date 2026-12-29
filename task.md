@@ -166,6 +166,7 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 - Catatan: HP target `59I78HNV4LIBX8HA` belum terdeteksi ADB — uji perangkat nyata belum dilakukan; backend Rust tidak berjalan di pratinjau statis 8986.
 
 ### Hasil build & rilis v0.4.4.4.6
+- GitHub Release: https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.6 (4 aset, state `uploaded`, `isDraft: false`); commit rilis `6db72ba` (push ke `origin/main`).
 - `librushtify.so` release dibangun ulang (dengan `pub mod dlna` + route `/api/dlna/discover` & `/api/dlna/action`): arm64-v8a 13.653.192 byte, armeabi-v7a 10.224.928 byte; keduanya sudah ada di `jniLibs` dan cocok MD5 dengan isi APK.
 - Build Gradle `:app:assembleRelease :app:assembleReleaseUnsigned`: percobaan pertama gagal (`MainActivity.kt:2877 Unresolved reference 'onHideCustomView'`) → diperbaiki dengan mengekstrak `exitVideoFullscreen()`; build kedua `BUILD SUCCESSFUL in 15m 7s`; rebuild incremental `BUILD SUCCESSFUL in 12s` setelah sesi paralel menambah perbaikan `.lbg-pill` ke `styles.css` (08:55:54).
 - `rushtune-arm64-v8a-signed-release.apk` — 20.998.633 byte — MD5 `C45554445031583A87CCBFBED8262A11` — cert SHA-256 `f53192c4…dfda8` — apksigner `Verifies`
