@@ -1,0 +1,169 @@
+name: Build Semua Platform (Artifacts)
+
+# Build manual dari branch mana pun (termasuk ui-seperti-prototipe / PR #1).
+# Hasil di-upload sebagai Actions artifacts SAJA — bukan GitHub Release,
+# tanpa tag. APK yang dihasilkan UNSIGNED (tanpa keystore di repo/CI);
+# penandatanganan rilis dilakukan lokal oleh pemilik keystore.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android APK unsigned (arm64 + armeabi-v7a)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform 35, build-tools, NDK 29
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
+
+      - name: Setup Rust + target Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build librushtify.so (arm64 + armv7)
+        run: |
+          # .cargo/config.toml berisi path linker Windows lokal; di CI
+          # cargo-ndk yang mengatur linker, jadi file itu disingkirkan.
+          rm -f .cargo/config.toml
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+          cargo ndk -t arm64-v8a -t armeabi-v7a \
+            -o android-app/app/src/main/jniLibs \
+            build --release --lib
+          ls -lh android-app/app/src/main/jniLibs/*/librushtify.so
+
+      - name: Sinkronkan web-ui ke assets Android
+        run: |
+          rm -rf android-app/app/src/main/assets
+          mkdir -p android-app/app/src/main/assets/web
+          cp -r web-ui/. android-app/app/src/main/assets/
+          cp -r web-ui/. android-app/app/src/main/assets/web/
+
+      - name: Build APK release unsigned
+        working-directory: android-app
+        run: ./gradlew assembleRelease -Punsigned --console=plain
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rushtune-android-unsigned
+          path: android-app/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  desktop:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 (.deb + .AppImage)
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+            artifact: rushtune-linux-x64
+          - name: macOS arm64 (.dmg)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+            artifact: rushtune-macos-arm64
+          - name: macOS x64 (.dmg)
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+            artifact: rushtune-macos-x64
+          - name: Windows x64 (NSIS + MSI)
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            artifact: rushtune-windows-x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry & targets
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target, desktop-tauri -> desktop-tauri/target'
+
+      - name: Install Linux Tauri v2 dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev \
+            fuse \
+            libfuse2
+
+      - name: Build Rust engine (rushtune)
+        run: cargo build --release --bin rushtune --target ${{ matrix.target }}
+
+      - name: Stage engine & web-ui into desktop-tauri/resources
+        shell: bash
+        run: |
+          rm -rf desktop-tauri/resources/web-ui desktop-tauri/resources/rushtune-engine desktop-tauri/resources/rushtune-engine.exe
+          mkdir -p desktop-tauri/resources
+          SRC="target/${{ matrix.target }}/release/rushtune"
+          [ -f "$SRC" ] || SRC="target/${{ matrix.target }}/release/rushtune.exe"
+          DEST="desktop-tauri/resources/rushtune-engine"
+          if [ "$RUNNER_OS" = "Windows" ]; then DEST="desktop-tauri/resources/rushtune-engine.exe"; fi
+          cp "$SRC" "$DEST"
+          chmod +x "$DEST" || true
+          cp -r web-ui desktop-tauri/resources/web-ui
+          ls -lh desktop-tauri/resources/
+
+      - name: Build Tauri v2 bundles (${{ matrix.bundles }})
+        working-directory: desktop-tauri
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*.deb
+            desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*.AppImage
+            desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*.dmg
+            desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*.msi
+            desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*-setup.exe
+          if-no-files-found: error

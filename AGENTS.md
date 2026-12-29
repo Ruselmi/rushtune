@@ -108,6 +108,8 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 | Rumi (Muse) | Matriks layar + performa low-end (engine+Chromium headless): `web-ui/prototype-ui.css` (label nav HP kecil/flip cover, dock tablet portrait), SYNC-ASSETS, `AGENTS.md` | 2026-12-29 | SELESAI — 29 viewport HP/flip/fold/duo/tablet/laptop/TV, 0 overflow horizontal dokumen, 0 console error; label "Pengaturan" terpotong 320px & dock meluber tablet portrait 769-1080 diperbaiki+terverifikasi; perf throttle CDP di `~/workspace/rushtune/RESPONSIVE-PERF.md`, screenshot `~/workspace/rushtune/screenshots/responsive/`; izin push branch PR #1 seperti sesi sebelumnya |
 | Rumi (Muse) | Toolbar pemutar 1 baris geser + panel lirik 65% layar + tiga mode tema saling eksklusif (glass hanya Liquid Glass): `web-ui/index.html`, SYNC-ASSETS, `AGENTS.md` | 2026-12-29 | SELESAI — izin eksplisit user push branch `ui-seperti-prototipe` (PR #1, bukan main); toolbar scrollWidth 682>360 chip 48px 1 baris, panel lirik 524/806px=65,0% baris aktif terpusat offset -3px (Hindia Evaluasi 37 baris, audio jalan), computed backdrop Normal/M3E none+solid vs Glass blur22; console 0 error; screenshot `~/workspace/rushtune/screenshots/rombak/rapi/12-16*.png`; APK/HP belum diuji |
 
+| Rumi (Muse) | Build semua platform UI baru via GitHub Actions: `.github/workflows/build-all.yml` (APK unsigned arm64+armeabi-v7a, Windows exe/msi, Linux deb/AppImage, macOS dmg arm64+x64; artifacts saja, bukan release; tanpa keystore/secrets) | 2026-12-29 23:15 | berjalan — izin eksplisit user dispatch dari branch `ui-seperti-prototipe` (PR #1, bukan main) |
+
 **Aturan tabel**: satu baris per klaim aktif; tulis `SELESAI hh:mm` bila rampung. Jangan menghapus
 baris milik agen lain.
 
