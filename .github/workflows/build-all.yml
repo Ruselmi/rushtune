@@ -31,9 +31,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Tanpa android-actions/setup-android: v3 gagal di cmdline-tools 16
+      # (paket 'tools' sudah dihapus Google). Runner ubuntu sudah punya
+      # Android SDK + sdkmanager di PATH dan ANDROID_SDK_ROOT ter-set.
       - name: Install SDK platform 35, build-tools, NDK 29
         run: |
           yes | sdkmanager --licenses >/dev/null || true
