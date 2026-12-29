@@ -69,6 +69,7 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 
 | Agen | Lingkup file / tugas | Mulai | Status |
 |---|---|---|---|
+| Rumi (debug-2) | Debugging menyeluruh: `src/main.rs`, `src/lib.rs`, `src/ai.rs`, `web-ui/index.html`, SYNC-ASSETS | 2026-12-29 22:26 | SELESAI — 86 API disapu, 6 bug diperbaiki (Spotify palsu terhubung, AI chat gantung, Aster DJ 400, deep-link Kotlin, nama hardcoded, db_path bocor), assets MD5 identik |
 | Agent paralel (Antigravity) | Kotlin Tahap 1: `AudioEngineConfig.kt`, `InnerTubeStreamResolver.kt`, `StreamUrlCache.kt`, `StemAudioProcessor.kt`, `RushtifyMediaService.kt`, `HybridBridge.kt`, `MainActivity.kt` | 20:37 | selesai-compile (21:14:48); pantau |
 | Agent paralel (Antigravity) | `web-ui/player-core.js`, `web-ui/hybrid-audio.js`, `web-ui/index.html` (config Tahap 1) | 21:16 | sedang berjalan |
 | Freecode | `AGENTS.md` (papan ini), verifikasi baca-saja, review kode | 21:18 | aktif |

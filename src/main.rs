@@ -1579,7 +1579,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     "created_at": state.install_created_at,
                     "fresh": state.install_fresh,
                     "has_user_data": has_user_data,
-                    "db_path": state.db_path.display().to_string(),
+                    
                     "db_size": db_size,
                     "version": "0.4.3",
                 }),
@@ -3021,6 +3021,11 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .or_else(|| params.get("message"))
                 .cloned()
                 .unwrap_or_default();
+            if prompt.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "ok": false, "error": "prompt wajib diisi" })).await;
+                return;
+            }
+            let prompt: String = prompt.chars().take(4000).collect();
             let title = params.get("title").cloned().unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
             let lyrics = params.get("lyrics").cloned().unwrap_or_default();
@@ -3826,6 +3831,24 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
             if method == "DELETE" {
                 let _ = state.db.delete_setting("account:spotify");
                 send_json(socket, 200, &serde_json::json!({ "ok": true })).await;
+            } else if method == "GET" {
+                // Status saja: GET tidak boleh menandai terhubung / menulis DB.
+                let entry = state
+                    .db
+                    .get_setting("account:spotify")
+                    .ok()
+                    .flatten()
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                    .filter(|v| v.is_object())
+                    .unwrap_or_else(|| serde_json::json!({ "connected": false }));
+                send_json(
+                    socket,
+                    200,
+                    &serde_json::json!({ "ok": true, "spotify": security::redact_account_entry(&entry) }),
+                )
+                .await;
+            } else if method != "POST" {
+                send_json(socket, 405, &serde_json::json!({ "ok": false, "error": "Gunakan GET, POST, atau DELETE" })).await;
             } else {
                 let mut entry = state
                     .db
@@ -3844,6 +3867,18 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                             entry[key] = serde_json::Value::String(v.to_string());
                         }
                     }
+                }
+                let token = params.get("token").map(|v| v.trim().to_string()).unwrap_or_default();
+                let has_profile = ["name", "user_id"].iter().any(|k| {
+                    entry.get(*k).and_then(|v| v.as_str()).map(|v| !v.trim().is_empty()).unwrap_or(false)
+                });
+                if token.is_empty() && !has_profile {
+                    send_json(socket, 400, &serde_json::json!({ "ok": false, "error": "token atau profil Spotify wajib diisi" })).await;
+                    return;
+                }
+                if !token.is_empty() {
+                    // Token mentah tidak disimpan; cukup hash sebagai bukti sesi.
+                    entry["token_hash"] = serde_json::Value::String(security::sha256_hex(&token));
                 }
                 entry["connected"] = serde_json::Value::Bool(true);
                 entry["updated_at"] = serde_json::json!(std::time::SystemTime::now()
@@ -3950,6 +3985,35 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .map(|s| s.trim().to_string())
                 .or_else(|| params.get("category").cloned())
                 .unwrap_or_default();
+            let category = if smart::is_supported(&category) {
+                category
+            } else {
+                // UI baru (Aster DJ/mood) mengirim prompt/mood bebas, bukan kategori.
+                let hint = format!(
+                    "{} {}",
+                    body_val.get("mood").and_then(|v| v.as_str()).unwrap_or(""),
+                    body_val.get("prompt").and_then(|v| v.as_str()).unwrap_or("")
+                )
+                .to_lowercase();
+                let mapped = if hint.contains("lari") || hint.contains("workout") || hint.contains("olahraga") || hint.contains("semangat") {
+                    "mood-workout"
+                } else if hint.contains("fokus") || hint.contains("kerja") || hint.contains("belajar") {
+                    "mood-focus"
+                } else if hint.contains("malam") || hint.contains("tidur") || hint.contains("night") {
+                    "time-night"
+                } else if hint.contains("pagi") || hint.contains("morning") {
+                    "time-morning"
+                } else if hint.contains("galau") || hint.contains("santai") || hint.contains("chill") || hint.contains("tenang") {
+                    "mood-chill"
+                } else if hint.contains("lama") || hint.contains("nostalgia") || hint.contains("throwback") {
+                    "throwback"
+                } else if !hint.trim().is_empty() {
+                    "discover-weekly"
+                } else {
+                    ""
+                };
+                mapped.to_string()
+            };
             if !smart::is_supported(&category) {
                 send_json(
                     socket,

@@ -727,7 +727,7 @@ const defaults={device:"phone",mode:"m3e",view:"home",index:0,playing:false,prog
  reduce:false,perf:false,icon:0,drawer:false,sheet:null,sheetSong:0,
  searchQ:"",searchChip:"Semua",searchHistory:[],
  collectionTab:"Playlist",playlists:[],playlistIdx:0,
- chat:[{from:"ai",text:"Halo Rayhan! Mau kubuatkan playlist untuk suasana apa malam ini?"}],
+ chat:[{from:"ai",text:"Halo! Mau kubuatkan playlist untuk suasana apa malam ini?"}],
  game:{round:0,score:0,state:"idle",picked:null},
  dj:{a:true,b:false,bpmA:122,bpmB:126,cross:30},
  room:{code:null,locked:false,latency:null,log:[]},
@@ -1286,7 +1286,7 @@ function render(animate){
   ["collection","library","Koleksi"],["settings","settings","Pengaturan"]];
  $("sidebar").innerHTML='<div class="brand">'+appIconSVG(iconVariants[state.icon],38)
   +'<span class="word">RushTune</span></div>'
-  +navItems.map(([v,ic,label])=>'<button class="navitem'+(state.view===v?' sel':'')+'" data-action="nav" data-v="'+v+'">'+icon(ic)+'<span>'+label+'</span></button>').join("")
+  +navItems.map(([v,ic,label])=>'<button class="navitem'+(state.view===v?' sel':'')+'" data-action="nav" data-v="'+v+'" data-view="'+v+'">'+icon(ic)+'<span>'+label+'</span></button>').join("")
   +'<div class="sidehead">Fitur</div>'
   +[["dj","sliders","DJ Studio"],["room","users","Room Party"],["game","game","Tebak Lagu"],["recognize","mic","Kenali Musik"],["stats","chart","Statistik"],["eq","sliders","Equalizer"]]
     .map(([v,ic,label])=>'<button class="navitem" data-action="feature" data-v="'+v+'">'+icon(ic)+'<span>'+label+'</span></button>').join("")
@@ -1311,7 +1311,8 @@ function render(animate){
   +'<button class="dockplay" data-action="play-toggle" aria-label="Putar atau jeda">'+icon(state.playing?"pause":"play",24)+'</button>'
   +'<button class="mini" data-action="next" aria-label="Berikutnya">'+icon("next")+'</button>';
  $("bottomNav").innerHTML=navItems.map(([v,ic,label])=>
-  '<button data-action="nav" data-v="'+v+'" class="'+(state.view===v||(v==="settings"&&(state.view==="appearance"||state.view==="settingPage"))||(v==="collection"&&state.view==="playlist")?'sel':'')+'">'+icon(ic,19)+'<span>'+label+'</span></button>').join("");
+  '<button data-action="nav" data-v="'+v+'" data-view="'+v+'" class="'+(state.view===v||(v==="settings"&&(state.view==="appearance"||state.view==="settingPage"))||(v==="collection"&&state.view==="playlist")?'sel':'')+'">'+icon(ic,19)+'<span>'+label+'</span></button>').join("")
+  +[["favorites","Favorit"],["downloads","Unduhan"],["radio","Radio"]].map(([v,label])=>'<button data-action="feature" data-v="'+v+'" data-view="'+v+'" aria-label="'+label+'" style="display:none"></button>').join("");
  $("pipHost").innerHTML=(state.pip&&state.device==="laptop")
   ?'<div class="pip"><div class="nowcover" style="background:'+song.g+'">'+icon("disc",48)+'</div>'
    +'<b>'+esc(song.title)+'</b><p class="sub" style="margin:2px 0 10px">'+esc(song.artist)+' · PiP</p>'
@@ -2804,7 +2805,7 @@ Object.assign(actions,{
   },
   "room-create":async()=>{
     try{
-      const name=(localStorage.getItem("rushtify_account_name")||"Rayhan");
+      const name=(localStorage.getItem("rushtify_account_name")||"Pengguna");
       const d=await api("/api/party/create?host="+encodeURIComponent(name)+"&device=web");
       const code=d.code||d.room_code||d.id;
       RT.room.member=d.member_id||d.member||null;
@@ -2816,7 +2817,7 @@ Object.assign(actions,{
     const code=prompt("Kode ruang:","RT-");
     if(!code)return;
     try{
-      const name=(localStorage.getItem("rushtify_account_name")||"Rayhan");
+      const name=(localStorage.getItem("rushtify_account_name")||"Pengguna");
       const d=await api("/api/party/join?code="+encodeURIComponent(code.toUpperCase())
         +"&name="+encodeURIComponent(name)+"&role=guest&device=web");
       RT.room.member=d.member_id||d.member||null;
@@ -3015,9 +3016,9 @@ goFeature=function(key){
 
 /* ---------- kompatibilitas Kotlin ---------- */
 function syncCompat(){
-  const nav=document.querySelectorAll("#bottomNav button");
+  const nav=document.querySelectorAll("#bottomNav button[data-action='nav']");
   const views=["home","search","chat","collection","settings"];
-  nav.forEach((b,i)=>{b.dataset.view=views[i]||"";});
+  nav.forEach((b,i)=>{if(views[i])b.dataset.view=views[i];});
   const gs=$("globalSearchInput");
   if(gs&&gs.value!==state.searchQ)gs.value=state.searchQ;
 }
