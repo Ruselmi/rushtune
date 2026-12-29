@@ -160,9 +160,9 @@
     let _hl = '';
     try { _hl = JSON.parse(localStorage.getItem('rushtify_player_settings') || '{}').contentLang || ''; } catch (_) {}
     fetch(`/api/search?q=${q}&filter=songs${_hl ? '&hl=' + encodeURIComponent(_hl) : ''}`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then((data) => {
-        const items = (Array.isArray(data) ? data : (data.tracks || data.results || []))
+        const items = (Array.isArray(data) ? data : ((data && (data.tracks || data.results)) || []))
           .filter((t) => t && t.id && t.id !== cur.id);
         relatedList.innerHTML = '';
         if (!items.length) {
@@ -174,6 +174,7 @@
           row.className = 'related-track-row';
           const img = document.createElement('img');
           img.className = 'related-track-cover';
+          img.onerror = () => { img.onerror = null; img.src = '/icon-512.png'; };
           img.src = t.thumbnail || '/icon-512.png';
           img.alt = '';
           img.loading = 'lazy';
@@ -265,9 +266,9 @@
     _suppressClickTs = Date.now();
     const q = encodeURIComponent(`${title} ${artist}`.trim());
     fetch(`/api/search?q=${q}&filter=songs`)
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then((data) => {
-        const items = Array.isArray(data) ? data : (data.tracks || data.results || []);
+        const items = Array.isArray(data) ? data : ((data && (data.tracks || data.results)) || []);
         const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         const found = items.find((x) => norm(x.title) === norm(title)) || items[0];
         if (found && found.id) {

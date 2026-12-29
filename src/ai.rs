@@ -91,7 +91,13 @@ pub async fn handle_music_ai_chat(
 
     // Batasi percobaan agar respons tidak menggantung terlalu lama,
     // tetapi tetap melewati beberapa provider berbeda.
+    // Batas total: rantai provider tidak boleh menggantung UI bermenit-menit.
+    let deadline = Instant::now() + Duration::from_secs(25);
     for candidate in requeue.into_iter().take(14) {
+        if Instant::now() >= deadline {
+            attempts.push("batas waktu AI 25 dtk tercapai".into());
+            break;
+        }
         if attempts
             .iter()
             .filter(|a| a.contains(&candidate.provider))
@@ -101,7 +107,9 @@ pub async fn handle_music_ai_chat(
             continue;
         }
         let started = Instant::now();
-        let result: Result<String, String> = match candidate.provider.as_str() {
+        let remaining = deadline.saturating_duration_since(started);
+        let result: Result<String, String> = match tokio::time::timeout(remaining, async {
+            match candidate.provider.as_str() {
             "apiaifree" => {
                 ai_providers::apiaifree_chat(client, &candidate.id, &system_msg, prompt).await
             }
@@ -130,7 +138,13 @@ pub async fn handle_music_ai_chat(
             "ai_horde" => {
                 ai_providers::horde_chat(client, &candidate.id, &system_msg, prompt).await
             }
-            _ => Err(format!("Provider tidak dikenal: {}", candidate.provider)),
+                _ => Err(format!("Provider tidak dikenal: {}", candidate.provider)),
+            }
+        })
+        .await
+        {
+            Ok(r) => r,
+            Err(_) => Err("timeout provider".to_string()),
         };
         let latency = started.elapsed().as_millis() as u64;
         match result {

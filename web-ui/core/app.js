@@ -3733,10 +3733,15 @@ trackContextMenu.classList.add('active');
       return false;
     };
 
-    let _lyricsLoadSeq = 0;
-    const _lyricsMemCache = new Map();
-    let _loadedLyricsTrackId = null;
+    // var (bukan let/const): loadLyricsForTrack bisa terpanggil dari init
+    // awal (baris ~1777/2092) sebelum deklarasi ini dieksekusi; let/const
+    // menimbulkan ReferenceError TDZ "_loadedLyricsTrackId".
+    var _lyricsLoadSeq = 0;
+    var _lyricsMemCache = new Map();
+    var _loadedLyricsTrackId = null;
     async function loadLyricsForTrack(track) {
+      if (!_lyricsMemCache) _lyricsMemCache = new Map();
+      if (typeof _lyricsLoadSeq !== 'number') _lyricsLoadSeq = 0;
       const tid = (track && track.id) ? String(track.id) : '';
       if (tid && _loadedLyricsTrackId === tid && currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
         return;
@@ -9029,10 +9034,13 @@ trackContextMenu.classList.add('active');
 
     let lastSearchQuery = '';
 
+    let searchSeq = 0;
+
     window.runSearch = runSearch;
 
     async function runSearch(query) {
       if (!query) return;
+      const mySeq = ++searchSeq;
       saveSearchQuery(query);
       if (globalSearchInput) globalSearchInput.value = query;
       const heroInp = document.getElementById('viewSearchHeroInput');
@@ -9083,11 +9091,40 @@ trackContextMenu.classList.add('active');
 
       try {
 
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&filter=songs`);
+        // Timeout longgar 25 dtk + retry 1x (jaringan/5xx/timeout/JSON rusak),
+        // jeda singkat; 4xx langsung gagal. Hasil basi (seq berubah) diabaikan.
+        let data = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+          try {
+            const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&filter=songs`, ctrl ? { signal: ctrl.signal } : undefined);
+            if (!res.ok) {
+              const httpErr = new Error('HTTP ' + res.status);
+              httpErr.httpStatus = res.status;
+              throw httpErr;
+            }
+            data = await res.json();
+            break;
+          } catch (fetchErr) {
+            if (mySeq !== searchSeq) return;
+            const status = fetchErr && fetchErr.httpStatus;
+            const retryable = !(status && status < 500);
+            if (attempt === 0 && retryable) {
+              await new Promise(r => setTimeout(r, 600));
+              if (mySeq !== searchSeq) return;
+              continue;
+            }
+            throw fetchErr;
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
+        }
+        if (mySeq !== searchSeq) return;
 
-        const data = await res.json();
-
-        const rawSearchResults = Array.isArray(data) ? data : (data.tracks || data.results || []);
+        // Server bisa menelan error jadi []/null/{error}: itu hasil kosong,
+        // bukan "Pencarian gagal" — renderFilteredSearch menampilkan pesan kosong.
+        const rawSearchResults = Array.isArray(data) ? data : ((data && (data.tracks || data.results)) || []);
         const studioList = rawSearchResults.filter(t => isPureStudioMusic(t));
         currentSearchResults = studioList.length > 0 ? studioList : rawSearchResults;
 
@@ -9115,6 +9152,7 @@ trackContextMenu.classList.add('active');
 
           .then(artData => {
 
+            if (mySeq !== searchSeq) return;
             if (artData && artData.top_tracks && artData.top_tracks.length > 0 && artistHeroCard) {
 
               artistHeroCard.style.display = 'block';
@@ -9232,6 +9270,7 @@ trackContextMenu.classList.add('active');
           fetch(`/api/search?q=${encodeURIComponent(query + ' lagu')}&filter=songs`)
             .then(r => r.json())
             .then(simData => {
+              if (mySeq !== searchSeq) return;
               const rawSim = Array.isArray(simData) ? simData : (simData.tracks || simData.results || []);
               const simList = rawSim
                 .filter(s => isPureStudioMusic(s) && !currentSearchResults.some(x => x.id === s.id))
@@ -9245,7 +9284,7 @@ trackContextMenu.classList.add('active');
                   card.className = 'media-card';
                   card.innerHTML = `
                     <div class="card-img-wrap">
-                      <img class="card-img" src="${t.thumbnail}" alt="" loading="lazy" decoding="async">
+                      <img class="card-img" src="${t.thumbnail || '/icon-512.png'}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/icon-512.png'">
                       <div class="card-play-overlay">${Icons.play(16)}</div>
                     </div>
                     <div class="card-title">${t.title}</div>
@@ -9273,6 +9312,7 @@ trackContextMenu.classList.add('active');
 
       } catch (e) {
 
+        if (mySeq !== searchSeq) return;
         const errMsg = (e && e.message) ? String(e.message) : 'Terjadi kesalahan tak dikenal';
         const metaEl = document.getElementById('searchMeta');
         if (metaEl) metaEl.textContent = `Gagal mencari "${query}". Layanan pencarian tidak merespons — periksa koneksi/server backend lalu coba lagi.`;
@@ -11267,20 +11307,6 @@ trackContextMenu.classList.add('active');
         btnToggleTranslate.classList.toggle('active', active);
 
         updateMoreMenuSwitches();
-
-        showToast(active ? 'Terjemahan Subtitle Aktif' : 'Terjemahan Disembunyikan');
-
-      });
-
-    }
-
-    if (btnToggleTranslate) {
-
-      btnToggleTranslate.addEventListener('click', () => {
-
-        const active = lyricsEngine.toggleTranslation();
-
-        btnToggleTranslate.classList.toggle('active', active);
 
         showToast(active ? 'Terjemahan Subtitle Aktif' : 'Terjemahan Disembunyikan');
 
@@ -18644,8 +18670,7 @@ trackContextMenu.classList.add('active');
     const btnSingReset = document.getElementById('btnSingReset');
 
     function updateAsterSingUI(level) {
-      if (!asterSingSlider) return;
-      asterSingSlider.value = level;
+      if (asterSingSlider) asterSingSlider.value = level;
       const pct = Math.round(level * 100);
       if (asterSingVal) {
         asterSingVal.textContent = pct === 100 ? '100% (Asli)' : (pct === 0 ? '0% (Karaoke)' : `${pct}% (Duet)`);
@@ -21297,15 +21322,15 @@ trackContextMenu.classList.add('active');
           if (testResp.ok) {
             const data = await testResp.json();
             const resTxt = data.translatedText || data.text || 'Halo pecinta musik';
-            testFreeTranslateStatus.style.color = '#4ade80';
-            testFreeTranslateStatus.innerHTML = `✅ <b>Terhubung!</b> Hasil: <i>"${resTxt}"</i>`;
+            if (testFreeTranslateStatus) testFreeTranslateStatus.style.color = '#4ade80';
+            if (testFreeTranslateStatus) testFreeTranslateStatus.innerHTML = `✅ <b>Terhubung!</b> Hasil: <i>"${resTxt}"</i>`;
           } else {
-            testFreeTranslateStatus.style.color = '#f87171';
-            testFreeTranslateStatus.textContent = `⚠️ Server merespons kode ${testResp.status}. RushTune akan auto-fallback ke Google Clients5.`;
+            if (testFreeTranslateStatus) testFreeTranslateStatus.style.color = '#f87171';
+            if (testFreeTranslateStatus) testFreeTranslateStatus.textContent = `⚠️ Server merespons kode ${testResp.status}. RushTune akan auto-fallback ke Google Clients5.`;
           }
         } catch (err) {
-          testFreeTranslateStatus.style.color = '#fbbf24';
-          testFreeTranslateStatus.innerHTML = `ℹ️ Server ${url} offline. RushTune otomatis menggunakan fallback <b>Google Chrome Clients5 (Unlimited)</b>.`;
+          if (testFreeTranslateStatus) testFreeTranslateStatus.style.color = '#fbbf24';
+          if (testFreeTranslateStatus) testFreeTranslateStatus.innerHTML = `ℹ️ Server ${url} offline. RushTune otomatis menggunakan fallback <b>Google Chrome Clients5 (Unlimited)</b>.`;
         }
       });
     }
@@ -25484,14 +25509,6 @@ trackContextMenu.classList.add('active');
       });
     }
   }, 500);
-
-// Log button clicks for debugging
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('button, .nav-item, .action-btn, [data-view], [data-tab]');
-    if (btn) {
-      console.log('Click:', btn.id || btn.className, btn.dataset?.view || btn.dataset?.tab || '');
-    }
-  }, true);
 
   // Mark module as loaded for debugging
   window._rushtifyModuleLoaded = true;

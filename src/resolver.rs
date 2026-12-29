@@ -824,6 +824,9 @@ pub async fn resolve_audio_stream_with_fallback(
     resolve_audio_stream_with_fallback_ex(id_or_query, title, artist, "adaptive", false, false).await
 }
 
+// API publik lib (pub mod resolver) — wrapper praktis resolve_audio_stream_ex
+// dengan kualitas adaptif; pemanggil internal memakai varian _ex/_with_fallback.
+#[allow(dead_code)]
 pub async fn resolve_audio_stream(
     id_or_query: &str,
 ) -> Result<StreamInfo, Box<dyn std::error::Error + Send + Sync>> {

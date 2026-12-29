@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Last.fm - Otorisasi Selesai</title>
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #b90000, #d51007 55%, #7a0000);
+      color: #fff; padding: 24px; box-sizing: border-box; text-align: center;
+    }
+    .card {
+      max-width: 380px; width: 100%; padding: 28px 24px; border-radius: 20px;
+      background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+    }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    p { font-size: 14px; line-height: 1.55; margin: 0 0 18px; opacity: 0.92; }
+    button {
+      padding: 10px 20px; border-radius: 999px; border: 0; cursor: pointer;
+      font-weight: 700; font-size: 14px; background: #fff; color: #b90000;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Otorisasi Last.fm selesai</h1>
+    <p id="msg">Jendela ini akan menutup otomatis dan RushTune melanjutkan koneksi ke akun Last.fm Anda.</p>
+    <button type="button" id="btnClose">Tutup Jendela</button>
+  </div>
+  <script>
+    (function () {
+      var btn = document.getElementById('btnClose');
+      if (btn) btn.addEventListener('click', function () { window.close(); });
+      // Induk (LastFm di index.html) mem-polling /api/lastfm/auth/complete;
+      // halaman ini tidak pernah membaca atau menyimpan token/session key.
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 700);
+    })();
+  </script>
+</body>
+</html>

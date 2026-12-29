@@ -1,0 +1,483 @@
+/* ==========================================================================
+   RushTune — Lapisan UI Prototipe (aditif, dimuat TERAKHIR setelah minimal.css)
+   --------------------------------------------------------------------------
+   Tujuan: membuat UI asli tampil seperti prototipe rushtune-ui.html
+   (tiga mode tema Normal / Material 3 Expressive / Liquid Glass, layout
+   HP / Pad / Laptop / TV, morph cookie-clover-burst-arch, spring press,
+   ripple, transisi layar bertahap, aura cover, bottom nav + dock melayang)
+   TANPA mengubah DOM id, logika, endpoint API, atau flag pengaturan lama.
+
+   Aturan yang dipatuhi lapisan ini:
+   - Semua selektor di-scope `html.rt-proto-ui` (class ditambah di index.html).
+   - Animasi dekoratif hanya hidup di
+     html:not(.perf-lite):not(.reduce-motion):not(.perf-potato).
+   - Mode tema memakai mekanisme lama: Normal = tanpa flag khusus,
+     M3 Expressive = html[data-accent='material3-expressive'],
+     Liquid Glass = html.liquid-glass(-ui), AMOLED = html.amoled-ui,
+     Kompak = html.compact-ui. Lapisan ini TIDAK membuat flag baru.
+   - Pilihan bentuk sampul pengguna (html[data-cover-style]) dihormati:
+     morph hanya untuk gaya "soft" (Lembut) / belum dipilih.
+   ========================================================================== */
+
+html.rt-proto-ui {
+  /* Token prototipe (rushtune-ui.html .phone) */
+  --rt-bg: var(--md-sys-color-background, #0e1217);
+  --rt-surface: var(--md-sys-color-surface-container, #171d26);
+  --rt-surface2: var(--md-sys-color-surface-container-high, #1c2430);
+  --rt-high: var(--md-sys-color-surface-container-highest, #232d3b);
+  --rt-ink: var(--md-sys-color-on-surface, #e6eef6);
+  --rt-muted: var(--md-sys-color-on-surface-variant, #a7b4c2);
+  --rt-line: var(--md-sys-color-outline-variant, #27313f);
+  --rt-accent: var(--md-sys-color-primary, #1ed760);
+  --rt-on-accent: var(--md-sys-color-on-primary, #04150a);
+  --rt-pc: var(--md-sys-color-primary-container, #00522c);
+  --rt-opc: var(--md-sys-color-on-primary-container, #7dffb0);
+  --rt-tc: #12394f;          /* tertiary container */
+  --rt-aura: #7c4dff;
+  --rt-dur: 0.55s;
+  --rt-spring: cubic-bezier(0.2, 1.9, 0.3, 1);
+  --rt-radius-card: 20px;
+  --rt-radius-lg: 28px;
+  --rt-shadow: 0 24px 54px rgba(0, 0, 0, 0.42);
+}
+
+/* --- Mode Material 3 Expressive (palet ungu prototipe .phone.m3e) --- */
+html.rt-proto-ui[data-accent='material3-expressive'] {
+  --rt-bg: #141118;
+  --rt-surface: #211c2a;
+  --rt-surface2: #2b2438;
+  --rt-high: #362e46;
+  --rt-ink: #ece6f4;
+  --rt-muted: #b9aec9;
+  --rt-line: #332b42;
+  --rt-accent: #cdb4ff;
+  --rt-on-accent: #381e72;
+  --rt-pc: #4f378b;
+  --rt-opc: #eaddff;
+  --rt-tc: #633b48;
+  --rt-aura: #cdb4ff;
+}
+
+/* --- Mode Liquid Glass (token kaca prototipe .phone.glass) --- */
+html.rt-proto-ui.liquid-glass,
+html.rt-proto-ui.liquid-glass-ui {
+  --rt-surface: rgba(255, 255, 255, 0.10);
+  --rt-surface2: rgba(255, 255, 255, 0.14);
+  --rt-high: rgba(255, 255, 255, 0.18);
+  --rt-ink: #f2f7fc;
+  --rt-muted: #c3d2e0;
+  --rt-line: rgba(255, 255, 255, 0.20);
+}
+
+/* --- AMOLED menang atas palet (seperti prototipe .phone.amoled) --- */
+html.rt-proto-ui.amoled-ui {
+  --rt-bg: #000000;
+  --rt-surface: #090c10;
+  --rt-surface2: #0e1218;
+  --rt-high: #141a22;
+}
+html.rt-proto-ui.amoled-ui.liquid-glass,
+html.rt-proto-ui.amoled-ui.liquid-glass-ui {
+  --rt-surface: rgba(255, 255, 255, 0.06);
+  --rt-surface2: rgba(255, 255, 255, 0.09);
+}
+
+/* ==========================================================================
+   1. Latar + aura cover (memakai #appAura yang sudah ada)
+   ========================================================================== */
+html.rt-proto-ui body {
+  background:
+    radial-gradient(circle at 50% -8%, color-mix(in srgb, var(--rt-aura) 30%, transparent), transparent 52%),
+    var(--rt-bg);
+  color: var(--rt-ink);
+}
+html.rt-proto-ui.liquid-glass body,
+html.rt-proto-ui.liquid-glass-ui body {
+  background:
+    radial-gradient(circle at 12% 0, rgba(56, 189, 248, 0.45), transparent 46%),
+    radial-gradient(circle at 92% 22%, rgba(167, 139, 250, 0.45), transparent 46%),
+    radial-gradient(circle at 50% 112%, color-mix(in srgb, var(--rt-aura) 50%, transparent), transparent 56%),
+    #0a1018;
+}
+html.rt-proto-ui.amoled-ui body { background: #000; }
+
+/* Orb aura prototipe: blob lama diberi gerak melayang pelan. */
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .app-aura-blob {
+  animation: rt-proto-orb 9s ease-in-out infinite alternate;
+}
+@keyframes rt-proto-orb {
+  to { transform: translate(-70px, 60px) scale(1.25); }
+}
+
+/* ==========================================================================
+   2. Kartu, tile, chip — radius & permukaan prototipe
+   ========================================================================== */
+html.rt-proto-ui .settings-section-card,
+html.rt-proto-ui .feature-hub-card,
+html.rt-proto-ui .media-card,
+html.rt-proto-ui .widget-card,
+html.rt-proto-ui .stat-card,
+html.rt-proto-ui .settings-user-card,
+html.rt-proto-ui .queue-now-playing-card {
+  background: var(--rt-surface);
+  border: 1px solid var(--rt-line);
+  border-radius: var(--rt-radius-card);
+}
+html.rt-proto-ui .filter-chip,
+html.rt-proto-ui .np-tab,
+html.rt-proto-ui .lyrics-mode-pill {
+  border-radius: 999px;
+}
+html.rt-proto-ui .filter-chip.active,
+html.rt-proto-ui .np-tab.active,
+html.rt-proto-ui .lyrics-mode-pill.active {
+  background: var(--rt-pc);
+  color: var(--rt-opc);
+  border-color: transparent;
+}
+
+/* Kaca: blur + edge highlight (mati di Mode Hemat) */
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .settings-section-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .feature-hub-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .media-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .widget-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .player-dock,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .mobile-bottom-nav {
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 40px rgba(0, 0, 0, 0.35);
+}
+html.rt-proto-ui.perf-lite .settings-section-card,
+html.rt-proto-ui.perf-lite .player-dock,
+html.rt-proto-ui.perf-lite .mobile-bottom-nav,
+html.rt-proto-ui.perf-potato .settings-section-card,
+html.rt-proto-ui.perf-potato .player-dock,
+html.rt-proto-ui.perf-potato .mobile-bottom-nav {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ==========================================================================
+   3. Sidebar (Laptop) + rail (Pad): item aktif pill primary-container
+   ========================================================================== */
+html.rt-proto-ui .sidebar .nav-item {
+  border-radius: 14px;
+  min-height: 46px;
+  color: var(--rt-muted);
+  font-weight: 700;
+}
+html.rt-proto-ui .sidebar .nav-item:hover {
+  background: var(--rt-surface2);
+  color: var(--rt-ink);
+}
+html.rt-proto-ui .sidebar .nav-item.active {
+  background: var(--rt-pc);
+  color: var(--rt-opc);
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   4. Bottom nav melayang (HP & Pad <=1080, breakpoint asli) — pill kaca
+      CSS asli memakai !important untuk nav/dock di <=1080 & <=768, jadi
+      lapisan ini harus !important juga; tanpa itu pill tidak pernah tampil.
+   ========================================================================== */
+@media (max-width: 1080px) {
+  html.rt-proto-ui .mobile-bottom-nav {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    border: 1px solid var(--rt-line) !important;
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--rt-surface) 88%, transparent) !important;
+    box-shadow: var(--rt-shadow) !important;
+    z-index: 1100 !important;
+  }
+  html.rt-proto-ui:not(.perf-lite):not(.perf-potato) .mobile-bottom-nav {
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+  }
+  html.rt-proto-ui .mobile-nav-btn {
+    border-radius: 999px;
+    min-height: 48px; /* target sentuh >= 48dp */
+    color: var(--rt-muted);
+  }
+  html.rt-proto-ui .mobile-nav-btn.active {
+    background: var(--rt-pc);
+    color: var(--rt-opc);
+  }
+  html.rt-proto-ui .mobile-nav-btn.active svg { stroke: currentColor; }
+  /* Konten tidak tertutup nav pill + dock melayang (asli 155px) */
+  html.rt-proto-ui .views-viewport {
+    padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+  /* Pad: pill nav tidak selebar layar, terpusat seperti prototipe */
+  html.rt-proto-ui .mobile-bottom-nav {
+    left: 50% !important;
+    right: auto !important;
+    width: min(640px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
+}
+
+/* ==========================================================================
+   5. Dock pemutar — pulau melayang + cover morph + play morph
+   ========================================================================== */
+html.rt-proto-ui .player-dock {
+  border: 1px solid var(--rt-line);
+  background: color-mix(in srgb, var(--rt-surface) 92%, transparent);
+}
+@media (max-width: 1080px) {
+  html.rt-proto-ui:not(.dock-miniplayer) .player-dock {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--rt-shadow) !important;
+    z-index: 1050 !important;
+  }
+}
+@media (min-width: 1081px) {
+  html.rt-proto-ui:not(.dock-miniplayer) .player-dock {
+    border-radius: 24px;
+  }
+}
+html.rt-proto-ui:not(.perf-lite):not(.perf-potato) .player-dock {
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+}
+
+/* Bentuk morph prototipe (cookie -> clover -> burst -> arch).
+   Hanya mode M3 Expressive + gaya sampul Lembut; pilihan Kotak/Bulat/
+   Gelombang pengguna tetap menang. */
+@keyframes rt-proto-morph {
+  0%, 100% { border-radius: 46% 54% 58% 42% / 48% 54% 46% 52%; }   /* cookie */
+  33%      { border-radius: 38% 62% 42% 58% / 55% 40% 60% 45%; }   /* clover */
+  66%      { border-radius: 58% 42% 55% 45% / 42% 58% 45% 55%; }   /* burst */
+}
+html.rt-proto-ui[data-accent='material3-expressive']:not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) #dockCover,
+html.rt-proto-ui[data-accent='material3-expressive']:not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) .dock-cover-wrap,
+html.rt-proto-ui[data-accent='material3-expressive']:not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) #stageMiniCover {
+  border-radius: 46% 54% 58% 42% / 48% 54% 46% 52%;
+}
+html.rt-proto-ui[data-accent='material3-expressive']:not(.perf-lite):not(.reduce-motion):not(.perf-potato):not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) #lyricsHeroCover {
+  animation: rt-proto-morph 14s ease-in-out infinite;
+}
+/* Arch untuk sampul hero saat bukan M3E (bentuk khas prototipe) */
+html.rt-proto-ui:not([data-accent='material3-expressive']):not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) #lyricsHeroCover {
+  border-radius: 50% 50% 22px 22px / 34% 34% 22px 22px;
+}
+/* Pop cover saat ganti lagu (class dari prototype-ui.js) */
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .rt-proto-cover-pop {
+  animation: rt-proto-coverpop 0.55s var(--rt-spring) both;
+}
+@keyframes rt-proto-coverpop {
+  0% { transform: scale(0.86) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* Tombol play: pill <-> squircle morph + spring press */
+html.rt-proto-ui #btnPlay,
+html.rt-proto-ui #btnLyricsPlay,
+html.rt-proto-ui #btnStagePlay {
+  background: var(--rt-accent);
+  color: var(--rt-on-accent);
+  border-radius: 999px;
+}
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnPlay,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnLyricsPlay,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnStagePlay {
+  transition: border-radius 0.45s var(--rt-spring), transform 0.3s var(--rt-spring);
+}
+html.rt-proto-ui #btnPlay.rt-proto-playing,
+html.rt-proto-ui #btnLyricsPlay.rt-proto-playing,
+html.rt-proto-ui #btnStagePlay.rt-proto-playing {
+  border-radius: 38% 62% 42% 58% / 55% 40% 60% 45%; /* clover saat memutar */
+}
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnPlay:active,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnLyricsPlay:active,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnStagePlay:active {
+  transform: scale(0.9);
+  border-radius: 30%;
+}
+
+/* ==========================================================================
+   6. Spring press + ripple (ripple dibuat prototype-ui.js)
+      Sengaja TIDAK global ke semua button: transition transform global
+      menimpa transition warna/latar asli dan transform hover kartu.
+   ========================================================================== */
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .mobile-nav-btn,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .filter-chip,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .np-tab {
+  transition: transform 0.35s var(--rt-spring), background-color 0.2s ease, color 0.2s ease;
+}
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .mobile-nav-btn:active,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .filter-chip:active {
+  transform: scale(0.94);
+}
+.rt-proto-ripple-host { position: relative; overflow: hidden; }
+.rt-proto-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--rt-accent, #1ed760) 35%, transparent);
+  transform: scale(0);
+  animation: rt-proto-rip 0.6s ease-out forwards;
+}
+@keyframes rt-proto-rip {
+  to { transform: scale(2.6); opacity: 0; }
+}
+html.perf-lite .rt-proto-ripple,
+html.perf-potato .rt-proto-ripple,
+html.reduce-motion .rt-proto-ripple { display: none; }
+
+/* ==========================================================================
+   7. Transisi layar bertahap (stagger masuk, class dari prototype-ui.js)
+   ========================================================================== */
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .rt-proto-enter {
+  animation: rt-proto-rise var(--rt-dur) var(--rt-spring) both;
+  animation-delay: calc(var(--rt-i, 0) * 45ms);
+}
+@keyframes rt-proto-rise {
+  from { opacity: 0; transform: translateY(22px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ==========================================================================
+   8. Breakpoint Pad (769-1099): sidebar asli adalah drawer off-canvas
+      (fixed, left:-310px !important) + bottom nav; rail ikon prototipe
+      TIDAK dipaksakan karena akan merusak drawer. Yang diambil dari
+      prototipe: pill nav terpusat (bagian 4) + konten lebih lega.
+   ========================================================================== */
+@media (min-width: 769px) and (max-width: 1099px) {
+  html.rt-proto-ui .stage { padding-left: 22px; padding-right: 22px; }
+  html.rt-proto-ui .settings-section-card,
+  html.rt-proto-ui .feature-hub-card { border-radius: 24px; }
+}
+
+/* ==========================================================================
+   9. Laptop (>=1100): layout grid minimal.css (sidebar 252px + antrean
+      340px sudah ada); lapisan ini hanya melebarkan sedikit + kartu lega.
+      Varian sidebar collapsed / antrean tertutup tetap milik minimal.css.
+   ========================================================================== */
+@media (min-width: 1100px) and (max-width: 1919px) {
+  html.rt-proto-ui .desktop-shell {
+    grid-template-columns: 260px minmax(0, 1fr) 340px;
+  }
+  html.rt-proto-ui .stage { padding-left: 28px; padding-right: 28px; }
+}
+
+/* ==========================================================================
+   10. TV 100 inci (>=1920): 10-foot UI, overscan aman, fokus besar.
+     Grid minimal.css yang diubah (flex-basis sidebar/dock min-height
+     versi sebelumnya tidak berpengaruh pada grid). D-pad: prototype-ui.js.
+   ========================================================================== */
+@media (min-width: 1920px) {
+  html.rt-proto-ui { font-size: 20px; }
+  html.rt-proto-ui .desktop-shell {
+    grid-template-columns: 300px minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr) 104px;
+  }
+  html.rt-proto-ui .views-viewport {
+    padding: 5vh 5vw 8vh !important; /* overscan-safe */
+  }
+  html.rt-proto-ui .sidebar .nav-item {
+    min-height: 64px;
+    font-size: 1.05rem;
+    border-radius: 18px;
+  }
+  html.rt-proto-ui .settings-section-card,
+  html.rt-proto-ui .feature-hub-card,
+  html.rt-proto-ui .media-card {
+    border-radius: 28px;
+  }
+  html.rt-proto-ui button:focus-visible,
+  html.rt-proto-ui .nav-item:focus-visible,
+  html.rt-proto-ui .media-card:focus-visible,
+  html.rt-proto-ui [tabindex]:focus-visible {
+    outline: 4px solid var(--rt-accent);
+    outline-offset: 3px;
+  }
+  html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) button:focus-visible,
+  html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .nav-item:focus-visible {
+    transform: scale(1.04);
+  }
+  html.rt-proto-ui .desktop-shell > .player-dock {
+    height: 104px !important;
+  }
+  html.rt-proto-ui #btnPlay { width: 72px; height: 72px; }
+  html.rt-proto-ui .mobile-bottom-nav { display: none !important; }
+}
+
+/* Fokus keyboard terlihat di semua ukuran (aksesibilitas) */
+html.rt-proto-ui button:focus-visible,
+html.rt-proto-ui .nav-item:focus-visible {
+  outline: 3px solid var(--rt-accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   11. Kompak + Mode Hemat: rapatkan, matikan dekorasi
+   ========================================================================== */
+html.rt-proto-ui.compact-ui .settings-section-card,
+html.rt-proto-ui.compact-ui .feature-hub-card { border-radius: 14px; }
+html.rt-proto-ui.perf-lite .app-aura-blob,
+html.rt-proto-ui.reduce-motion .app-aura-blob,
+html.rt-proto-ui.perf-potato .app-aura-blob { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.rt-proto-ui .app-aura-blob,
+  html.rt-proto-ui .rt-proto-enter,
+  html.rt-proto-ui .rt-proto-ripple,
+  html.rt-proto-ui .rt-proto-cover-pop,
+  html.rt-proto-ui #lyricsHeroCover { animation: none !important; }
+  html.rt-proto-ui #btnPlay,
+  html.rt-proto-ui #btnLyricsPlay,
+  html.rt-proto-ui #btnStagePlay { transition: none !important; }
+}
+
+/* ==========================================================================
+   12. Segmented picker 3 mode tema (dibuat prototype-ui.js di kartu
+       Tampilan; tersinkron ke toggle lama, bukan state baru)
+   ========================================================================== */
+html.rt-proto-ui .rt-proto-segmented {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--rt-surface2);
+  border: 1px solid var(--rt-line);
+}
+html.rt-proto-ui .rt-proto-segment {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rt-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+html.rt-proto-ui .rt-proto-segment.is-active {
+  background: var(--rt-accent);
+  color: var(--rt-on-accent);
+}
+html.rt-proto-ui .rt-proto-segment:focus-visible {
+  outline: 3px solid var(--rt-accent);
+  outline-offset: 2px;
+}
