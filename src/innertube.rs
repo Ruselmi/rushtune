@@ -320,10 +320,21 @@ pub async fn search_youtube_music_with_filter_hl(
                 }
             }
             Err(e) => {
+                // Sertakan rantai penyebab (DNS/proxy/TLS) agar kegagalan
+                // jaringan bisa didiagnosis dari log, bukan hanya
+                // "error sending request".
+                let mut sebab = String::new();
+                let mut sumber: Option<&(dyn std::error::Error + 'static)> =
+                    std::error::Error::source(&e);
+                while let Some(s) = sumber {
+                    sebab.push_str(&format!(" <- {s}"));
+                    sumber = s.source();
+                }
                 eprintln!(
-                    "[Innertube] Search network error (percobaan {}): {}",
+                    "[Innertube] Search network error (percobaan {}): {}{}",
                     attempt + 1,
-                    e
+                    e,
+                    sebab
                 );
                 if attempt == 1 {
                     break;

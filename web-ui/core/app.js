@@ -3733,10 +3733,15 @@ trackContextMenu.classList.add('active');
       return false;
     };
 
-    let _lyricsLoadSeq = 0;
-    const _lyricsMemCache = new Map();
-    let _loadedLyricsTrackId = null;
+    // var (bukan let/const): loadLyricsForTrack bisa terpanggil dari init
+    // awal (baris ~1777/2092) sebelum deklarasi ini dieksekusi; let/const
+    // menimbulkan ReferenceError TDZ "_loadedLyricsTrackId".
+    var _lyricsLoadSeq = 0;
+    var _lyricsMemCache = new Map();
+    var _loadedLyricsTrackId = null;
     async function loadLyricsForTrack(track) {
+      if (!_lyricsMemCache) _lyricsMemCache = new Map();
+      if (typeof _lyricsLoadSeq !== 'number') _lyricsLoadSeq = 0;
       const tid = (track && track.id) ? String(track.id) : '';
       if (tid && _loadedLyricsTrackId === tid && currentLyricsDoc && Array.isArray(currentLyricsDoc.lines) && currentLyricsDoc.lines.length > 0) {
         return;

@@ -260,6 +260,12 @@ impl Downloader {
             }
             }
         }
+        // Metadata lama bisa menyimpan entri hasil scan (id local_*) untuk
+        // file yang sama dengan entri unduhan asli; tampilkan satu saja,
+        // utamakan entri ber-id asli (bukan local_*).
+        let mut seen_files: std::collections::HashSet<String> = std::collections::HashSet::new();
+        list.sort_by_key(|t| t.id.starts_with("local_"));
+        list.retain(|t| seen_files.insert(t.file_name.to_lowercase()));
         list
     }
 
@@ -366,54 +372,160 @@ impl Downloader {
         );
 
         // 1. Resolve Audio Stream URL
-        let resolved_url = if let Some(u) = stream_url_opt {
-            if !u.trim().is_empty() {
-                u.to_string()
-            } else {
-                let info = resolver::resolve_audio_stream_with_fallback(id, title, artist).await?;
-                info.stream_url
-            }
+        let caller_url = stream_url_opt.map(|u| !u.trim().is_empty()).unwrap_or(false);
+        let mut resolved_url = if let Some(u) = stream_url_opt.filter(|u| !u.trim().is_empty()) {
+            u.to_string()
         } else {
             let info = resolver::resolve_audio_stream_with_fallback(id, title, artist).await?;
+            println!(
+                "[Downloader] Stream ter-resolve: id={} client={:?} itag={:?} format={:?} codec={:?}",
+                info.id, info.client, info.itag, info.format, info.codec
+            );
             info.stream_url
         };
 
-        // 2. Fetch and stream audio bytes directly to disk via Reqwest (multi-UA fallback on 403/410)
+        // 2. Fetch and stream audio bytes directly to disk via Reqwest
+        // (multi-UA fallback on 403/410). googlevideo menolak GET penuh
+        // tanpa Range (403) untuk format audio seperti itag 251, jadi
+        // unduh per potongan Range 1 MiB sampai total dari
+        // Content-Range tercapai (atau potongan terakhir lebih pendek).
+        // UA pertama sama persis dengan /api/proxy-audio yang terbukti
+        // diterima googlevideo; UA klien InnerTube justru kena 403 di
+        // jalur unduh walau URL-nya berasal dari klien tersebut.
         let uas = [
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
             "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)",
         ];
-        let mut resp_opt = None;
-        let mut last_status = reqwest::StatusCode::FORBIDDEN;
-        for ua in uas {
-            let r = client
-                .get(&resolved_url)
-                .header("User-Agent", ua)
-                .header("Accept", "*/*")
-                .header("Accept-Encoding", "identity;q=1, *;q=0")
-                .send()
-                .await?;
-            if r.status().is_success() {
-                resp_opt = Some(r);
+        const CHUNK: u64 = 1024 * 1024;
+        let mut file = tokio::fs::File::create(&dest_path).await?;
+        let mut file_size: u64 = 0;
+        let mut total: Option<u64> = None;
+        loop {
+            let end = file_size + CHUNK - 1;
+            let mut resp_opt = None;
+            let mut last_status = reqwest::StatusCode::FORBIDDEN;
+            let mut last_err: Option<String> = None;
+            // googlevideo memberi 403 intermiten per host redirect untuk
+            // potongan >1 MiB; URL segar hasil re-resolve sering lolos,
+            // jadi coba ulang potongan yang sama beberapa kali.
+            for attempt in 0..6u32 {
+            for ua in uas {
+                let r = match client
+                    .get(&resolved_url)
+                    .header("User-Agent", ua)
+                    .header("Accept-Encoding", "identity")
+                    .header("Range", format!("bytes={}-{}", file_size, end))
+                    .send()
+                    .await
+                {
+                    Ok(r) => r,
+                    Err(e) => {
+                        // Error jaringan di satu UA: coba UA berikutnya,
+                        // jangan abort meninggalkan file kosong.
+                        last_err = Some(e.to_string());
+                        continue;
+                    }
+                };
+                if !r.status().is_success() {
+                    eprintln!(
+                        "[Downloader] Fetch potongan {} status {} (host {})",
+                        file_size,
+                        r.status(),
+                        r.url().host_str().unwrap_or("?")
+                    );
+                }
+                if r.status().is_success() {
+                    resp_opt = Some(r);
+                    break;
+                }
+                last_status = r.status();
+                if r.status() != reqwest::StatusCode::FORBIDDEN
+                    && r.status() != reqwest::StatusCode::GONE
+                {
+                    let _ = tokio::fs::remove_file(&dest_path).await;
+                    return Err(
+                        format!("HTTP audio stream error: status {}", r.status()).into(),
+                    );
+                }
+            }
+            if resp_opt.is_some() {
                 break;
             }
-            last_status = r.status();
-            if r.status() != reqwest::StatusCode::FORBIDDEN && r.status() != reqwest::StatusCode::GONE {
-                return Err(format!("HTTP audio stream error: status {}", r.status()).into());
+            if attempt < 5 {
+                tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                if !caller_url {
+                    if let Ok(info) = resolver::resolve_audio_stream_with_fallback_ex(
+                        id, title, artist, "adaptive", false, true,
+                    )
+                    .await
+                    {
+                        if !info.stream_url.is_empty() {
+                            resolved_url = info.stream_url;
+                        }
+                    }
+                }
+            }
+            }
+            let resp = match resp_opt {
+                Some(r) => r,
+                None => {
+                    let _ = tokio::fs::remove_file(&dest_path).await;
+                    return Err(match last_err {
+                        Some(e) => format!("HTTP audio stream error: {e}").into(),
+                        None => {
+                            format!("HTTP audio stream error: status {}", last_status).into()
+                        }
+                    });
+                }
+            };
+            let is_partial = resp.status() == reqwest::StatusCode::PARTIAL_CONTENT;
+            if total.is_none() {
+                if let Some(cr) = resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_RANGE)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    // "bytes 0-1048575/3591234"
+                    if let Some(t) = cr.rsplit('/').next() {
+                        total = t.trim().parse::<u64>().ok();
+                    }
+                }
+            }
+            let mut stream = resp.bytes_stream();
+            let mut got: u64 = 0;
+            while let Some(chunk_res) = stream.next().await {
+                let chunk = match chunk_res {
+                    Ok(c) => c,
+                    Err(e) => {
+                        drop(file);
+                        let _ = tokio::fs::remove_file(&dest_path).await;
+                        return Err(format!("HTTP audio stream error: {e}").into());
+                    }
+                };
+                file.write_all(&chunk).await?;
+                got += chunk.len() as u64;
+            }
+            file_size += got;
+            // Server mengabaikan Range (200 penuh) atau potongan terakhir.
+            if !is_partial || got < CHUNK {
+                break;
+            }
+            if let Some(t) = total {
+                if file_size >= t {
+                    break;
+                }
+            }
+            if got == 0 {
+                break;
             }
         }
-        let resp = resp_opt.ok_or_else(|| format!("HTTP audio stream error: status {}", last_status))?;
-
-        let mut file = tokio::fs::File::create(&dest_path).await?;
-        let mut stream = resp.bytes_stream();
-        let mut file_size: u64 = 0;
-        while let Some(chunk_res) = stream.next().await {
-            let chunk = chunk_res?;
-            file.write_all(&chunk).await?;
-            file_size += chunk.len() as u64;
-        }
         file.flush().await?;
+        if file_size == 0 {
+            let _ = tokio::fs::remove_file(&dest_path).await;
+            return Err("HTTP audio stream error: file kosong".into());
+        }
 
         println!(
             "[Downloader] Audio file saved: {:?} ({} bytes)",
@@ -469,7 +581,9 @@ impl Downloader {
         };
 
         let mut current = self.list_downloads();
-        current.retain(|t| t.id != id);
+        current.retain(|t| {
+            t.id != id && t.file_name.to_lowercase() != track.file_name.to_lowercase()
+        });
         current.insert(0, track.clone());
         self.save_metadata(&current);
 

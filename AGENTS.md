@@ -102,6 +102,8 @@ Tujuan: dua agen (atau lebih) bisa bekerja tanpa saling menimpa file.
 
 | Rumi (Muse) | Perbaikan lapisan UI prototipe PR #1: `web-ui/prototype-ui.css`, `web-ui/core/prototype-ui.js` (pill nav/dock ≤1080, batal rail Pad, grid Laptop/TV, sinkron bentuk play, stagger/ripple/spring, gate perf, D-pad spasial, segmented picker 3 mode tema), SYNC-ASSETS, update `AGENTS.md` | 2026-12-29 | SELESAI — izin eksplisit user untuk push update branch `ui-seperti-prototipe` (PR #1, bukan main); node --check + uji stub DOM 12/12 + selector/id/API check + serve statis 200; cargo/APK/visual belum (RAM VM penuh training) |
 
+| Rumi (Muse) | Bug hunt + musik online/download + screenshot: `Cargo.toml`/`Cargo.lock`, `src/downloader.rs`, `src/innertube.rs`, `src/main.rs`, `web-ui/core/app.js`, `web-ui/prototype-ui.css`, SYNC-ASSETS, `AGENTS.md` | 2026-12-29 | SELESAI — izin eksplisit user push branch `ui-seperti-prototipe` (PR #1, bukan main); download Range+retry terbukti 3.271.541 B + .lrc, embed modul UI yang 404 dilengkapi, TDZ lirik diperbaiki, picker tema tidak wrap; laporan `~/workspace/rushtune/BUG-HUNT.md`, screenshot `~/workspace/rushtune/screenshots/`; APK/Android belum diuji (arm vs AVD x86_64) |
+
 **Aturan tabel**: satu baris per klaim aktif; tulis `SELESAI hh:mm` bila rampung. Jangan menghapus
 baris milik agen lain.
 

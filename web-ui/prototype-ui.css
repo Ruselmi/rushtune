@@ -446,8 +446,11 @@ html.rt-proto-ui.perf-potato .app-aura-blob { animation: none; }
        Tampilan; tersinkron ke toggle lama, bukan state baru)
    ========================================================================== */
 html.rt-proto-ui .rt-proto-segmented {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
@@ -456,14 +459,17 @@ html.rt-proto-ui .rt-proto-segmented {
 }
 html.rt-proto-ui .rt-proto-segment {
   appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: var(--rt-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  min-height: 40px;
-  padding: 8px 14px;
+  white-space: nowrap;
+  min-height: 44px;
+  padding: 8px 6px;
   border-radius: 999px;
   cursor: pointer;
 }

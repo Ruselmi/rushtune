@@ -501,6 +501,28 @@ const EMBEDDED_PROTOTYPE_UI_CSS: &str = include_str!("../web-ui/prototype-ui.css
 const EMBEDDED_CORE_PROTOTYPE_UI_JS: &str = include_str!("../web-ui/core/prototype-ui.js");
 const EMBEDDED_LAZY_EQ_WIZARD_JS: &str = include_str!("../web-ui/lazy/eq-wizard.js");
 const EMBEDDED_LAZY_RECOGNITION_JS: &str = include_str!("../web-ui/lazy/recognition.js");
+// Modul yang diimpor core/app.js & player-core.js serta aset yang dirujuk
+// index.html — tanpa embed ini engine desktop/web mengembalikan 404 untuk
+// minimal-ui.js, downloads/power-save/library, chords/instrument/pip/
+// local-music, ikon, dan font Material Symbols (ikon tampil kotak).
+const EMBEDDED_MINIMAL_UI_JS: &str = include_str!("../web-ui/minimal-ui.js");
+const EMBEDDED_CHORDS_ENGINE_JS: &str = include_str!("../web-ui/chords-engine.js");
+const EMBEDDED_INSTRUMENT_STUDIO_JS: &str = include_str!("../web-ui/instrument-studio.js");
+const EMBEDDED_PIP_LYRICS_JS: &str = include_str!("../web-ui/pip-lyrics.js");
+const EMBEDDED_LOCAL_MUSIC_JS: &str = include_str!("../web-ui/local-music.js");
+const EMBEDDED_CROSSFADE_ENGINE_JS: &str = include_str!("../web-ui/crossfade-engine.js");
+const EMBEDDED_CORE_DOWNLOADS_JS: &str = include_str!("../web-ui/core/downloads.js");
+const EMBEDDED_CORE_POWER_SAVE_JS: &str = include_str!("../web-ui/core/power-save.js");
+const EMBEDDED_CORE_LIBRARY_JS: &str = include_str!("../web-ui/core/library.js");
+const EMBEDDED_MANIFEST_JSON: &str = include_str!("../web-ui/manifest.json");
+const EMBEDDED_SW_JS: &str = include_str!("../web-ui/sw.js");
+const EMBEDDED_LASTFM_CALLBACK_HTML: &str = include_str!("../web-ui/lastfm-callback.html");
+const EMBEDDED_ICON_512_PNG: &[u8] = include_bytes!("../web-ui/icon-512.png");
+const EMBEDDED_ICON_192_PNG: &[u8] = include_bytes!("../web-ui/icon-192.png");
+const EMBEDDED_FAVICON_PNG: &[u8] = include_bytes!("../web-ui/favicon.png");
+const EMBEDDED_FAVICON_ICO: &[u8] = include_bytes!("../web-ui/favicon.ico");
+const EMBEDDED_MATERIAL_SYMBOLS_WOFF2: &[u8] =
+    include_bytes!("../web-ui/fonts/MaterialSymbolsRounded.woff2");
 
 fn launch_windows_desktop_app(url: &str) {
     // Kalau engine dinyalakan oleh shell desktop Tauri (RUSHTIFY_SHELL=1),
@@ -4222,6 +4244,57 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         EMBEDDED_LAZY_RECOGNITION_JS.as_bytes(),
                     )
                     .await
+                }
+                "minimal-ui.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_MINIMAL_UI_JS.as_bytes()).await
+                }
+                "chords-engine.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_CHORDS_ENGINE_JS.as_bytes()).await
+                }
+                "instrument-studio.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_INSTRUMENT_STUDIO_JS.as_bytes()).await
+                }
+                "pip-lyrics.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_PIP_LYRICS_JS.as_bytes()).await
+                }
+                "local-music.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_LOCAL_MUSIC_JS.as_bytes()).await
+                }
+                "crossfade-engine.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_CROSSFADE_ENGINE_JS.as_bytes()).await
+                }
+                "core/downloads.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_CORE_DOWNLOADS_JS.as_bytes()).await
+                }
+                "core/power-save.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_CORE_POWER_SAVE_JS.as_bytes()).await
+                }
+                "core/library.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_CORE_LIBRARY_JS.as_bytes()).await
+                }
+                "sw.js" => {
+                    send_response(socket, 200, "application/javascript; charset=utf-8", EMBEDDED_SW_JS.as_bytes()).await
+                }
+                "manifest.json" => {
+                    send_response(socket, 200, "application/manifest+json; charset=utf-8", EMBEDDED_MANIFEST_JSON.as_bytes()).await
+                }
+                "lastfm-callback.html" => {
+                    send_response(socket, 200, "text/html; charset=utf-8", EMBEDDED_LASTFM_CALLBACK_HTML.as_bytes()).await
+                }
+                "icon-512.png" => {
+                    send_response(socket, 200, "image/png", EMBEDDED_ICON_512_PNG).await
+                }
+                "icon-192.png" => {
+                    send_response(socket, 200, "image/png", EMBEDDED_ICON_192_PNG).await
+                }
+                "favicon.png" => {
+                    send_response(socket, 200, "image/png", EMBEDDED_FAVICON_PNG).await
+                }
+                "favicon.ico" => {
+                    send_response(socket, 200, "image/x-icon", EMBEDDED_FAVICON_ICO).await
+                }
+                "fonts/MaterialSymbolsRounded.woff2" => {
+                    send_response(socket, 200, "font/woff2", EMBEDDED_MATERIAL_SYMBOLS_WOFF2).await
                 }
                 _ => send_response(socket, 404, "text/plain", b"File Not Found").await,
             }
