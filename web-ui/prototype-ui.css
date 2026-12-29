@@ -21,17 +21,17 @@
 
 html.rt-proto-ui {
   /* Token prototipe (rushtune-ui.html .phone) */
-  --rt-bg: #0e1217;
-  --rt-surface: #171d26;
-  --rt-surface2: #1c2430;
-  --rt-high: #232d3b;
-  --rt-ink: #e6eef6;
-  --rt-muted: #a7b4c2;
-  --rt-line: #27313f;
-  --rt-accent: #1ed760;
-  --rt-on-accent: #04150a;
-  --rt-pc: #00522c;          /* primary container */
-  --rt-opc: #7dffb0;         /* on primary container */
+  --rt-bg: var(--md-sys-color-background, #0e1217);
+  --rt-surface: var(--md-sys-color-surface-container, #171d26);
+  --rt-surface2: var(--md-sys-color-surface-container-high, #1c2430);
+  --rt-high: var(--md-sys-color-surface-container-highest, #232d3b);
+  --rt-ink: var(--md-sys-color-on-surface, #e6eef6);
+  --rt-muted: var(--md-sys-color-on-surface-variant, #a7b4c2);
+  --rt-line: var(--md-sys-color-outline-variant, #27313f);
+  --rt-accent: var(--md-sys-color-primary, #1ed760);
+  --rt-on-accent: var(--md-sys-color-on-primary, #04150a);
+  --rt-pc: var(--md-sys-color-primary-container, #00522c);
+  --rt-opc: var(--md-sys-color-on-primary-container, #7dffb0);
   --rt-tc: #12394f;          /* tertiary container */
   --rt-aura: #7c4dff;
   --rt-dur: 0.55s;
@@ -137,12 +137,12 @@ html.rt-proto-ui .lyrics-mode-pill.active {
 }
 
 /* Kaca: blur + edge highlight (mati di Mode Hemat) */
-html.rt-proto-ui.liquid-glass:not(.perf-lite) .settings-section-card,
-html.rt-proto-ui.liquid-glass:not(.perf-lite) .feature-hub-card,
-html.rt-proto-ui.liquid-glass:not(.perf-lite) .media-card,
-html.rt-proto-ui.liquid-glass:not(.perf-lite) .widget-card,
-html.rt-proto-ui.liquid-glass:not(.perf-lite) .player-dock,
-html.rt-proto-ui.liquid-glass:not(.perf-lite) .mobile-bottom-nav {
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .settings-section-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .feature-hub-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .media-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .widget-card,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .player-dock,
+html.rt-proto-ui.liquid-glass:not(.perf-lite):not(.perf-potato) .mobile-bottom-nav {
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
   box-shadow:
@@ -150,11 +150,14 @@ html.rt-proto-ui.liquid-glass:not(.perf-lite) .mobile-bottom-nav {
     inset 0 -1px 0 rgba(255, 255, 255, 0.06),
     0 18px 40px rgba(0, 0, 0, 0.35);
 }
-html.rt-proto-ui.perf-lite.liquid-glass .settings-section-card,
-html.rt-proto-ui.perf-lite.liquid-glass .player-dock,
-html.rt-proto-ui.perf-lite.liquid-glass .mobile-bottom-nav {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+html.rt-proto-ui.perf-lite .settings-section-card,
+html.rt-proto-ui.perf-lite .player-dock,
+html.rt-proto-ui.perf-lite .mobile-bottom-nav,
+html.rt-proto-ui.perf-potato .settings-section-card,
+html.rt-proto-ui.perf-potato .player-dock,
+html.rt-proto-ui.perf-potato .mobile-bottom-nav {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* ==========================================================================
@@ -177,21 +180,24 @@ html.rt-proto-ui .sidebar .nav-item.active {
 }
 
 /* ==========================================================================
-   4. Bottom nav melayang (HP) — pill kaca seperti prototipe
+   4. Bottom nav melayang (HP & Pad <=1080, breakpoint asli) — pill kaca
+      CSS asli memakai !important untuk nav/dock di <=1080 & <=768, jadi
+      lapisan ini harus !important juga; tanpa itu pill tidak pernah tampil.
    ========================================================================== */
-@media (max-width: 767px) {
+@media (max-width: 1080px) {
   html.rt-proto-ui .mobile-bottom-nav {
-    left: 12px;
-    right: 12px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    height: 64px;
-    padding: 6px;
-    border: 1px solid var(--rt-line);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--rt-surface) 88%, transparent);
-    box-shadow: var(--rt-shadow);
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    border: 1px solid var(--rt-line) !important;
+    border-radius: 999px !important;
+    background: color-mix(in srgb, var(--rt-surface) 88%, transparent) !important;
+    box-shadow: var(--rt-shadow) !important;
+    z-index: 1100 !important;
   }
-  html.rt-proto-ui:not(.perf-lite) .mobile-bottom-nav {
+  html.rt-proto-ui:not(.perf-lite):not(.perf-potato) .mobile-bottom-nav {
     backdrop-filter: blur(20px) saturate(170%);
     -webkit-backdrop-filter: blur(20px) saturate(170%);
   }
@@ -205,8 +211,19 @@ html.rt-proto-ui .sidebar .nav-item.active {
     color: var(--rt-opc);
   }
   html.rt-proto-ui .mobile-nav-btn.active svg { stroke: currentColor; }
-  /* ruang agar konten tidak tertutup nav melayang */
-  html.rt-proto-ui .stage { padding-bottom: 92px; }
+  /* Konten tidak tertutup nav pill + dock melayang (asli 155px) */
+  html.rt-proto-ui .views-viewport {
+    padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+  /* Pad: pill nav tidak selebar layar, terpusat seperti prototipe */
+  html.rt-proto-ui .mobile-bottom-nav {
+    left: 50% !important;
+    right: auto !important;
+    width: min(640px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
 }
 
 /* ==========================================================================
@@ -216,21 +233,22 @@ html.rt-proto-ui .player-dock {
   border: 1px solid var(--rt-line);
   background: color-mix(in srgb, var(--rt-surface) 92%, transparent);
 }
-@media (max-width: 767px) {
-  html.rt-proto-ui .player-dock {
-    left: 12px;
-    right: 12px;
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+@media (max-width: 1080px) {
+  html.rt-proto-ui:not(.dock-miniplayer) .player-dock {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--rt-shadow) !important;
+    z-index: 1050 !important;
+  }
+}
+@media (min-width: 1081px) {
+  html.rt-proto-ui:not(.dock-miniplayer) .player-dock {
     border-radius: 24px;
-    box-shadow: var(--rt-shadow);
   }
 }
-@media (min-width: 768px) {
-  html.rt-proto-ui .player-dock {
-    border-radius: 24px 24px 0 0;
-  }
-}
-html.rt-proto-ui:not(.perf-lite) .player-dock {
+html.rt-proto-ui:not(.perf-lite):not(.perf-potato) .player-dock {
   backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
 }
@@ -244,6 +262,7 @@ html.rt-proto-ui:not(.perf-lite) .player-dock {
   66%      { border-radius: 58% 42% 55% 45% / 42% 58% 45% 55%; }   /* burst */
 }
 html.rt-proto-ui[data-accent='material3-expressive']:not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) #dockCover,
+html.rt-proto-ui[data-accent='material3-expressive']:not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) .dock-cover-wrap,
 html.rt-proto-ui[data-accent='material3-expressive']:not([data-cover-style='square']):not([data-cover-style='circle']):not([data-cover-style='scallop']) #stageMiniCover {
   border-radius: 46% 54% 58% 42% / 48% 54% 46% 52%;
 }
@@ -270,6 +289,10 @@ html.rt-proto-ui #btnStagePlay {
   background: var(--rt-accent);
   color: var(--rt-on-accent);
   border-radius: 999px;
+}
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnPlay,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnLyricsPlay,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnStagePlay {
   transition: border-radius 0.45s var(--rt-spring), transform 0.3s var(--rt-spring);
 }
 html.rt-proto-ui #btnPlay.rt-proto-playing,
@@ -277,24 +300,26 @@ html.rt-proto-ui #btnLyricsPlay.rt-proto-playing,
 html.rt-proto-ui #btnStagePlay.rt-proto-playing {
   border-radius: 38% 62% 42% 58% / 55% 40% 60% 45%; /* clover saat memutar */
 }
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) #btnPlay:active,
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) #btnLyricsPlay:active,
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) #btnStagePlay:active {
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnPlay:active,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnLyricsPlay:active,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) #btnStagePlay:active {
   transform: scale(0.9);
   border-radius: 30%;
 }
 
 /* ==========================================================================
    6. Spring press + ripple (ripple dibuat prototype-ui.js)
+      Sengaja TIDAK global ke semua button: transition transform global
+      menimpa transition warna/latar asli dan transform hover kartu.
    ========================================================================== */
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) button,
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) .nav-item,
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) .media-card {
-  transition: transform 0.35s var(--rt-spring);
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .mobile-nav-btn,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .filter-chip,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .np-tab {
+  transition: transform 0.35s var(--rt-spring), background-color 0.2s ease, color 0.2s ease;
 }
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) button:active,
-html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) .media-card:active {
-  transform: scale(0.96);
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .mobile-nav-btn:active,
+html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .filter-chip:active {
+  transform: scale(0.94);
 }
 .rt-proto-ripple-host { position: relative; overflow: hidden; }
 .rt-proto-ripple {
@@ -309,6 +334,7 @@ html.rt-proto-ui:not(.perf-lite):not(.reduce-motion) .media-card:active {
   to { transform: scale(2.6); opacity: 0; }
 }
 html.perf-lite .rt-proto-ripple,
+html.perf-potato .rt-proto-ripple,
 html.reduce-motion .rt-proto-ripple { display: none; }
 
 /* ==========================================================================
@@ -324,47 +350,43 @@ html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .rt-proto
 }
 
 /* ==========================================================================
-   8. Breakpoint Pad (600-1024): rail ikon + konten lega
-      Sidebar asli dipadatkan jadi rail; label disembunyikan seperti
-      prototipe .dev-pad. Panel kanan asli (antrean) tidak dirombak DOM-nya.
+   8. Breakpoint Pad (769-1099): sidebar asli adalah drawer off-canvas
+      (fixed, left:-310px !important) + bottom nav; rail ikon prototipe
+      TIDAK dipaksakan karena akan merusak drawer. Yang diambil dari
+      prototipe: pill nav terpusat (bagian 4) + konten lebih lega.
    ========================================================================== */
-@media (min-width: 600px) and (max-width: 1024px) {
-  html.rt-proto-ui .sidebar {
-    flex-basis: 84px;
-    width: 84px;
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-  html.rt-proto-ui .sidebar .nav-item {
-    justify-content: center;
-    padding: 11px 6px;
-  }
-  html.rt-proto-ui .sidebar .nav-item > span:not(.nav-item-icon),
-  html.rt-proto-ui .sidebar .nav-group-title,
-  html.rt-proto-ui .sidebar .brand-header .brand-text {
-    display: none;
-  }
+@media (min-width: 769px) and (max-width: 1099px) {
   html.rt-proto-ui .stage { padding-left: 22px; padding-right: 22px; }
+  html.rt-proto-ui .settings-section-card,
+  html.rt-proto-ui .feature-hub-card { border-radius: 24px; }
 }
 
 /* ==========================================================================
-   9. Laptop (>=1025): sidebar penuh prototipe + kartu lebih lega
+   9. Laptop (>=1100): layout grid minimal.css (sidebar 252px + antrean
+      340px sudah ada); lapisan ini hanya melebarkan sedikit + kartu lega.
+      Varian sidebar collapsed / antrean tertutup tetap milik minimal.css.
    ========================================================================== */
-@media (min-width: 1025px) and (max-width: 1919px) {
-  html.rt-proto-ui .sidebar { flex-basis: 232px; }
+@media (min-width: 1100px) and (max-width: 1919px) {
+  html.rt-proto-ui .desktop-shell {
+    grid-template-columns: 260px minmax(0, 1fr) 340px;
+  }
   html.rt-proto-ui .stage { padding-left: 28px; padding-right: 28px; }
 }
 
 /* ==========================================================================
-   10. TV 100 inci (>=1920): 10-foot UI, overscan aman 5%, fokus besar.
-     Navigasi D-pad ditangani prototype-ui.js (panah = pindah fokus).
+   10. TV 100 inci (>=1920): 10-foot UI, overscan aman, fokus besar.
+     Grid minimal.css yang diubah (flex-basis sidebar/dock min-height
+     versi sebelumnya tidak berpengaruh pada grid). D-pad: prototype-ui.js.
    ========================================================================== */
 @media (min-width: 1920px) {
   html.rt-proto-ui { font-size: 20px; }
-  html.rt-proto-ui .stage {
-    padding: 5vh 5vw 16vh; /* overscan-safe */
+  html.rt-proto-ui .desktop-shell {
+    grid-template-columns: 300px minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr) 104px;
   }
-  html.rt-proto-ui .sidebar { flex-basis: 300px; }
+  html.rt-proto-ui .views-viewport {
+    padding: 5vh 5vw 8vh !important; /* overscan-safe */
+  }
   html.rt-proto-ui .sidebar .nav-item {
     min-height: 64px;
     font-size: 1.05rem;
@@ -381,10 +403,16 @@ html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .rt-proto
   html.rt-proto-ui [tabindex]:focus-visible {
     outline: 4px solid var(--rt-accent);
     outline-offset: 3px;
+  }
+  html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) button:focus-visible,
+  html.rt-proto-ui:not(.perf-lite):not(.reduce-motion):not(.perf-potato) .nav-item:focus-visible {
     transform: scale(1.04);
   }
-  html.rt-proto-ui .player-dock { min-height: 104px; }
+  html.rt-proto-ui .desktop-shell > .player-dock {
+    height: 104px !important;
+  }
   html.rt-proto-ui #btnPlay { width: 72px; height: 72px; }
+  html.rt-proto-ui .mobile-bottom-nav { display: none !important; }
 }
 
 /* Fokus keyboard terlihat di semua ukuran (aksesibilitas) */
@@ -405,5 +433,45 @@ html.rt-proto-ui.perf-potato .app-aura-blob { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html.rt-proto-ui .app-aura-blob,
   html.rt-proto-ui .rt-proto-enter,
+  html.rt-proto-ui .rt-proto-ripple,
+  html.rt-proto-ui .rt-proto-cover-pop,
   html.rt-proto-ui #lyricsHeroCover { animation: none !important; }
+  html.rt-proto-ui #btnPlay,
+  html.rt-proto-ui #btnLyricsPlay,
+  html.rt-proto-ui #btnStagePlay { transition: none !important; }
+}
+
+/* ==========================================================================
+   12. Segmented picker 3 mode tema (dibuat prototype-ui.js di kartu
+       Tampilan; tersinkron ke toggle lama, bukan state baru)
+   ========================================================================== */
+html.rt-proto-ui .rt-proto-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--rt-surface2);
+  border: 1px solid var(--rt-line);
+}
+html.rt-proto-ui .rt-proto-segment {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--rt-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+html.rt-proto-ui .rt-proto-segment.is-active {
+  background: var(--rt-accent);
+  color: var(--rt-on-accent);
+}
+html.rt-proto-ui .rt-proto-segment:focus-visible {
+  outline: 3px solid var(--rt-accent);
+  outline-offset: 2px;
 }

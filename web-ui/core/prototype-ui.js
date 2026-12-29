@@ -23,8 +23,17 @@
   /* ---------- 1. Penanda perangkat (untuk CSS & debugging) ---------- */
   function markDevice() {
     var w = window.innerWidth || 0;
-    var dev = w >= 1920 ? 'tv' : w >= 1025 ? 'laptop' : w >= 600 ? 'pad' : 'hp';
+    /* Selaras breakpoint asli: <=768 HP, 769-1099 Pad (bottom nav + drawer),
+       >=1100 Laptop (grid minimal.css), >=1920 TV. */
+    var dev = w >= 1920 ? 'tv' : w >= 1100 ? 'laptop' : w >= 769 ? 'pad' : 'hp';
     if (root.dataset.rtDevice !== dev) root.dataset.rtDevice = dev;
+    /* .nav-item asli berupa <div> tanpa tabindex: di TV beri tabindex agar
+       D-pad bisa memfokuskannya (id/logika klik tidak berubah). */
+    if (dev === 'tv') {
+      document.querySelectorAll('.sidebar .nav-item:not([tabindex])').forEach(function (el) {
+        el.setAttribute('tabindex', '0');
+      });
+    }
   }
   markDevice();
   var resizeT = null;
@@ -51,7 +60,12 @@
       s.style.left = (ev.clientX - r.left - d / 2) + 'px';
       s.style.top = (ev.clientY - r.top - d / 2) + 'px';
       t.appendChild(s);
-      setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 650);
+      setTimeout(function () {
+        if (s.parentNode) s.parentNode.removeChild(s);
+        /* Host overflow:hidden hanya selama ripple: permanen akan memotong
+           badge/tooltip/dropdown di dalam tombol. */
+        if (!t.querySelector('.rt-proto-ripple')) t.classList.remove('rt-proto-ripple-host');
+      }, 650);
     } catch (e) { /* dekorasi tidak boleh mengganggu aplikasi */ }
   }, true);
 
@@ -61,10 +75,12 @@
   function stagger(view) {
     if (!view || motionOff()) return;
     var kids = view.children;
-    var n = Math.min(kids.length, 12);
-    for (var i = 0; i < n; i++) {
+    var shown = 0;
+    for (var i = 0; i < kids.length && shown < 12; i++) {
       var el = kids[i];
-      el.style.setProperty('--rt-i', String(i));
+      if (el.hidden || el.classList.contains('hidden')) continue;
+      var idx = shown++;
+      el.style.setProperty('--rt-i', String(idx));
       el.classList.remove('rt-proto-enter');
       void el.offsetWidth; /* reflow agar animasi bisa diputar ulang */
       el.classList.add('rt-proto-enter');
@@ -77,14 +93,18 @@
     var viewMo = new MutationObserver(function (muts) {
       for (var m = 0; m < muts.length; m++) {
         var el = muts[m].target;
-        if (el.classList && el.classList.contains('view-section') && el.classList.contains('active')) {
+        /* Hanya saat BARU jadi aktif: app.js juga menambah/menghapus class
+           entering/leaving pada view yang sama, tanpa guard ini stagger
+           berputar ulang berkali-kali dan mengganggu klik. */
+        var wasActive = /(^|\s)active(\s|$)/.test(muts[m].oldValue || '');
+        if (!wasActive && el.classList && el.classList.contains('view-section') && el.classList.contains('active')) {
           stagger(el);
         }
       }
     });
     var views = document.querySelectorAll('.view-section');
     for (var v = 0; v < views.length; v++) {
-      viewMo.observe(views[v], { attributes: true, attributeFilter: ['class'] });
+      viewMo.observe(views[v], { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     }
   } catch (e) {}
 
@@ -122,11 +142,19 @@
      baca petunjuk yang tersedia (aria-label/title/class) tanpa menebak
      data mock. Bila tidak terbaca, bentuk pill tetap dipakai. */
   function syncPlayShape() {
+    /* Sinyal asli app.js: #lyricsOverlay.rt-is-playing + aria-label tombol
+       lirik persis "Jeda"/"Putar". Label awal "Putar atau jeda" dan title
+       statis btnPlay "Putar/Jeda (Spasi)" TIDAK boleh dibaca sebagai
+       sedang memutar (bug versi sebelumnya: clover selalu tampil). */
+    var ov = document.getElementById('lyricsOverlay');
+    var globalPlaying = !!(ov && ov.classList.contains('rt-is-playing'));
     PLAY_IDS.forEach(function (id) {
       var b = document.getElementById(id);
       if (!b) return;
-      var hint = ((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + b.className).toLowerCase();
-      var playing = /jeda|pause|playing|is-playing/.test(hint) && !/putar\/jeda|play\/pause/.test(hint);
+      var label = (b.getAttribute('aria-label') || '').trim().toLowerCase();
+      var title = (b.title || '').trim().toLowerCase();
+      var playing = globalPlaying || label === 'jeda' || label === 'pause' ||
+        title === 'jeda' || title === 'pause';
       b.classList.toggle('rt-proto-playing', playing);
     });
   }
@@ -136,9 +164,15 @@
       if (!b) return;
       new MutationObserver(syncPlayShape).observe(b, {
         childList: true, subtree: true, attributes: true,
-        attributeFilter: ['aria-label', 'title', 'class']
+        attributeFilter: ['aria-label', 'title']
       });
     });
+    var ovEl = document.getElementById('lyricsOverlay');
+    if (ovEl) {
+      new MutationObserver(syncPlayShape).observe(ovEl, {
+        attributes: true, attributeFilter: ['class']
+      });
+    }
     syncPlayShape();
   } catch (e) {}
 
@@ -148,28 +182,117 @@
   document.addEventListener('keydown', function (ev) {
     try {
       if ((window.innerWidth || 0) < 1920) return;
-      var keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-      var dir = keys[ev.key];
+      var focused = document.activeElement;
+      if ((ev.key === 'Enter' || ev.key === ' ') && focused &&
+          focused.classList && focused.classList.contains('nav-item')) {
+        ev.preventDefault();
+        focused.click();
+        return;
+      }
+      var dirs = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+      var dir = dirs[ev.key];
       if (!dir) return;
       var a = document.activeElement;
       var tag = a && a.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (a && a.isContentEditable)) return;
+      function visible(el) {
+        if (el.disabled || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+        var r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return false;
+        var cs = window.getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden';
+      }
       var focusables = Array.prototype.filter.call(
-        document.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])'),
-        function (el) {
-          return !el.disabled && el.offsetParent !== null &&
-            el.getBoundingClientRect().width > 0;
-        }
+        document.querySelectorAll('button, [href], .nav-item, [tabindex]:not([tabindex="-1"])'),
+        visible
       );
       if (!focusables.length) return;
-      var idx = focusables.indexOf(a);
-      var next = idx === -1
-        ? focusables[0]
-        : focusables[Math.min(focusables.length - 1, Math.max(0, idx + dir))];
-      if (next && next !== a) {
+      if (!a || focusables.indexOf(a) === -1) {
         ev.preventDefault();
-        next.focus({ preventScroll: false });
+        focusables[0].focus({ preventScroll: false });
+        return;
+      }
+      /* Tetangga terdekat searah panah (bukan urutan DOM): skor = jarak
+         searah + 2x jarak menyamping, agar fokus bergerak wajar di grid. */
+      var ar = a.getBoundingClientRect();
+      var ax = ar.left + ar.width / 2, ay = ar.top + ar.height / 2;
+      var best = null, bestScore = Infinity;
+      focusables.forEach(function (el) {
+        if (el === a) return;
+        var r = el.getBoundingClientRect();
+        var dx = (r.left + r.width / 2) - ax;
+        var dy = (r.top + r.height / 2) - ay;
+        var along = dx * dir[0] + dy * dir[1];
+        if (along <= 4) return;
+        var across = Math.abs(dx * dir[1] - dy * dir[0]);
+        var score = along + across * 2;
+        if (score < bestScore) { bestScore = score; best = el; }
+      });
+      if (best) {
+        ev.preventDefault();
+        best.focus({ preventScroll: false });
       }
     } catch (e) {}
   });
+
+  /* ---------- 6. Segmented picker 3 mode tema (prototipe) ----------
+     Baris baru di kartu Tampilan, tersinkron ke toggle lama
+     #settingMaterialYouSystem / #settingLiquidGlass: klik picker hanya
+     mengubah checkbox lama + dispatch change, jadi handler & state
+     app.js tetap satu-satunya sumber kebenaran. Id lama tidak disentuh. */
+  try {
+    var card = document.getElementById('cardAppearance');
+    var myChk = document.getElementById('settingMaterialYouSystem');
+    var lgChk = document.getElementById('settingLiquidGlass');
+    if (card && myChk && lgChk && !card.querySelector('.rt-proto-theme-row')) {
+      var row = document.createElement('div');
+      row.className = 'settings-grid-row rt-proto-theme-row';
+      row.innerHTML =
+        '<div class="settings-item-info">' +
+          '<span class="settings-item-title">Mode Tema</span>' +
+          '<span class="settings-item-desc">Normal, Material 3 Expressive, atau Liquid Glass — tersinkron dengan toggle di bawah</span>' +
+        '</div>' +
+        '<div class="rt-proto-segmented" role="radiogroup" aria-label="Mode tema">' +
+          '<button type="button" class="rt-proto-segment" data-rt-theme="normal" role="radio" aria-checked="false">Normal</button>' +
+          '<button type="button" class="rt-proto-segment" data-rt-theme="m3e" role="radio" aria-checked="false">M3 Expressive</button>' +
+          '<button type="button" class="rt-proto-segment" data-rt-theme="glass" role="radio" aria-checked="false">Liquid Glass</button>' +
+        '</div>';
+      var firstRow = card.querySelector('.settings-grid-row');
+      if (firstRow) card.insertBefore(row, firstRow); else card.appendChild(row);
+
+      function currentTheme() {
+        if (root.classList.contains('liquid-glass') || lgChk.checked) return 'glass';
+        if (root.dataset.accent === 'material3-expressive' || myChk.checked) return 'm3e';
+        return 'normal';
+      }
+      function syncPicker() {
+        var cur = currentTheme();
+        row.querySelectorAll('.rt-proto-segment').forEach(function (btn) {
+          var on = btn.dataset.rtTheme === cur;
+          btn.classList.toggle('is-active', on);
+          btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+      function setChk(chk, on) {
+        if (chk.checked === on) return;
+        chk.checked = on;
+        chk.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      row.addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('.rt-proto-segment') : null;
+        if (!btn) return;
+        var mode = btn.dataset.rtTheme;
+        if (mode === 'normal') { setChk(lgChk, false); setChk(myChk, false); }
+        else if (mode === 'm3e') { setChk(myChk, true); }
+        else if (mode === 'glass') { setChk(lgChk, true); }
+        setTimeout(syncPicker, 0);
+      });
+      myChk.addEventListener('change', syncPicker);
+      lgChk.addEventListener('change', syncPicker);
+      new MutationObserver(syncPicker).observe(root, {
+        attributes: true, attributeFilter: ['class', 'data-accent']
+      });
+      syncPicker();
+    }
+  } catch (e) {}
 })();
