@@ -22,6 +22,7 @@ jobs:
     name: Android APK unsigned (arm64 + armeabi-v7a)
     runs-on: ubuntu-22.04
     timeout-minutes: 60
+    environment: RUSHTUNE_KEYSTORE_PASS
     steps:
       - uses: actions/checkout@v4
 
