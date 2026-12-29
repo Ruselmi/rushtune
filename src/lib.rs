@@ -601,6 +601,12 @@ async fn handle_request(
     }
 
     match path {
+        // rombak-enhancements.js fetch ini tiap load (applySetupPrefsOnce).
+        // {} kosong: 200 + flag rushtune_setup_applied terpasang, tanpa
+        // menimpa pilihan bahasa/negara pengguna.
+        "/setup-prefs.json" => {
+            send_json(socket, 200, &serde_json::json!({})).await;
+        }
         "/api/ping" => {
             send_json(
                 socket,
@@ -646,7 +652,7 @@ async fn handle_request(
                 let duration = params.get("duration").cloned().unwrap_or_default();
                 let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
 
-                if track_id.is_empty() {
+                if track_id.trim().is_empty() {
                     send_json(
                         socket,
                         400,
@@ -677,6 +683,10 @@ async fn handle_request(
                     .or_else(|| params.get("id"))
                     .cloned()
                     .unwrap_or_default();
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
                 match state.db.remove_favorite(&track_id) {
                     Ok(deleted) => {
                         send_json(
@@ -722,6 +732,10 @@ async fn handle_request(
                 let artist = params.get("artist").cloned().unwrap_or_default();
                 let duration = params.get("duration").cloned().unwrap_or_default();
                 let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
 
                 match state
                     .db
@@ -771,6 +785,10 @@ async fn handle_request(
                 }
             } else if method == "DELETE" {
                 let id = params.get("id").cloned().unwrap_or_default();
+                if id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "id required" })).await;
+                    return;
+                }
                 match state.db.delete_playlist(&id) {
                     Ok(()) => send_json(socket, 200, &serde_json::json!({ "success": true })).await,
                     Err(e) => {
@@ -794,6 +812,10 @@ async fn handle_request(
                 .cloned()
                 .unwrap_or_default();
             if method == "GET" {
+                if playlist_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "playlist_id required" })).await;
+                    return;
+                }
                 match state.db.get_playlist_tracks(&playlist_id) {
                     Ok(tracks) => send_json(socket, 200, &tracks).await,
                     Err(e) => {
@@ -806,6 +828,14 @@ async fn handle_request(
                 let artist = params.get("artist").cloned().unwrap_or_default();
                 let duration = params.get("duration").cloned().unwrap_or_default();
                 let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
+                if playlist_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "playlist_id required" })).await;
+                    return;
+                }
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
 
                 let track = PlaylistTrack {
                     playlist_id,
@@ -825,6 +855,14 @@ async fn handle_request(
                 }
             } else if method == "DELETE" {
                 let track_id = params.get("track_id").cloned().unwrap_or_default();
+                if playlist_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "playlist_id required" })).await;
+                    return;
+                }
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
                 match state.db.remove_playlist_track(&playlist_id, &track_id) {
                     Ok(()) => send_json(socket, 200, &serde_json::json!({ "success": true })).await,
                     Err(e) => {
@@ -1167,6 +1205,10 @@ async fn handle_request(
                     .and_then(|v| v.parse::<f64>().ok())
                     .unwrap_or(0.0),
             };
+            if track.id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "status": "error", "error": "id required" })).await;
+                return;
+            }
             let status = match state.party.add_to_queue(&code, &member, track).await {
                 Ok(()) => "ok",
                 Err("locked") => "locked",
@@ -1501,6 +1543,10 @@ async fn handle_request(
                 .get("refresh")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false);
+            if id.trim().is_empty() && title.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "id or title required" })).await;
+                return;
+            }
             match resolver::resolve_audio_stream_with_fallback_ex(
                 &id,
                 &title,
@@ -1519,7 +1565,7 @@ async fn handle_request(
         }
 
         "/api/proxy-audio" => {
-            let direct_url = params.get("url").cloned();
+            let direct_url = params.get("url").filter(|s| !s.trim().is_empty()).cloned();
             let url = if let Some(u) = direct_url {
                 u
             } else if let Some(id) = params.get("id").cloned() {
@@ -1630,6 +1676,12 @@ async fn handle_request(
                 .get("targetLang")
                 .cloned()
                 .unwrap_or_else(|| "id".to_string());
+            if title.trim().is_empty()
+                && params.get("id").map(|s| s.trim().is_empty()).unwrap_or(true)
+            {
+                send_json(socket, 400, &serde_json::json!({ "error": "title or id required" })).await;
+                return;
+            }
 
             // Lirik koreksi manual (hasil tap-to-sync / pilih versi) menang atas provider.
             if let Some(id) = params.get("id").filter(|s| !s.trim().is_empty()) {
@@ -1708,6 +1760,10 @@ async fn handle_request(
                 .or_else(|| params.get("artist"))
                 .cloned()
                 .unwrap_or_default();
+            if name.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "name required" })).await;
+                return;
+            }
             match get_artist_profile(&state.client, &name).await {
                 Ok(profile) => send_json(socket, 200, &profile).await,
                 Err(e) => {
@@ -1723,6 +1779,10 @@ async fn handle_request(
                 .cloned()
                 .unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
+            if title.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "title required" })).await;
+                return;
+            }
             match get_album_details(&state.client, &title, &artist).await {
                 Ok(album) => send_json(socket, 200, &album).await,
                 Err(e) => {
@@ -2274,7 +2334,7 @@ async fn handle_request(
             let duration = params.get("duration").cloned().unwrap_or_default();
             let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
             let stream_url = params.get("stream_url").map(|s| s.as_str());
-            if id.is_empty() || title.is_empty() {
+            if id.trim().is_empty() || title.trim().is_empty() {
                 send_json(socket, 400, &serde_json::json!({ "error": "Missing id or title parameter" })).await;
                 return;
             }
@@ -2309,6 +2369,10 @@ async fn handle_request(
 
 "/api/downloads/delete" => {
             let id = params.get("id").cloned().unwrap_or_default();
+            if id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "success": false, "error": "id required" })).await;
+                return;
+            }
             let ok = state.downloader.delete_download(&id);
             send_json(socket, 200, &serde_json::json!({ "success": ok })).await;
         }
@@ -2522,6 +2586,10 @@ async fn handle_request(
         "/api/user-data/track-speed" => {
             if method == "GET" {
                 let id = params.get("id").cloned().unwrap_or_default();
+                if id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "id wajib diisi" })).await;
+                    return;
+                }
                 let key = format!("track_speed:{}", id);
                 let speed = state
                     .db
@@ -2542,7 +2610,7 @@ async fn handle_request(
                 } else {
                     1.0
                 };
-                if id.is_empty() {
+                if id.trim().is_empty() {
                     send_json(socket, 400, &serde_json::json!({ "error": "id wajib diisi" })).await;
                 } else {
                     let key = format!("track_speed:{}", id);
@@ -2616,6 +2684,10 @@ async fn handle_request(
             } else {
                 pl_url
             };
+            if pl_id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "url or id required" })).await;
+                return;
+            }
             let embed_url = format!("https://open.spotify.com/embed/playlist/{}", pl_id);
             let mut title = "Spotify Playlist".to_string();
             let mut tracks: Vec<serde_json::Value> = Vec::new();
@@ -2780,6 +2852,11 @@ async fn handle_request(
         }
         "/api/stems/status" => {
             let id = params.get("id").cloned().unwrap_or_default();
+            if id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "id required" })).await;
+                return;
+            }
+
             let safe_id = id.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
             let stem_dir = state.downloader.downloads_dir.join("stems").join(&safe_id);
             let stems = ["vocals", "drums", "bass", "guitar", "piano", "other"];
@@ -2841,6 +2918,10 @@ async fn handle_request(
             // Android tidak menjalankan skrip Python HTDemucs; pemisahan memakai
             // DSP realtime di sisi pemutar (sama seperti fallback desktop).
             let id = params.get("id").cloned().unwrap_or_default();
+            if id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "id required" })).await;
+                return;
+            }
             send_json(
                 socket,
                 200,

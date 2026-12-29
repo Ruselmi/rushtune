@@ -203,17 +203,33 @@ html.rt-proto-ui .sidebar .nav-item.active {
   }
   html.rt-proto-ui .mobile-nav-btn {
     border-radius: 999px;
-    min-height: 48px; /* target sentuh >= 48dp */
+    /* Target sentuh >= 48x48: !important wajib, styles.css mengunci
+       min-height/min-width 44px !important (<=768) dan min-width:0
+       !important, jadi deklarasi biasa di sini tidak pernah menang. */
+    min-height: 48px !important;
+    min-width: 48px !important;
     color: var(--rt-muted);
+  }
+  /* Item nav drawer/sidebar di rentang yang sama (terukur 47x46). */
+  html.rt-proto-ui .sidebar .nav-item {
+    min-height: 48px !important;
+    min-width: 48px !important;
   }
   html.rt-proto-ui .mobile-nav-btn.active {
     background: var(--rt-pc);
     color: var(--rt-opc);
   }
   html.rt-proto-ui .mobile-nav-btn.active svg { stroke: currentColor; }
-  /* Konten tidak tertutup nav pill + dock melayang (asli 155px) */
+  /* Konten tidak tertutup nav pill + dock melayang.
+     .views-viewport adalah satu-satunya container scroll utama semua
+     .view-section (index.html), jadi satu aturan ini menutup semua view.
+     Hitungan terburuk: nav bottom 10 + tinggi 64; dock bottom 84 +
+     tinggi maks 78 (gaya expressive <=900 di styles.css) = tepi atas
+     dock 162px dari bawah. 204px memberi ruang napas ~42px di atasnya.
+     scroll-padding agar fokus/anchor tidak berhenti di balik dock. */
   html.rt-proto-ui .views-viewport {
-    padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(204px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(204px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (min-width: 769px) and (max-width: 1080px) {
@@ -527,4 +543,149 @@ html.rt-proto-ui .rt-proto-segment:focus-visible {
   /* Penyebab luber: .dock-center-controls 954px tidak mau menyusut */
   html.rt-proto-ui .dock-center-controls { flex: 1 1 auto; min-width: 0; width: auto !important; } /* minimal.css width:100% mendorong aksi kanan keluar */
   html.rt-proto-ui .dock-center-controls > * { min-width: 0; }
+}
+
+/* ==========================================================================
+   13. Tablet portrait 768-1080: grid 2 kolom, search lebar wajar,
+       konten tidak melebar aneh, nav pill tetap terpusat.
+       Di bawah 768 aturan HP lama utuh; >=1081 desktop utuh.
+       Selector grid existing: .grid-container (kartu media semua view),
+       .quick-picks-grid (tile Beranda/Cari/Koleksi), .features-hub-grid
+       (kartu hub Pengaturan). !important karena minimal.css/styles.css
+       mengunci kolom grid ini dengan !important di beberapa breakpoint.
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1080px) {
+  html.rt-proto-ui .views-viewport {
+    padding-left: 32px !important;
+    padding-right: 32px !important;
+  }
+  /* Batasi lebar baca: di 1080 konten mentah ~1016px, kartu/teks
+     meregang aneh; 960px terpusat tetap lega untuk 2 kolom. */
+  html.rt-proto-ui .view-section {
+    width: 100%;
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  html.rt-proto-ui .grid-container,
+  html.rt-proto-ui .quick-picks-grid,
+  html.rt-proto-ui .features-hub-grid,
+  html.rt-proto-ui .community-playlists-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  /* Search: minimal.css mengunci grup kiri 430px / wrapper 380px
+     !important sehingga di tablet search tampak sempit di kiri.
+     Lebarkan grup sampai 640px (maks 60vw agar aksi kanan toolbar
+     tidak terhimpit di 768px), wrapper mengisi penuh grupnya. */
+  html.rt-proto-ui .top-toolbar {
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+  html.rt-proto-ui .toolbar-left-group {
+    flex: 1 1 auto !important;
+    max-width: min(640px, 60vw) !important;
+    min-width: 0 !important;
+  }
+  html.rt-proto-ui .search-input-wrapper {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  /* Nav pill terpusat juga tepat di 768px (aturan lama mulai 769px). */
+  html.rt-proto-ui .mobile-bottom-nav {
+    left: 50% !important;
+    right: auto !important;
+    width: min(640px, calc(100vw - 48px));
+    transform: translateX(-50%);
+  }
+}
+
+/* ==========================================================================
+   14. Chip filter Beranda: petunjuk masih bisa digeser.
+       .filter-chips-row di #view-home adalah baris scroll horizontal
+       (styles.css), tetapi minimal.css membuatnya flex-wrap:wrap dan
+       scrollbar disembunyikan, jadi chip terpotong tanpa petunjuk.
+       Di <=1080 paksa satu baris scroll + fade mask di tepi kanan.
+       Spacer ::after 28px membuat chip terakhir bisa digeser keluar
+       dari zona fade saat mentok kanan. Mask statis, tanpa animasi.
+   ========================================================================== */
+@media (max-width: 1080px) {
+  html.rt-proto-ui #view-home .filter-chips-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  html.rt-proto-ui #view-home .filter-chips-row::-webkit-scrollbar {
+    display: none;
+  }
+  html.rt-proto-ui #view-home .filter-chips-row::after {
+    content: "";
+    flex: 0 0 28px;
+  }
+  html.rt-proto-ui #view-home .filter-chips-row .filter-chip {
+    flex-shrink: 0;
+  }
+}
+
+/* ==========================================================================
+   15. Engsel fold/duo (enhancement progresif, TIDAK terverifikasi di
+       Chromium biasa: media feature ini hanya dikenal browser di
+       perangkat lipat/duo; di browser lain blok ini diabaikan total
+       dan layout lama adalah fallback-nya).
+       Strategi aman, bukan dual-pane: konten + dock + nav pill
+       dikurung di segmen pertama lewat padding/offset kanan sebesar
+       sisa viewport setelah tepi kanan segmen 0, sehingga tidak ada
+       yang menyeberangi engsel. Dibatasi <=1080 karena di rentang
+       inilah dock/nav melayang; grid desktop >=1100 tidak disentuh.
+       env() diberi fallback 100vw agar bila variabel segmen tidak
+       tersedia hitungannya runtuh ke offset normal 12/16px.
+   ========================================================================== */
+@media (max-width: 1080px) and (horizontal-viewport-segments: 2) {
+  html.rt-proto-ui .views-viewport {
+    padding-right: calc(100vw - env(viewport-segment-right 0 0, 100vw) + 16px) !important;
+  }
+  html.rt-proto-ui .top-toolbar {
+    padding-right: calc(100vw - env(viewport-segment-right 0 0, 100vw) + 16px) !important;
+  }
+  html.rt-proto-ui:not(.dock-miniplayer) .player-dock {
+    left: calc(env(viewport-segment-left 0 0, 0px) + 12px) !important;
+    right: calc(100vw - env(viewport-segment-right 0 0, 100vw) + 12px) !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  html.rt-proto-ui .mobile-bottom-nav {
+    left: calc(env(viewport-segment-left 0 0, 0px) + 12px) !important;
+    right: calc(100vw - env(viewport-segment-right 0 0, 100vw) + 12px) !important;
+    width: auto !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   16. Cover flip <=300px: tetap usahakan target 48x48.
+       5 tombol x 48 = 240px. Dengan margin pill 12+12 dan padding 6+6
+       lama, lebar dalam di 264px hanya 228px (tidak muat). Margin 4,
+       padding 4, gap 2: lebar dalam 264-8-8-8 = 240px, pas.
+       Tinggi pill 56 lama menyisakan 44px di dalam; naikkan ke 62
+       (padding 6+6 + tombol 48 + sisa 2). Di bawah 260px 5x48 secara
+       fisik tidak muat, jadi min-width dilepas (tinggi tetap 48)
+       daripada tombol terpotong keluar pill.
+   ========================================================================== */
+@media (max-width: 300px) {
+  html.rt-proto-ui .mobile-bottom-nav {
+    left: 4px !important;
+    right: 4px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    gap: 2px !important;
+    height: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (max-width: 259px) {
+  html.rt-proto-ui .mobile-nav-btn {
+    min-width: 0 !important;
+  }
 }

@@ -539,10 +539,24 @@
       const queue = (window.player && Array.isArray(window.player.queue)) ? window.player.queue : [];
       const pins = this.getPins();
       const seen = new Set();
+      const seenKeys = new Set();
+      // Kunci lagu sama beda id (riwayat vs favorit): judul+artis ternormalisasi
+      // (lowercase, tanpa diakritik/tanda baca/isi kurung, potong di feat./ft.).
+      const normPart = (s) => String(s || '')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+        .replace(/\b(feat|ft|featuring)\b.*$/, ' ')
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
       const speedItems = [];
       const addItem = (t, pinned) => {
         if (!t || !t.id || seen.has(t.id) || speedItems.length >= 36) return;
+        const titleKey = normPart(t.title);
+        const songKey = titleKey ? titleKey + '|' + normPart(t.artist) : '';
+        if (songKey && seenKeys.has(songKey)) return;
         seen.add(t.id);
+        if (songKey) seenKeys.add(songKey);
         speedItems.push({ track: t, pinned });
       };
       pins.forEach(p => addItem(p, true));
@@ -570,6 +584,7 @@
             btn.type = 'button';
             btn.className = 'speed-dial-card';
             const img = document.createElement('img');
+            img.onerror = () => { img.onerror = null; img.src = '/icon-512.png'; };
             img.src = track.thumbnail || track.cover || '/icon-512.png';
             img.alt = track.title || '';
             img.loading = 'lazy';
@@ -656,6 +671,7 @@
             card.type = 'button';
             card.className = 'home-forgotten-card';
             const img = document.createElement('img');
+            img.onerror = () => { img.onerror = null; img.src = '/icon-512.png'; };
             img.src = t.thumbnail || t.cover || '/icon-512.png';
             img.alt = t.title || '';
             img.loading = 'lazy';

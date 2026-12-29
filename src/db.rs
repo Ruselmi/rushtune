@@ -243,6 +243,9 @@ impl DatabaseManager {
         duration: &str,
         thumbnail: &str,
     ) -> Result<()> {
+        if track_id.trim().is_empty() {
+            return Ok(());
+        }
         let now = current_timestamp();
         let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
@@ -411,6 +414,9 @@ impl DatabaseManager {
     }
 
     pub fn add_playlist_track(&self, mut track: PlaylistTrack) -> Result<()> {
+        if track.playlist_id.trim().is_empty() || track.track_id.trim().is_empty() {
+            return Ok(());
+        }
         if track.added_at == 0 {
             track.added_at = current_timestamp();
         }

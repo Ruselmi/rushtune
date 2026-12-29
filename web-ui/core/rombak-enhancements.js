@@ -168,7 +168,7 @@
         row.type = 'button';
         row.className = 'np-related-row' + (idx === curIdx ? ' is-current' : '');
         row.innerHTML =
-          '<img src="' + esc(it.thumbnail || it.cover || '/icon-512.png') + '" alt="" loading="lazy">' +
+          '<img src="' + esc(it.thumbnail || it.cover || '/icon-512.png') + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icon-512.png\'">' +
           '<span class="np-related-meta"><strong>' + esc(it.title || 'Lagu') + '</strong><small>' + esc(it.artist || '') + (idx === curIdx ? ' · Sedang diputar' : '') + '</small></span>' +
           '<span class="np-related-more" title="Opsi lagu">⋮</span>';
         row.addEventListener('click', (e) => {
@@ -353,7 +353,7 @@
         row.type = 'button';
         row.className = 'np-related-row';
         row.innerHTML =
-          '<img src="' + esc(it.thumbnail || it.cover || '/icon-512.png') + '" alt="" loading="lazy">' +
+          '<img src="' + esc(it.thumbnail || it.cover || '/icon-512.png') + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icon-512.png\'">' +
           '<span class="np-related-meta"><strong>' + esc(it.title || 'Lagu') + '</strong><small>' + esc(it.artist || '') + '</small></span>' +
           '<span class="np-related-more" title="Opsi lagu">⋮</span>';
         row.addEventListener('click', (e) => {
@@ -503,12 +503,12 @@
       return '<div class="fav-collage-frame fav-collage-empty">' + fallbackSvg + '</div>';
     }
     if (covers.length === 1) {
-      return '<div class="fav-collage-frame fav-collage-1"><img src="' + esc(covers[0]) + '" alt="" loading="lazy"></div>';
+      return '<div class="fav-collage-frame fav-collage-1"><img src="' + esc(covers[0]) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icon-512.png\'"></div>';
     }
     const four = [0, 1, 2, 3].map(i => covers[i % covers.length]);
     return (
       '<div class="fav-collage-frame fav-collage-4">' +
-      four.map(u => '<img src="' + esc(u) + '" alt="" loading="lazy">').join('') +
+      four.map(u => '<img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icon-512.png\'">').join('') +
       '</div>'
     );
   }
@@ -892,7 +892,7 @@
         const row = document.createElement('div');
         row.className = 'np-related-row';
         row.innerHTML =
-          '<img src="' + esc(t.thumbnail || t.cover || '/icon-512.png') + '" alt="" loading="lazy">' +
+          '<img src="' + esc(t.thumbnail || t.cover || '/icon-512.png') + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'/icon-512.png\'">' +
           '<span class="np-related-meta"><strong>' + esc(t.title) + '</strong><small>' + esc(t.artist || '') + (counts[t.id] ? ' · ' + counts[t.id] + 'x' : '') + '</small></span>' +
           '<button type="button" class="lib-pin-btn' + (isPin ? ' pinned' : '') + '" title="Sematkan">' + (isPin ? '★' : '☆') + '</button>' +
           '<button type="button" class="lib-more-btn" title="Opsi lagu">⋮</button>';
@@ -2540,7 +2540,12 @@
     try {
       if (localStorage.getItem('rushtune_setup_applied') === '0.4.4') return;
       const r = await fetch('/setup-prefs.json', { cache: 'no-store' });
-      if (!r.ok) return;
+      if (!r.ok) {
+        // File prefs installer tidak ada (404): tandai selesai agar tidak
+        // fetch+404 di console pada setiap startup.
+        try { localStorage.setItem('rushtune_setup_applied', '0.4.4'); } catch (_) {}
+        return;
+      }
       const p = await r.json();
       if (p && p.lang) {
         localStorage.setItem('rushtify_ui_lang', p.lang);

@@ -13,6 +13,9 @@ pub const LOCAL_SUBDIR: &str = "Lokal";
 /// menolak tulis native (dan HOME bisa saja menunjuk folder aplikasi). Engine
 /// menulis ke folder privat `files/downloads`, lalu MainActivity mem-publish
 /// salinannya ke `Music/RushTune[/Favorit|/Lokal]` lewat MediaStore.
+// Dipakai lib.rs (engine Android); bin desktop mendeklarasikan modul ini
+// secara privat dan tidak memanggilnya, jadi dead_code hanya di bin.
+#[allow(dead_code)]
 pub fn public_downloads_dir() -> Option<PathBuf> {
     #[cfg(target_os = "android")]
     {
@@ -36,6 +39,7 @@ pub fn public_downloads_dir() -> Option<PathBuf> {
 
 /// Cek nyata apakah folder bisa ditulis (create_dir_all saja bisa sukses untuk
 /// folder yang sudah ada meski read-only / milik user lain).
+#[allow(dead_code)] // dipakai lib.rs, tidak di bin desktop (lihat public_downloads_dir)
 pub fn dir_is_writable(dir: &Path) -> bool {
     let probe = dir.join(".rushtune_write_test");
     match fs::write(&probe, b"ok") {
@@ -50,6 +54,7 @@ pub fn dir_is_writable(dir: &Path) -> bool {
 /// Pindahkan file unduhan lama dari folder privat ke folder publik (sekali,
 /// best-effort) supaya lagu yang sudah terunduh langsung terlihat di
 /// folder Download/Music HP dan di Unduhan Offline.
+#[allow(dead_code)] // dipakai lib.rs, tidak di bin desktop (lihat public_downloads_dir)
 pub fn migrate_downloads(old_dir: &Path, new_dir: &Path) -> usize {
     if old_dir == new_dir {
         return 0;

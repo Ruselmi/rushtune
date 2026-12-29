@@ -517,6 +517,11 @@ const EMBEDDED_CORE_DOWNLOADS_JS: &str = include_str!("../web-ui/core/downloads.
 const EMBEDDED_CORE_POWER_SAVE_JS: &str = include_str!("../web-ui/core/power-save.js");
 const EMBEDDED_CORE_LIBRARY_JS: &str = include_str!("../web-ui/core/library.js");
 const EMBEDDED_MANIFEST_JSON: &str = include_str!("../web-ui/manifest.json");
+// rombak-enhancements.js fetch /setup-prefs.json tiap load. {} kosong: 200 +
+// flag rushtune_setup_applied terpasang tanpa menimpa pilihan bahasa/negara
+// pengguna. File setup-prefs.json di folder web-ui (bila ada) tetap menang
+// karena handler statis memeriksa disk sebelum fallback embedded ini.
+const EMBEDDED_SETUP_PREFS_JSON: &str = "{}";
 const EMBEDDED_SW_JS: &str = include_str!("../web-ui/sw.js");
 const EMBEDDED_LASTFM_CALLBACK_HTML: &str = include_str!("../web-ui/lastfm-callback.html");
 const EMBEDDED_ICON_512_PNG: &[u8] = include_bytes!("../web-ui/icon-512.png");
@@ -1145,6 +1150,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 let artist = params.get("artist").cloned().unwrap_or_default();
                 let duration = params.get("duration").cloned().unwrap_or_default();
                 let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
 
                 match state.db.add_favorite(FavoriteTrack {
                     track_id,
@@ -1161,6 +1170,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 }
             } else if method == "DELETE" {
                 let track_id = params.get("track_id").cloned().unwrap_or_default();
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
                 match state.db.remove_favorite(&track_id) {
                     Ok(_) => send_json(socket, 200, &serde_json::json!({ "success": true })).await,
                     Err(e) => {
@@ -1191,6 +1204,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 let artist = params.get("artist").cloned().unwrap_or_default();
                 let duration = params.get("duration").cloned().unwrap_or_default();
                 let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
 
                 match state
                     .db
@@ -1249,7 +1266,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     .or_else(|| params.get("playlist_id"))
                     .cloned()
                     .unwrap_or_default();
-                if id.is_empty() {
+                if id.trim().is_empty() {
                     send_json(
                         socket,
                         400,
@@ -1284,6 +1301,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     .or_else(|| params.get("playlist_id"))
                     .cloned()
                     .unwrap_or_default();
+                if id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "playlist_id required" })).await;
+                    return;
+                }
                 match state.db.get_playlist_tracks(&id) {
                     Ok(tracks) => send_json(socket, 200, &tracks).await,
                     Err(e) => {
@@ -1301,6 +1322,14 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 let artist = params.get("artist").cloned().unwrap_or_default();
                 let duration = params.get("duration").cloned().unwrap_or_default();
                 let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
+                if playlist_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "playlist_id required" })).await;
+                    return;
+                }
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
                 let track = PlaylistTrack {
                     playlist_id,
                     track_id,
@@ -1323,6 +1352,14 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     .or_else(|| params.get("id"))
                     .cloned()
                     .unwrap_or_default();
+                if playlist_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "playlist_id required" })).await;
+                    return;
+                }
+                if track_id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "track_id required" })).await;
+                    return;
+                }
                 match state.db.remove_playlist_track(&playlist_id, &track_id) {
                     Ok(_) => send_json(socket, 200, &serde_json::json!({ "success": true })).await,
                     Err(e) => {
@@ -1495,7 +1532,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
             let duration = params.get("duration").cloned().unwrap_or_default();
             let thumbnail = params.get("thumbnail").cloned().unwrap_or_default();
             let stream_url = params.get("stream_url").map(|s| s.as_str());
-            if id.is_empty() || title.is_empty() {
+            if id.trim().is_empty() || title.trim().is_empty() {
                 send_json(socket, 400, &serde_json::json!({ "error": "Missing id or title parameter" })).await;
                 return;
             }
@@ -1515,6 +1552,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
 
 "/api/downloads/delete" => {
             let id = params.get("id").cloned().unwrap_or_default();
+            if id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "success": false, "error": "id required" })).await;
+                return;
+            }
             let ok = state.downloader.delete_download(&id);
             send_json(socket, 200, &serde_json::json!({ "success": ok })).await;
         }
@@ -1885,6 +1926,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                     .and_then(|v| v.parse::<f64>().ok())
                     .unwrap_or(0.0),
             };
+            if track.id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "status": "error", "error": "id required" })).await;
+                return;
+            }
             let status = match state.party.add_to_queue(&code, &member, track).await {
                 Ok(()) => "ok",
                 Err("locked") => "locked",
@@ -1960,6 +2005,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .get("refresh")
                 .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                 .unwrap_or(false);
+            if id.trim().is_empty() && title.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "id or title required" })).await;
+                return;
+            }
 
             match resolver::resolve_audio_stream_with_fallback_ex(
                 &id,
@@ -1994,7 +2043,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
         }
 
         "/api/proxy-audio" => {
-            let direct_url = params.get("url").cloned();
+            let direct_url = params.get("url").filter(|s| !s.trim().is_empty()).cloned();
             let url = if let Some(u) = direct_url {
                 // SSRF guard: hanya host musik resmi yang boleh diproksi.
                 let parsed = match reqwest::Url::parse(&u) {
@@ -2136,6 +2185,12 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .or_else(|| params.get("targetLang"))
                 .cloned()
                 .unwrap_or_else(|| "id".into());
+            if title.trim().is_empty()
+                && params.get("id").map(|s| s.trim().is_empty()).unwrap_or(true)
+            {
+                send_json(socket, 400, &serde_json::json!({ "error": "title or id required" })).await;
+                return;
+            }
 
             // Koreksi lirik manual (mis. hasil tap-to-sync) menang atas semua provider
             // supaya suntingan pengguna tidak hilang saat lagu diputar ulang.
@@ -2444,6 +2499,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
         "/api/user-data/track-speed" => {
             if method == "GET" {
                 let id = params.get("id").cloned().unwrap_or_default();
+                if id.trim().is_empty() {
+                    send_json(socket, 400, &serde_json::json!({ "error": "id wajib diisi" })).await;
+                    return;
+                }
                 let key = format!("track_speed:{}", id);
                 let speed = state
                     .db
@@ -2469,7 +2528,7 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 } else {
                     1.0
                 };
-                if id.is_empty() {
+                if id.trim().is_empty() {
                     send_json(
                         socket,
                         400,
@@ -2554,6 +2613,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .or_else(|| params.get("artist"))
                 .cloned()
                 .unwrap_or_default();
+            if name.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "name required" })).await;
+                return;
+            }
             match get_artist_profile(&state.client, &name).await {
                 Ok(profile) => send_json(socket, 200, &profile).await,
                 Err(e) => {
@@ -2569,6 +2632,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 .cloned()
                 .unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
+            if title.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "title required" })).await;
+                return;
+            }
             match get_album_details(&state.client, &title, &artist).await {
                 Ok(album) => send_json(socket, 200, &album).await,
                 Err(e) => {
@@ -2597,6 +2664,10 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 pl_url
             };
 
+            if pl_id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "url or id required" })).await;
+                return;
+            }
             let embed_url = format!("https://open.spotify.com/embed/playlist/{}", pl_id);
             let mut title = "Spotify Playlist".to_string();
             let mut tracks: Vec<serde_json::Value> = Vec::new();
@@ -3272,6 +3343,11 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
 
         "/api/stems/status" => {
             let id = params.get("id").cloned().unwrap_or_default();
+            if id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "id required" })).await;
+                return;
+            }
+
             let _req_model = params
                 .get("model")
                 .cloned()
@@ -3345,6 +3421,11 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
 
         "/api/stems/separate" => {
             let id = params.get("id").cloned().unwrap_or_default();
+            if id.trim().is_empty() {
+                send_json(socket, 400, &serde_json::json!({ "error": "id required" })).await;
+                return;
+            }
+
             let title = params.get("title").cloned().unwrap_or_default();
             let artist = params.get("artist").cloned().unwrap_or_default();
             let safe_id = id.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
@@ -4288,6 +4369,9 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 }
                 "manifest.json" => {
                     send_response(socket, 200, "application/manifest+json; charset=utf-8", EMBEDDED_MANIFEST_JSON.as_bytes()).await
+                }
+                "setup-prefs.json" => {
+                    send_response(socket, 200, "application/json; charset=utf-8", EMBEDDED_SETUP_PREFS_JSON.as_bytes()).await
                 }
                 "lastfm-callback.html" => {
                     send_response(socket, 200, "text/html; charset=utf-8", EMBEDDED_LASTFM_CALLBACK_HTML.as_bytes()).await
