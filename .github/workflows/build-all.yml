@@ -7,6 +7,12 @@ name: Build Semua Platform (Artifacts)
 
 on:
   workflow_dispatch:
+  # workflow_dispatch hanya terdaftar bila file ada di default branch;
+  # selama workflow ini hidup di branch ui-seperti-prototipe, build
+  # dipicu push yang menyentuh file workflow ini sendiri.
+  push:
+    branches: [ui-seperti-prototipe]
+    paths: ['.github/workflows/build-all.yml']
 
 permissions:
   contents: read
