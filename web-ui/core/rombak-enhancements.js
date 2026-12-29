@@ -412,7 +412,7 @@
       '<div class="utm-head">' +
         '<img id="utmCover" src="/icon-512.png" alt="">' +
         '<div class="utm-head-text"><div id="utmTitle" class="utm-title">Lagu</div><div id="utmArtist" class="utm-artist">-</div></div>' +
-        '<button type="button" class="m3-back-btn" id="utmCloseBtn" aria-label="Tutup">&times;</button>' +
+        '<button type="button" class="m3-back-btn" id="utmCloseBtn" aria-label="Tutup"><span class="msr" style="font-size:20px;" aria-hidden="true">&#xe5cd;</span></button>' +
       '</div>' +
       '<div class="utm-actions" id="utmActions"></div>';
     document.body.appendChild(m);
@@ -436,21 +436,21 @@
       m.classList.remove('show', 'open');
     };
     const items = [
-      ['Putar Berikutnya', () => { enqueueAny(t, true); close(); }],
-      ['Tambah ke Antrean', () => { enqueueAny(t, false); close(); }],
-      ['Mulai Radio dari Lagu Ini', () => { close(); if (window.player && window.player.startRadioFromTrack) window.player.startRadioFromTrack(t); else playAny(t); }],
-      ['Lihat Artis', () => { close(); if (t.artist && window.switchView) { window.switchView('search'); const inp = document.getElementById('globalSearchInput'); if (inp) { inp.value = t.artist; inp.dispatchEvent(new Event('input')); inp.form && inp.form.dispatchEvent(new Event('submit')); } } }],
-      ['Unduh Offline', () => { close(); if (window.player && window.player.downloadTrack) window.player.downloadTrack(t); else document.getElementById('menuItemDownload')?.click(); }],
-      ['Tambah ke Playlist', () => { close(); if (typeof window.openAddToPlaylistModal === 'function') window.openAddToPlaylistModal(t); else document.getElementById('menuItemAddToPlaylist')?.click(); }],
-      ['Bagikan / Salin Tautan', () => { close(); const txt = (t.title || '') + ' — ' + (t.artist || '') + (t.id ? ' https://music.youtube.com/watch?v=' + t.id : ''); try { navigator.clipboard.writeText(txt); } catch (_) {} toast('Tautan lagu disalin'); }],
-      ['Tentang Lagu (Detail)', () => { close(); if (window.openSongDetailsModal) window.openSongDetailsModal(t); }]
+      ['e066', 'Putar Berikutnya', () => { enqueueAny(t, true); close(); }],
+      ['e03b', 'Tambah ke Antrean', () => { enqueueAny(t, false); close(); }],
+      ['e03e', 'Mulai Radio dari Lagu Ini', () => { close(); if (window.player && window.player.startRadioFromTrack) window.player.startRadioFromTrack(t); else playAny(t); }],
+      ['f0d3', 'Lihat Artis', () => { close(); if (t.artist && window.switchView) { window.switchView('search'); const inp = document.getElementById('globalSearchInput'); if (inp) { inp.value = t.artist; inp.dispatchEvent(new Event('input')); inp.form && inp.form.dispatchEvent(new Event('submit')); } } }],
+      ['f090', 'Unduh Offline', () => { close(); if (window.player && window.player.downloadTrack) window.player.downloadTrack(t); else document.getElementById('menuItemDownload')?.click(); }],
+      ['e030', 'Tambah ke Playlist', () => { close(); if (typeof window.openAddToPlaylistModal === 'function') window.openAddToPlaylistModal(t); else document.getElementById('menuItemAddToPlaylist')?.click(); }],
+      ['e80d', 'Bagikan / Salin Tautan', () => { close(); const txt = (t.title || '') + ' — ' + (t.artist || '') + (t.id ? ' https://music.youtube.com/watch?v=' + t.id : ''); try { navigator.clipboard.writeText(txt); } catch (_) {} toast('Tautan lagu disalin'); }],
+      ['e88e', 'Tentang Lagu (Detail)', () => { close(); if (window.openSongDetailsModal) window.openSongDetailsModal(t); }]
     ];
     act.innerHTML = '';
-    items.forEach(([label, fn]) => {
+    items.forEach(([glyph, label, fn]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'utm-action-btn';
-      b.textContent = label;
+      b.innerHTML = '<span class="msr utm-action-icon" aria-hidden="true">&#x' + glyph + ';</span><span class="utm-action-label">' + label + '</span>';
       b.addEventListener('click', fn);
       act.appendChild(b);
     });

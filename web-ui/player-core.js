@@ -2008,6 +2008,9 @@ export class PlayerCore {
 
   extractM3DynamicColors(imageUrl) {
     if (!imageUrl || typeof document === 'undefined') return;
+    // Dikelola oleh modul "Warna Dinamis & Aura Cover" di app.js (satu sumber kebenaran).
+    // Sistem lama ini dulu menimpa --md-sys-color-primary secara terpisah dan berebut dengan palet cover.
+    if (typeof window !== 'undefined' && window.__rtAutoAccentManaged) return;
     if (this.isAndroid && !document.documentElement.classList.contains('auto-accent-on')) return;
     const preset = localStorage.getItem('rushtify_theme_preset') || 'auto-music';
     if (preset !== 'auto-music') return;

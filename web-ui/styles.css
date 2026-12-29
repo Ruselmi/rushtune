@@ -141,7 +141,6 @@ html.theme-smoothing .player-dock,
 html.theme-smoothing .nav-item,
 html.theme-smoothing .action-btn,
 html.theme-smoothing .media-card,
-html.theme-smoothing .player-dock *,
 html.theme-smoothing .now-playing-bar,
 html.theme-smoothing .lyrics-overlay {
   transition: background-color 0.7s ease, border-color 0.7s ease, box-shadow 0.7s ease, color 0.45s ease;
@@ -11953,8 +11952,24 @@ body {
 .accent-swatch[data-accent="rose"]    { background: linear-gradient(145deg, #fda4af, #e11d48); }
 .accent-swatch[data-accent="amber"]   { background: linear-gradient(145deg, #fde68a, #d97706); }
 
+/* Material 3 Expressive (Android 16/17+): palet statis bawaan — permukaan tonal ungu-netral M3 baseline.
+   Diletakkan sebelum blok AMOLED agar mode AMOLED tetap menang (hitam pekat) saat aktif. */
+html[data-accent='material3-expressive'],
+html.minimal-skin[data-accent='material3-expressive'] {
+  --md-sys-color-surface: #141218;
+  --md-sys-color-surface-dim: #100e14;
+  --md-sys-color-surface-container-lowest: #0f0d13;
+  --md-sys-color-surface-container-low: #1d1b20;
+  --md-sys-color-surface-container: #211f26;
+  --md-sys-color-surface-container-high: #2b2930;
+  --md-sys-color-surface-container-highest: #36343b;
+  --md-sys-color-on-surface: #e6e0e9;
+  --md-sys-color-on-surface-variant: #cac4d0;
+}
+
 /* AMOLED dark mode */
-html.amoled-ui {
+html.amoled-ui,
+html.minimal-skin.amoled-ui {
   --md-sys-color-background: #000000;
   --md-sys-color-surface: #000000;
   --md-sys-color-surface-dim: #000000;
@@ -16335,7 +16350,18 @@ html.perf-lite .app-aura-blob {
   background: radial-gradient(circle at 50% 50%, rgba(var(--accent-rgb, 30, 215, 96), 0.36) 0%, rgba(var(--accent-rgb, 30, 215, 96), 0.12) 44%, transparent 70%) !important;
   opacity: 0.5 !important;
 }
-html.perf-lite #trackPaletteWash { display: none !important; }
+/* Mode hemat tetap menampilkan sapuan ganti lagu, versi ringan: hanya opacity, tanpa
+   mix-blend-mode screen dan tanpa scale (tidak memicu repaint/composite berat). */
+html.perf-lite #trackPaletteWash {
+  display: block !important;
+  mix-blend-mode: normal;
+}
+html.perf-lite #trackPaletteWash.run { animation: trackPaletteWashLite 1.3s ease-out both !important; }
+@keyframes trackPaletteWashLite {
+  0% { opacity: 0; }
+  22% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
 
 /* Animasi dekoratif infinite dimatikan (spinner & indikator loading tetap jalan). */
 html.perf-lite .app-aura-blob,
@@ -16347,7 +16373,6 @@ html.perf-lite .chord-pill-btn.active .practice-dot,
 html.perf-lite .ai-provider-pill.loading .dot,
 html.perf-lite .piano-key.tutorial-target,
 html.perf-lite .cassette-reel,
-html.perf-lite.auto-accent-on .dock-cover-wrap::after,
 html.perf-lite .auto-accent-status.is-active .auto-accent-status-dot,
 html.perf-lite .rewind-icon-btn.is-active,
 html.perf-lite .rewind-hero-glow,
@@ -16362,11 +16387,33 @@ html.perf-lite body.track-shift .now-playing-art {
   animation: none !important;
 }
 
-/* Aura palsu di body::before (blur 46px + drift 18 detik) ikut dihapus di mode hemat. */
+/* Kulit minimalis (minimal.css) menyembunyikan body::before dengan !important. Aura cover
+   (Warna Dinamis) harus tetap tampil, jadi aturan ini menang spesifisitas saat auto-accent-on. */
+html.minimal-skin.auto-accent-on body::before {
+  content: '' !important;
+  display: block !important;
+  animation: auraDrift 18s ease-in-out infinite alternate !important;
+  background:
+    radial-gradient(45% 45% at 18% 22%, var(--accent-glow) 0%, rgba(0, 0, 0, 0) 70%),
+    radial-gradient(40% 40% at 82% 78%, var(--md-sys-color-tertiary-container) 0%, rgba(0, 0, 0, 0) 72%) !important;
+}
+
+/* Mode hemat: aura cover tetap tampil mengikuti lagu, tetapi tanpa blur 46px dan tanpa
+   drift 18 detik (global perf-lite mematikan filter & box-shadow). Hanya gradien + opacity. */
 html.perf-lite.auto-accent-on body::before {
-  content: none !important;
+  content: '' !important;
+  display: block !important;
   animation: none !important;
+  opacity: calc(var(--aura-opacity, 0.4) * 0.9) !important;
+  transition: opacity 0.5s ease !important;
+  background:
+    radial-gradient(50% 50% at 18% 22%, var(--accent-glow) 0%, rgba(0, 0, 0, 0) 72%),
+    radial-gradient(42% 42% at 82% 78%, var(--md-sys-color-tertiary-container) 0%, rgba(0, 0, 0, 0) 74%) !important;
+}
+html.perf-potato.auto-accent-on body::before {
+  content: none !important;
   display: none !important;
+  animation: none !important;
 }
 
 /* =====================================================================
@@ -22394,21 +22441,29 @@ html:not(.perf-lite):not(.reduce-motion) .pro-modal.open {
    PRECISION PASS — Material You tonal surfaces + Liquid Glass specular (lanjutan)
    ========================================================================== */
 /* Material You: permukaan berjenjang dari token surface (bukan hitam polos) */
-html[data-accent='material-you'] .player-dock,
-html[data-accent='material-you'] #mobileBottomNav,
-html[data-accent='material-you'] .pro-modal.open,
-html[data-accent='material-you'] #topMoreMenu {
+html[data-accent='material3-expressive'] .player-dock,
+html[data-accent='material3-expressive'] #mobileBottomNav,
+html[data-accent='material3-expressive'] .pro-modal.open,
+html[data-accent='material3-expressive'] #topMoreMenu {
   background: var(--md-sys-color-surface-container, #1a2029) !important;
   border: 1px solid var(--md-sys-color-outline-variant, rgba(138,151,168,0.32)) !important;
   box-shadow: 0 8px 28px rgba(0,0,0,0.38) !important;
 }
-html[data-accent='material-you'] .pro-modal.open {
+html[data-accent='material3-expressive'] .pro-modal.open {
   background: linear-gradient(180deg, var(--md-sys-color-surface-container-high, #232b36), var(--md-sys-color-surface-container, #1a2029)) !important;
 }
+/* AMOLED tetap menang saat Material 3 Expressive aktif: permukaan kembali hitam pekat. */
+html.amoled-ui[data-accent='material3-expressive'] .player-dock,
+html.amoled-ui[data-accent='material3-expressive'] #mobileBottomNav,
+html.amoled-ui[data-accent='material3-expressive'] .pro-modal.open,
+html.amoled-ui[data-accent='material3-expressive'] #topMoreMenu {
+  background: #000000 !important;
+  background-image: none !important;
+}
 /* State layers M3 pada tombol utama: hover/focus/pressed memakai putih transparan tipis */
-html[data-accent='material-you'] .action-btn:hover,
-html[data-accent='material-you'] .nav-item:hover,
-html[data-accent='material-you'] .mobile-nav-btn:hover {
+html[data-accent='material3-expressive'] .action-btn:hover,
+html[data-accent='material3-expressive'] .nav-item:hover,
+html[data-accent='material3-expressive'] .mobile-nav-btn:hover {
   background-color: color-mix(in srgb, #ffffff calc(var(--md-state-hover) * 100%), transparent) !important;
 }
 /* Liquid Glass: specular edge (garis terang di tepi atas) + inner glow lembut — tanpa filter tambahan */
@@ -23008,9 +23063,9 @@ html.liquid-glass .gemini-history-drawer { background: color-mix(in srgb, var(--
 html.liquid-glass .gemini-composer-input { background: color-mix(in srgb, var(--md-sys-color-surface-variant, #23262f) 60%, transparent) !important; border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.12)) !important; color: var(--md-sys-color-on-surface, #fff) !important; }
 html.liquid-glass .gemini-chip { background: color-mix(in srgb, var(--md-sys-color-surface-variant, #23262f) 55%, transparent) !important; border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.12)) !important; }
 /* Sapuan umum: semua permukaan utama ikut token tema (berlaku di Material You maupun Liquid Glass) */
-html[data-accent='material-you'] .gemini-topbar, html[data-accent='material-you'] .gemini-history-drawer { background: var(--md-sys-color-surface-container, #1c1f26) !important; border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.10)) !important; }
-html[data-accent='material-you'] .gemini-icon-btn, html[data-accent='material-you'] .gemini-top-pill, html[data-accent='material-you'] .gemini-model-select, html[data-accent='material-you'] .gemini-effort-pills { background: var(--md-sys-color-surface-variant, #23262f) !important; border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.12)) !important; color: var(--md-sys-color-on-surface, #fff) !important; }
-html[data-accent='material-you'] .gemini-effort-btn.active { background: var(--md-sys-color-primary, #a8c7fa) !important; color: var(--md-sys-color-on-primary, #0a305f) !important; }
+html[data-accent='material3-expressive'] .gemini-topbar, html[data-accent='material3-expressive'] .gemini-history-drawer { background: var(--md-sys-color-surface-container, #1c1f26) !important; border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.10)) !important; }
+html[data-accent='material3-expressive'] .gemini-icon-btn, html[data-accent='material3-expressive'] .gemini-top-pill, html[data-accent='material3-expressive'] .gemini-model-select, html[data-accent='material3-expressive'] .gemini-effort-pills { background: var(--md-sys-color-surface-variant, #23262f) !important; border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.12)) !important; color: var(--md-sys-color-on-surface, #fff) !important; }
+html[data-accent='material3-expressive'] .gemini-effort-btn.active { background: var(--md-sys-color-primary, #a8c7fa) !important; color: var(--md-sys-color-on-primary, #0a305f) !important; }
 
 /* RT NO DUP ML + NO SEPARATE BG: tombol mlBtnQueue/Lyrics/Related di baris atas diduplikasikan oleh tab bawah -> sembunyikan di mobile.
    Latar tombol metrolist (termasuk like) disamakan persis permukaan deck: tanpa kotak terpisah. */
@@ -23029,13 +23084,13 @@ html[data-accent='material-you'] .gemini-effort-btn.active { background: var(--m
    Specificity disamakan-menang atas aturan kaca lama `html.liquid-glass #lyricsMetrolistBar`. */
 @media (max-width: 768px) {
   html.liquid-glass .lyrics-overlay #lyricsMetrolistBar,
-  html[data-accent='material-you'] .lyrics-overlay #lyricsMetrolistBar {
+  html[data-accent='material3-expressive'] .lyrics-overlay #lyricsMetrolistBar {
     background: transparent !important; background-image: none !important;
     border: 0 !important; box-shadow: none !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
   html.liquid-glass .lyrics-overlay .lyrics-ml-btn,
-  html[data-accent='material-you'] .lyrics-overlay .lyrics-ml-btn {
+  html[data-accent='material3-expressive'] .lyrics-overlay .lyrics-ml-btn {
     background: transparent !important; border-color: transparent !important; box-shadow: none !important;
   }
 }
@@ -23125,25 +23180,25 @@ html.perf-potato .lyrics-overlay .lyrics-header-bar, html.perf-potato .lyrics-ov
    perf-potato/perf-lite: blur dimatikan, warna solid token. Lapis tidak diubah di sini. */
 
 /* --- Grup A: panel & drawer selalu terbuka (bukan modal) --- */
-html[data-accent='material-you'] .drawer-music-ai,
-html[data-accent='material-you'] .gemini-canvas-panel,
-html[data-accent='material-you'] .gemini-slash-menu,
-html[data-accent='material-you'] .gemini-history-drawer,
-html[data-accent='material-you'] .karaoke-control-panel,
-html[data-accent='material-you'] .lyrics-stage-queue-panel,
-html[data-accent='material-you'] .applock-card {
+html[data-accent='material3-expressive'] .drawer-music-ai,
+html[data-accent='material3-expressive'] .gemini-canvas-panel,
+html[data-accent='material3-expressive'] .gemini-slash-menu,
+html[data-accent='material3-expressive'] .gemini-history-drawer,
+html[data-accent='material3-expressive'] .karaoke-control-panel,
+html[data-accent='material3-expressive'] .lyrics-stage-queue-panel,
+html[data-accent='material3-expressive'] .applock-card {
   background: var(--md-sys-color-surface-container, #1c1f26) !important;
   border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.12)) !important;
   color: var(--md-sys-color-on-surface, #fff) !important;
 }
-html[data-accent='material-you'] #modalSongDetails {
+html[data-accent='material3-expressive'] #modalSongDetails {
   background: var(--md-sys-color-surface-container, #1c1f26) !important;
   border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.10)) !important;
 }
-html[data-accent='material-you'] .wrapped-story-overlay {
+html[data-accent='material3-expressive'] .wrapped-story-overlay {
   background: radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 30%, transparent), var(--md-sys-color-surface, #0f1115) 72%) !important;
 }
-html[data-accent='material-you'] .applock-screen {
+html[data-accent='material3-expressive'] .applock-screen {
   background: color-mix(in srgb, var(--md-sys-color-surface, #0f1115) 88%, transparent) !important;
 }
 
@@ -23197,23 +23252,23 @@ html.perf-potato #modalSongDetails, html.perf-potato .applock-card {
 }
 
 /* --- Grup C: aksen/border/status ikut token (sebelumnya hijau/ungu hardcode) --- */
-html[data-accent='material-you'] .karaoke-control-panel,
+html[data-accent='material3-expressive'] .karaoke-control-panel,
 html.liquid-glass .karaoke-control-panel { border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.14)) !important; }
-html[data-accent='material-you'] .gemini-chip.is-active, html[data-accent='material-you'] .gemini-chip.active,
+html[data-accent='material3-expressive'] .gemini-chip.is-active, html[data-accent='material3-expressive'] .gemini-chip.active,
 html.liquid-glass .gemini-chip.is-active, html.liquid-glass .gemini-chip.active {
   border-color: var(--md-sys-color-primary, #a8c7fa) !important;
   background: color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 18%, transparent) !important;
   color: var(--md-sys-color-on-surface, #fff) !important;
 }
-html[data-accent='material-you'] .applock-input, html.liquid-glass .applock-input {
+html[data-accent='material3-expressive'] .applock-input, html.liquid-glass .applock-input {
   background: var(--md-sys-color-surface-variant, #23262f) !important;
   border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.14)) !important;
   color: var(--md-sys-color-on-surface, #fff) !important;
 }
-html[data-accent='material-you'] .applock-error, html.liquid-glass .applock-error { color: var(--md-sys-color-error, #ffb4ab) !important; }
+html[data-accent='material3-expressive'] .applock-error, html.liquid-glass .applock-error { color: var(--md-sys-color-error, #ffb4ab) !important; }
 
 /* --- Grup D: kartu statistik & FX lokal ikut tema --- */
-html[data-accent='material-you'] .stats-panel, html[data-accent='material-you'] .local-fx-panel,
+html[data-accent='material3-expressive'] .stats-panel, html[data-accent='material3-expressive'] .local-fx-panel,
 html.liquid-glass .stats-panel, html.liquid-glass .local-fx-panel {
   background: var(--md-sys-color-surface-container, #1c1f26) !important;
   border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.10)) !important;
@@ -23226,14 +23281,14 @@ html.liquid-glass:not(.perf-lite):not(.perf-potato) .local-fx-panel {
 
 /* RT THEME SWEEP 3: popover melayang & panel kecil yang masih hardcode gelap ikut token tema;
    target sentuh mobile diperbesar ke minimum 40px tanpa mengubah ukuran visual ikon (padding hit-area). */
-html[data-accent='material-you'] #modalLyricsSettings,
-html[data-accent='material-you'] .chord-mode-bar,
-html[data-accent='material-you'] .chord-diagram-popover,
-html[data-accent='material-you'] .lyric-learning-popover,
-html[data-accent='material-you'] .floating-lyrics-pill,
-html[data-accent='material-you'] .search-suggestions-dropdown,
-html[data-accent='material-you'] .search-history-dropdown,
-html[data-accent='material-you'] #lyricsOverlay.actor-mode .actor-legend {
+html[data-accent='material3-expressive'] #modalLyricsSettings,
+html[data-accent='material3-expressive'] .chord-mode-bar,
+html[data-accent='material3-expressive'] .chord-diagram-popover,
+html[data-accent='material3-expressive'] .lyric-learning-popover,
+html[data-accent='material3-expressive'] .floating-lyrics-pill,
+html[data-accent='material3-expressive'] .search-suggestions-dropdown,
+html[data-accent='material3-expressive'] .search-history-dropdown,
+html[data-accent='material3-expressive'] #lyricsOverlay.actor-mode .actor-legend {
   background: var(--md-sys-color-surface-container, #1c1f26) !important;
   border-color: var(--md-sys-color-outline-variant, rgba(255,255,255,.12)) !important;
   color: var(--md-sys-color-on-surface, #fff) !important;
@@ -25855,5 +25910,2218 @@ html.reduce-motion .msr {
     height: 40px !important;
     min-width: 40px !important;
     min-height: 40px !important;
+  }
+}
+
+/* ============================================================
+   DLNA / UPnP CAST (TV & Speaker di jaringan lokal)
+   Mengikuti token tema (Material 3 Expressive / AMOLED / Liquid Glass).
+   ============================================================ */
+.dlna-modal {
+  width: 480px;
+  max-width: 92vw;
+}
+
+.dlna-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.dlna-status {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+}
+
+.dlna-status.is-error {
+  color: var(--md-sys-color-error, #f2b8b5);
+}
+
+.dlna-btn {
+  justify-content: center;
+  min-height: 38px;
+}
+
+.dlna-btn-primary {
+  background: var(--md-sys-color-primary, #d0bcff) !important;
+  color: var(--md-sys-color-on-primary, #381e72) !important;
+  border-color: transparent !important;
+  font-weight: 700;
+}
+
+.dlna-btn-primary:hover:not(:disabled) {
+  background: var(--md-sys-color-primary, #d0bcff) !important;
+  filter: brightness(1.06);
+}
+
+.dlna-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.dlna-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+  padding-right: 2px;
+}
+
+.dlna-device-list:empty { display: none; }
+
+.dlna-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.12));
+  background: var(--md-sys-color-surface-container-high, rgba(255, 255, 255, 0.04));
+  color: var(--md-sys-color-on-surface, #e6e0e9);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.dlna-device:hover:not([disabled]) {
+  background: var(--md-sys-color-surface-container-highest, rgba(255, 255, 255, 0.08));
+}
+
+.dlna-device:active:not([disabled]) { transform: scale(0.99); }
+
+.dlna-device.is-active {
+  border-color: var(--md-sys-color-primary, #d0bcff);
+  background: color-mix(in srgb, var(--md-sys-color-primary, #d0bcff) 16%, var(--md-sys-color-surface-container-high, #2b2930));
+}
+
+.dlna-device[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dlna-device-icon {
+  font-size: 20px;
+  color: var(--md-sys-color-primary, #d0bcff);
+  flex-shrink: 0;
+}
+
+.dlna-device-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dlna-device-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlna-device-meta {
+  font-size: 11.5px;
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlna-device-check {
+  font-size: 18px;
+  color: var(--md-sys-color-primary, #d0bcff);
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 160ms ease;
+}
+
+.dlna-device.is-active .dlna-device-check { opacity: 1; }
+
+.dlna-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--md-sys-color-surface-container-low, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.08));
+}
+
+.dlna-row { display: flex; gap: 8px; }
+
+.dlna-row .dlna-btn {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.dlna-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+}
+
+.dlna-volume .msr { font-size: 17px; }
+
+.dlna-volume input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--md-sys-color-primary, #d0bcff);
+}
+
+.dlna-volume-value {
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlna-now {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.08));
+}
+
+.dlna-now.is-active {
+  color: var(--md-sys-color-on-primary-container, #eaddff);
+  background: var(--md-sys-color-primary-container, #4f378b);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .dlna-modal { padding: 18px; }
+  .dlna-device-list { max-height: 160px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlna-device, .dlna-device-check { transition: none; }
+}
+
+/* ============================================================
+   DJ STUDIO (RushTune DJ — Live Deck, FX, Remix 2–5 Lagu)
+   Gaya: Liquid Glass × Material 3 Expressive — MENGIKUTI TEMA APLIKASI
+   - Aksen: --md-sys-color-primary/secondary (Material You, emerald/cyan/violet/rose/amber,
+     warna dinamis cover, preset tema Default/Midnight/Sunset/Cyberpunk/dll.)
+   - Default (Liquid Glass OFF): permukaan tonal Material 3 Expressive, solid, tanpa blur
+   - Liquid Glass ON (html.liquid-glass / .liquid-glass-ui): kaca cair — latar transparan,
+     backdrop blur, hairline, specular highlight, aurora di belakang kaca
+   - AMOLED (html.amoled-ui / body.pure-black): permukaan nyaris hitam, aurora diredam
+   - Tone (html[data-tone="calm|balanced|vivid"]): kekuatan aurora & tint permukaan
+   - Bentuk membulat besar (card 28px, kontrol 16–20px, pill 999px) + gerak pegas
+   Modul: web-ui/core/dj-studio.js + #view-dj di index.html
+   ============================================================ */
+
+/* --- Tombol hero di Beranda --- */
+.aster-dj-studio-row { margin: 10px 0 2px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Default (di luar Liquid Glass): tombol tonal Material 3 mengikuti aksen tema. */
+.aster-dj-studio-btn {
+  --h-primary: var(--md-sys-color-primary, var(--accent-color, #1ed760));
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  padding: 11px 20px; border-radius: 999px; cursor: pointer; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--h-primary) 42%, transparent);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--h-primary) 80%, #ffffff), var(--h-primary) 55%, color-mix(in srgb, var(--h-primary) 72%, #000000));
+  color: var(--accent-contrast, var(--md-sys-color-on-primary, #04140b));
+  font-weight: 800; font-size: 13px; line-height: 1.2; letter-spacing: 0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 8px 22px color-mix(in srgb, var(--h-primary) 28%, transparent);
+  transition: transform var(--md-spring-expressive-fast-spatial, cubic-bezier(0.42, 1.67, 0.21, 0.90)),
+    box-shadow var(--md-motion-duration-medium2, 300ms) var(--md-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
+    border-color var(--md-motion-duration-short4, 200ms) ease, filter var(--md-motion-duration-short4, 200ms) ease;
+}
+.aster-dj-studio-btn::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.34) 48%, transparent 62%);
+  transform: translateX(-120%); transition: transform 0.7s var(--md-motion-easing-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+}
+.aster-dj-studio-btn:hover {
+  border-color: color-mix(in srgb, var(--h-primary) 60%, #ffffff); filter: brightness(1.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 10px 26px color-mix(in srgb, var(--h-primary) 38%, transparent);
+  transform: translateY(-2px) scale(1.02);
+}
+.aster-dj-studio-btn:hover::after { transform: translateX(120%); }
+.aster-dj-studio-btn:active { transform: scale(0.96); }
+.aster-dj-studio-btn:focus-visible { outline: 2px solid var(--md-sys-color-primary, #1ed760); outline-offset: 3px; }
+/* Mode Liquid Glass: pill kaca cair dengan kilau, warna aksen tema menembus kaca. */
+html.liquid-glass .aster-dj-studio-btn,
+html.liquid-glass-ui .aster-dj-studio-btn {
+  border-color: rgba(255, 255, 255, 0.18);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(100deg, color-mix(in srgb, var(--h-primary) 34%, transparent), color-mix(in srgb, var(--md-sys-color-secondary, #22d3ee) 26%, transparent) 55%, color-mix(in srgb, var(--md-sys-color-tertiary, #9b6bff) 26%, transparent));
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  color: var(--md-sys-color-on-surface, #f2fff7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 8px 22px rgba(0, 0, 0, 0.32), 0 10px 28px color-mix(in srgb, var(--h-primary) 24%, transparent);
+}
+html.liquid-glass .aster-dj-studio-btn:hover,
+html.liquid-glass-ui .aster-dj-studio-btn:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 10px 26px rgba(0, 0, 0, 0.36), 0 14px 34px color-mix(in srgb, var(--h-primary) 34%, transparent);
+}
+html.perf-lite .aster-dj-studio-btn, html.perf-potato .aster-dj-studio-btn {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border-color: color-mix(in srgb, var(--h-primary) 42%, transparent);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--h-primary) 80%, #ffffff), var(--h-primary) 55%, color-mix(in srgb, var(--h-primary) 72%, #000000));
+  color: var(--accent-contrast, var(--md-sys-color-on-primary, #04140b));
+}
+
+/* --- Root & latar aurora di balik kaca --- */
+.dj-root {
+  /* Aksen utama = warna tema aktif (Material You, aksen emerald/cyan/violet/rose/amber,
+     warna dinamis cover, atau preset tema Default/Midnight/Sunset/Cyberpunk/dll.). */
+  --dj-primary: var(--md-sys-color-primary, var(--accent-color, #1ed760));
+  --dj-on-primary: var(--accent-contrast, var(--md-sys-color-on-primary, #04140b));
+  /* Deck B = sekunder tema, dicampur sedikit cyan agar tetap kontras dengan deck A. */
+  --dj-secondary: color-mix(in srgb, var(--md-sys-color-secondary, #22d3ee) 62%, #22d3ee);
+  --dj-green: var(--dj-primary);
+  --dj-cyan: var(--dj-secondary);
+  --dj-amber: color-mix(in srgb, var(--dj-primary) 22%, #ffb020);
+  --dj-pink: color-mix(in srgb, var(--dj-primary) 22%, #ff5f8f);
+  --dj-purple: color-mix(in srgb, var(--dj-primary) 22%, #9b6bff);
+  --dj-blue: color-mix(in srgb, var(--dj-primary) 22%, #4aa8ff);
+  /* Permukaan default: Material 3 Expressive tonal (solid, diwarnai aksen tema). */
+  --dj-panel: var(--md-sys-color-surface-container, #171d26);
+  --dj-panel-2: color-mix(in srgb, var(--dj-primary) 6%, var(--md-sys-color-surface-container-high, #1c2430));
+  --dj-glass: color-mix(in srgb, var(--dj-primary) 7%, var(--md-sys-color-surface-container, #171d26));
+  --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 8%, var(--md-sys-color-surface-container-high, #1c2430));
+  --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-tile: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 9%, var(--md-sys-color-surface-container, #171d26));
+  --dj-sec-bg: color-mix(in srgb, var(--dj-primary) 4%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 9%, var(--md-sys-color-surface-container, #171d26));
+  --dj-field: color-mix(in srgb, #000000 30%, var(--md-sys-color-surface-container-lowest, #050709));
+  --dj-well: color-mix(in srgb, #000000 34%, var(--md-sys-color-surface-container-lowest, #050709));
+  --dj-well-2: color-mix(in srgb, #000000 18%, var(--md-sys-color-surface-container-lowest, #050709));
+  --dj-option-bg: var(--md-sys-color-surface-container-high, #1c2430);
+  --dj-line: color-mix(in srgb, var(--dj-primary) 14%, rgba(255, 255, 255, 0.11));
+  --dj-line-strong: color-mix(in srgb, var(--dj-primary) 20%, rgba(255, 255, 255, 0.22));
+  --dj-focus: var(--dj-primary);
+  --dj-text: var(--md-sys-color-on-surface, #e3e2e6);
+  --dj-muted: var(--md-sys-color-on-surface-variant, #c4c6d0);
+  --dj-blur: 24px;
+  /* Backdrop-filter hanya aktif di mode Liquid Glass (lihat blok "Mode tema" di bawah). */
+  --dj-bf-card: none;
+  --dj-bf-deck: none;
+  --dj-bf-tile: none;
+  --dj-bf-pill: none;
+  --dj-aura: 0.6;
+  --dj-spec: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.035);
+  --dj-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px rgba(0, 0, 0, 0.26), 0 24px 48px -26px rgba(0, 0, 0, 0.55);
+  --dj-spring: var(--md-spring-expressive-fast-spatial, cubic-bezier(0.42, 1.67, 0.21, 0.90));
+  --dj-spring-soft: var(--md-spring-expressive-default-spatial, cubic-bezier(0.38, 1.21, 0.22, 1.00));
+  --dj-ease: var(--md-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+  --dj-fast: var(--md-motion-duration-short3, 150ms);
+  --dj-med: var(--md-motion-duration-medium2, 300ms);
+  position: relative;
+  color: var(--dj-text);
+  padding-bottom: 10px;
+}
+
+/* Tone calm: tint tonal lebih tipis (hanya permukaan M3 dasar; kaca & AMOLED punya token sendiri di bawah). */
+html[data-tone="calm"] .dj-root {
+  --dj-glass: color-mix(in srgb, var(--dj-primary) 3%, var(--md-sys-color-surface-container, #171d26));
+  --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 4%, var(--md-sys-color-surface-container-high, #1c2430));
+  --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 2%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-tile: color-mix(in srgb, var(--dj-primary) 3%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container, #171d26));
+  --dj-sec-bg: color-mix(in srgb, var(--dj-primary) 2%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container, #171d26));
+}
+/* --- Mode tema: Liquid Glass (kaca cair), AMOLED (hitam pekat), dan tone (calm/balanced/vivid) --- */
+/* Liquid Glass ON: permukaan translusen + blur, garis kaca, bayangan dalam -> kaca cair di atas aurora. */
+html.liquid-glass .dj-root,
+html.liquid-glass-ui .dj-root {
+  --dj-glass: color-mix(in srgb, var(--dj-primary) 6%, rgba(20, 26, 36, 0.52));
+  --dj-glass-strong: rgba(18, 24, 33, 0.72);
+  --dj-glass-tile: rgba(12, 17, 24, 0.4);
+  --dj-tile: rgba(14, 19, 27, 0.42);
+  --dj-tile-hover: rgba(14, 19, 27, 0.46);
+  --dj-sec-bg: rgba(12, 17, 24, 0.4);
+  --dj-pool-hover: rgba(16, 22, 30, 0.5);
+  --dj-field: rgba(0, 0, 0, 0.32);
+  --dj-well: rgba(0, 0, 0, 0.36);
+  --dj-well-2: rgba(0, 0, 0, 0.22);
+  --dj-option-bg: #171d26;
+  --dj-line: rgba(255, 255, 255, 0.13);
+  --dj-line-strong: rgba(255, 255, 255, 0.24);
+  --dj-focus: color-mix(in srgb, var(--dj-primary) 45%, #ffffff);
+  --dj-bf-card: blur(var(--dj-blur)) saturate(165%);
+  --dj-bf-deck: blur(calc(var(--dj-blur) - 4px)) saturate(160%);
+  --dj-bf-tile: blur(max(8px, calc(var(--dj-blur) - 10px))) saturate(150%);
+  --dj-bf-pill: blur(max(10px, calc(var(--dj-blur) - 8px))) saturate(160%);
+  --dj-aura: 1;
+  --dj-spec: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --dj-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.32), 0 30px 60px -28px rgba(0, 0, 0, 0.6);
+}
+/* AMOLED (toggle AMOLED atau preset True AMOLED): permukaan nyaris hitam, garis redup. */
+html.amoled-ui .dj-root,
+body.pure-black .dj-root {
+  --dj-panel: #0a0a0a;
+  --dj-panel-2: color-mix(in srgb, var(--dj-primary) 5%, #101010);
+  --dj-glass: color-mix(in srgb, var(--dj-primary) 4%, #050505);
+  --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 5%, #0a0a0a);
+  --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 3%, #070707);
+  --dj-tile: color-mix(in srgb, var(--dj-primary) 4%, #070707);
+  --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 7%, #0d0d0d);
+  --dj-sec-bg: #070707;
+  --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 7%, #0b0b0b);
+  --dj-field: #030303;
+  --dj-well: #020202;
+  --dj-well-2: #060606;
+  --dj-option-bg: #111111;
+  --dj-line: rgba(255, 255, 255, 0.09);
+  --dj-line-strong: rgba(255, 255, 255, 0.18);
+  --dj-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 10px 26px rgba(0, 0, 0, 0.55);
+  --dj-spec: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+/* AMOLED + Liquid Glass: kaca hitam transparan. */
+html.amoled-ui.liquid-glass .dj-root,
+html.liquid-glass body.pure-black .dj-root {
+  --dj-glass: rgba(6, 7, 10, 0.72);
+  --dj-glass-strong: rgba(4, 5, 8, 0.86);
+  --dj-glass-tile: rgba(5, 6, 9, 0.6);
+  --dj-tile: rgba(5, 6, 9, 0.64);
+  --dj-tile-hover: rgba(9, 10, 14, 0.72);
+  --dj-sec-bg: rgba(5, 6, 9, 0.62);
+  --dj-pool-hover: rgba(9, 11, 15, 0.72);
+  --dj-line: rgba(255, 255, 255, 0.11);
+  --dj-line-strong: rgba(255, 255, 255, 0.2);
+  --dj-option-bg: #0c0c0e;
+}
+/* Tone (aura): calm meredam aurora, balanced sedang, vivid paling kuat.
+   Ditulis SETELAH blok kaca & AMOLED agar tetap berlaku di semua mode tanpa menimpa token permukaannya. */
+html[data-tone="calm"] .dj-root { --dj-aura: 0.38; }
+html[data-tone="balanced"] .dj-root { --dj-aura: 0.7; }
+html[data-tone="vivid"] .dj-root { --dj-aura: 1; }
+html.amoled-ui[data-tone="calm"] .dj-root, body.pure-black[data-tone="calm"] .dj-root { --dj-aura: 0.25; }
+html.amoled-ui[data-tone="vivid"] .dj-root, body.pure-black[data-tone="vivid"] .dj-root { --dj-aura: 0.7; }
+.dj-root [hidden] { display: none !important; }
+.dj-root > *:not(.dj-bg) { position: relative; z-index: 1; }
+.dj-root.dj-beat-hit .dj-deck { box-shadow: var(--dj-spec), 0 0 0 1px color-mix(in srgb, var(--dj-green) 40%, transparent), 0 14px 38px color-mix(in srgb, var(--dj-green) 20%, transparent); }
+.dj-root.dj-flash-drop { animation: djFlashDrop 0.5s ease-out; }
+.dj-root.dj-flash-velocity { animation: djFlashVel 0.5s ease-out; }
+.dj-root.dj-flash-tape { animation: djFlashTape 0.5s ease-out; }
+.dj-root.dj-flash-reset { animation: djFlashReset 0.5s ease-out; }
+@keyframes djFlashDrop { 0% { filter: brightness(1.9) saturate(1.4); } 100% { filter: none; } }
+@keyframes djFlashVel { 0% { filter: hue-rotate(40deg) brightness(1.4); } 100% { filter: none; } }
+@keyframes djFlashTape { 0% { filter: saturate(0.2) brightness(0.8); } 100% { filter: none; } }
+@keyframes djFlashReset { 0% { filter: brightness(1.25); } 100% { filter: none; } }
+
+.dj-bg {
+  position: absolute; inset: -12px -12px 0; pointer-events: none; z-index: 0; border-radius: 36px; overflow: hidden;
+  /* Aurora diwarnai aksen tema (primary/secondary + FX hue yang sudah ditint). */
+  background:
+    radial-gradient(42% 38% at 6% 1%, color-mix(in srgb, var(--dj-green) 34%, transparent), transparent 72%),
+    radial-gradient(38% 34% at 95% 0%, color-mix(in srgb, var(--dj-pink) 26%, transparent), transparent 72%),
+    radial-gradient(34% 30% at 58% 6%, color-mix(in srgb, var(--dj-purple) 24%, transparent), transparent 74%),
+    radial-gradient(34% 46% at 90% 58%, color-mix(in srgb, var(--dj-cyan) 18%, transparent), transparent 74%),
+    radial-gradient(38% 44% at 6% 82%, color-mix(in srgb, var(--dj-blue) 16%, transparent), transparent 74%),
+    radial-gradient(40% 38% at 70% 98%, color-mix(in srgb, var(--dj-green) 14%, transparent), transparent 74%);
+  opacity: var(--dj-aura);
+  animation: djBgDrift 26s ease-in-out infinite alternate;
+}
+html.amoled-ui .dj-bg, body.pure-black .dj-bg { opacity: calc(var(--dj-aura) * 0.45); }
+@keyframes djBgDrift {
+  from { transform: translate3d(-1.2%, -0.8%, 0) scale(1); }
+  to { transform: translate3d(1.2%, 1.4%, 0) scale(1.04); }
+}
+
+/* --- Header --- */
+.dj-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 16px; }
+.dj-head-left { min-width: 0; flex: 1 1 320px; }
+.dj-kicker {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.16em;
+  color: color-mix(in srgb, var(--dj-green) 55%, var(--dj-text));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02)), color-mix(in srgb, var(--dj-green) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dj-green) 36%, transparent);
+  -webkit-backdrop-filter: var(--dj-bf-pill);
+  backdrop-filter: var(--dj-bf-pill);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+.dj-title { font-size: clamp(25px, 3.2vw, 36px); font-weight: 800; letter-spacing: -0.7px; line-height: 1.1; margin: 8px 0 6px; }
+.dj-title-accent {
+  background: linear-gradient(100deg, var(--dj-green), var(--dj-cyan) 40%, color-mix(in srgb, var(--dj-purple) 55%, #ffffff) 62%, var(--dj-pink) 86%, var(--dj-green));
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: djSheen 9s ease-in-out infinite alternate;
+}
+@keyframes djSheen { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+.dj-sub { font-size: 13px; color: var(--dj-muted); margin: 0; max-width: 600px; line-height: 1.5; }
+.dj-head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dj-mode-switch {
+  display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--dj-panel) 55%, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dj-line);
+  -webkit-backdrop-filter: var(--dj-bf-pill);
+  backdrop-filter: var(--dj-bf-pill);
+  box-shadow: var(--dj-spec), 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+.dj-mode-btn {
+  position: relative; border: 0; background: transparent; color: var(--dj-muted); font-weight: 700; font-size: 13px;
+  padding: 9px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; font-family: inherit;
+  transition: background var(--dj-fast) ease, color var(--dj-fast) ease, box-shadow var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring);
+}
+.dj-mode-btn:hover { color: var(--dj-text); background: rgba(255, 255, 255, 0.07); }
+.dj-mode-btn.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-green) 80%, #ffffff), var(--dj-green) 55%, color-mix(in srgb, var(--dj-green) 72%, #000000));
+  color: var(--dj-on-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 6px 18px color-mix(in srgb, var(--dj-green) 38%, transparent);
+}
+.dj-mode-btn:active { transform: scale(0.95); }
+.dj-mode-btn:focus-visible { outline: 2px solid var(--dj-focus); outline-offset: 2px; }
+.dj-head-master { display: flex; align-items: center; gap: 8px; }
+.dj-ctl-master {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)), color-mix(in srgb, var(--dj-panel) 55%, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--dj-line);
+  -webkit-backdrop-filter: var(--dj-bf-pill);
+  backdrop-filter: var(--dj-bf-pill);
+  box-shadow: var(--dj-spec), 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+.dj-ctl-master input { width: 96px; }
+.dj-ctl-master .dj-ctl-val { min-width: 38px; text-align: right; font-size: 11.5px; color: var(--dj-muted); font-variant-numeric: tabular-nums; }
+
+.dj-notice {
+  margin-bottom: 14px; padding: 12px 16px; border-radius: 20px; font-size: 12.5px; line-height: 1.55;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0)) , color-mix(in srgb, var(--dj-amber) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dj-amber) 42%, transparent); color: color-mix(in srgb, var(--dj-amber) 35%, #ffffff);
+  -webkit-backdrop-filter: var(--dj-bf-pill);
+  backdrop-filter: var(--dj-bf-pill);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 22px rgba(0, 0, 0, 0.22);
+}
+
+/* --- Cards kaca (Liquid Glass) --- */
+.dj-card {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 34%, rgba(255, 255, 255, 0) 58%),
+    var(--dj-glass);
+  -webkit-backdrop-filter: var(--dj-bf-card);
+  backdrop-filter: var(--dj-bf-card);
+  border: 1px solid var(--dj-line);
+  border-radius: var(--md-shape-xl, 28px);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--dj-spec), var(--dj-shadow);
+}
+@supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .dj-card::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.04) 28%, rgba(255, 255, 255, 0.02) 62%, rgba(255, 255, 255, 0.24));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+}
+.dj-h3 { font-size: 15.5px; font-weight: 800; letter-spacing: -0.2px; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dj-hint { font-size: 12px; color: var(--dj-muted); margin: 4px 0 0; line-height: 1.5; }
+.dj-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 11px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--dj-line); color: var(--dj-text); white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.dj-chip-strong { background: color-mix(in srgb, var(--dj-green) 20%, transparent); border-color: color-mix(in srgb, var(--dj-green) 45%, transparent); color: color-mix(in srgb, var(--dj-green) 55%, #ffffff); }
+.dj-chip-accent { background: color-mix(in srgb, var(--dj-amber) 18%, transparent); border-color: color-mix(in srgb, var(--dj-amber) 45%, transparent); color: color-mix(in srgb, var(--dj-amber) 55%, #ffffff); }
+.dj-chip-warn { background: color-mix(in srgb, var(--dj-pink) 18%, transparent); border-color: color-mix(in srgb, var(--dj-pink) 48%, transparent); color: color-mix(in srgb, var(--dj-pink) 50%, #ffffff); }
+.dj-chip-demo { background: color-mix(in srgb, var(--dj-cyan) 16%, transparent); border-color: color-mix(in srgb, var(--dj-cyan) 44%, transparent); color: color-mix(in srgb, var(--dj-cyan) 50%, #ffffff); }
+
+/* --- Tombol --- */
+.dj-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--dj-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02) 60%), rgba(255, 255, 255, 0.05);
+  color: var(--dj-text);
+  padding: 10px 17px; border-radius: 999px; font-weight: 700; font-size: 13px; cursor: pointer;
+  white-space: nowrap; font-family: inherit; line-height: 1.2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.22);
+  transition: transform var(--dj-med) var(--dj-spring), background var(--dj-fast) ease, border-color var(--dj-fast) ease, box-shadow var(--dj-fast) ease, filter var(--dj-fast) ease;
+}
+.dj-btn:hover { border-color: rgba(255, 255, 255, 0.3); background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05) 60%), rgba(255, 255, 255, 0.08); transform: translateY(-1px); }
+.dj-btn:active { transform: scale(0.95); }
+.dj-btn:focus-visible { outline: 2px solid var(--dj-focus); outline-offset: 2px; }
+.dj-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+.dj-btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-green) 80%, #ffffff), var(--dj-green) 55%, color-mix(in srgb, var(--dj-green) 72%, #000000));
+  color: var(--dj-on-primary); border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 8px 20px color-mix(in srgb, var(--dj-green) 34%, transparent);
+}
+.dj-btn-primary:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-green) 78%, #ffffff), color-mix(in srgb, var(--dj-green) 90%, #ffffff) 55%, color-mix(in srgb, var(--dj-green) 76%, #000000)); border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 10px 26px color-mix(in srgb, var(--dj-green) 44%, transparent);
+}
+.dj-btn-accent {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-cyan) 72%, #ffffff), var(--dj-cyan) 45%, var(--dj-green) 100%);
+  color: var(--dj-on-primary); border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 8px 20px color-mix(in srgb, var(--dj-cyan) 30%, transparent);
+}
+.dj-btn-accent:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-cyan) 70%, #ffffff), color-mix(in srgb, var(--dj-cyan) 88%, #ffffff) 45%, color-mix(in srgb, var(--dj-green) 85%, #ffffff) 100%); border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 10px 26px color-mix(in srgb, var(--dj-cyan) 40%, transparent);
+}
+.dj-btn-sm { padding: 7px 13px; font-size: 12px; }
+.dj-btn.is-in { opacity: 0.55; }
+.dj-icon-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--dj-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.05);
+  color: var(--dj-text); cursor: pointer; font-size: 14px; font-weight: 700; line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); display: inline-flex; align-items: center; justify-content: center;
+  transition: transform var(--dj-med) var(--dj-spring), border-color var(--dj-fast) ease, background var(--dj-fast) ease;
+}
+.dj-icon-btn:hover { border-color: color-mix(in srgb, var(--dj-pink) 70%, transparent); background: color-mix(in srgb, var(--dj-pink) 16%, transparent); transform: rotate(90deg); }
+.dj-icon-btn:active { transform: scale(0.92); }
+.dj-mini-btn {
+  min-width: 28px; height: 28px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--dj-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.05);
+  color: var(--dj-text); font-size: 11.5px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: background var(--dj-fast) ease, border-color var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring);
+}
+.dj-mini-btn:hover { border-color: color-mix(in srgb, var(--dj-green) 65%, transparent); background: color-mix(in srgb, var(--dj-green) 18%, transparent); transform: translateY(-1px); }
+.dj-mini-btn:active { transform: scale(0.9); }
+.dj-mini-btn:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+.dj-mini-a { border-color: color-mix(in srgb, var(--dj-green) 50%, transparent); color: color-mix(in srgb, var(--dj-green) 55%, #ffffff); background: color-mix(in srgb, var(--dj-green) 12%, transparent); }
+.dj-mini-b { border-color: color-mix(in srgb, var(--dj-cyan) 50%, transparent); color: color-mix(in srgb, var(--dj-cyan) 50%, #ffffff); background: color-mix(in srgb, var(--dj-cyan) 12%, transparent); }
+
+/* --- Slider M3 Expressive --- */
+.dj-root input[type="range"] {
+  -webkit-appearance: none; appearance: none; height: 26px; background: transparent;
+  border-radius: 999px; cursor: pointer; outline: none;
+  --fill: var(--dc, var(--dj-green));
+}
+.dj-root input[type="range"]:hover,
+.dj-root input[type="range"]:focus { box-shadow: none; }
+.dj-root input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0.18)), rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+.dj-root input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -5px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, color-mix(in srgb, var(--fill) 72%, #ffffff) 38%, var(--fill) 62%, color-mix(in srgb, var(--fill) 70%, #000000) 100%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 4px color-mix(in srgb, var(--fill) 20%, transparent);
+  transition: transform var(--dj-fast) var(--dj-spring), box-shadow var(--dj-fast) ease;
+}
+.dj-root input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.dj-root input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.24); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 7px color-mix(in srgb, var(--fill) 26%, transparent); }
+.dj-root input[type="range"]::-moz-range-track {
+  height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.dj-root input[type="range"]::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9);
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, var(--fill) 60%, color-mix(in srgb, var(--fill) 70%, #000000) 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 4px color-mix(in srgb, var(--fill) 20%, transparent);
+}
+
+/* --- Visualizer --- */
+.dj-visual { position: relative; padding: 12px 14px; overflow: hidden; }
+#djViz {
+  display: block; width: 100%; height: 58px; border-radius: 16px;
+  background: linear-gradient(180deg, var(--dj-well), var(--dj-well-2));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.dj-visual-tag {
+  position: absolute; top: 18px; right: 24px; padding: 3px 8px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.14em; color: var(--dj-muted);
+  background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(255, 255, 255, 0.08); pointer-events: none;
+  -webkit-backdrop-filter: var(--dj-bf-tile); backdrop-filter: var(--dj-bf-tile);
+}
+
+/* --- Pool --- */
+.dj-pool-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.dj-pool-head > div:first-child { min-width: 0; flex: 1 1 280px; }
+.dj-pool-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dj-pool-lane { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.dj-pool-empty {
+  grid-column: 1 / -1; padding: 22px; text-align: center; color: var(--dj-muted); font-size: 13px;
+  border: 1.5px dashed var(--dj-line-strong); border-radius: 22px; background: rgba(255, 255, 255, 0.025);
+}
+.dj-pool-card {
+  position: relative; padding: 12px 12px 11px 16px; border-radius: 22px; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02) 55%), var(--dj-glass-tile);
+  border: 1px solid var(--dj-line);
+  -webkit-backdrop-filter: var(--dj-bf-tile);
+  backdrop-filter: var(--dj-bf-tile);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.24);
+  transition: transform var(--dj-med) var(--dj-spring-soft), border-color var(--dj-fast) ease, box-shadow var(--dj-fast) ease, background var(--dj-fast) ease;
+  overflow: hidden; min-width: 0;
+}
+.dj-pool-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--pc, var(--dj-green));
+  box-shadow: 0 0 12px var(--pc, var(--dj-green));
+}
+.dj-pool-card:hover {
+  border-color: color-mix(in srgb, var(--pc, var(--dj-green)) 62%, transparent);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 55%), var(--dj-pool-hover);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 28px rgba(0, 0, 0, 0.32), 0 8px 22px color-mix(in srgb, var(--pc, var(--dj-green)) 18%, transparent);
+}
+.dj-pool-card.dj-pool-loading { opacity: 0.7; pointer-events: none; }
+.dj-pool-card.dj-pool-loading::after {
+  content: ''; position: absolute; left: 4px; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--pc, var(--dj-green)), transparent);
+  animation: djLoading 1s linear infinite;
+}
+@keyframes djLoading { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.dj-pool-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 7px; }
+.dj-pool-num {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 9px;
+  background: color-mix(in srgb, var(--pc, var(--dj-green)) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pc, var(--dj-green)) 42%, transparent);
+  color: var(--pc, var(--dj-green)); font-size: 11.5px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.dj-pool-meta { flex: 1 1 auto; min-width: 0; }
+.dj-pool-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-pool-artist { font-size: 11px; color: var(--dj-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-pool-x { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; color: var(--dj-muted); cursor: pointer; font-size: 12px; transition: background var(--dj-fast) ease, color var(--dj-fast) ease, transform var(--dj-fast) var(--dj-spring); }
+.dj-pool-x:hover { background: color-mix(in srgb, var(--dj-pink) 20%, transparent); color: color-mix(in srgb, var(--dj-pink) 50%, #ffffff); transform: scale(1.1); }
+.dj-pool-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; align-items: center; }
+.dj-mini-chip {
+  font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.07); color: var(--dj-muted); white-space: nowrap;
+}
+.dj-pool-status { font-size: 10.5px; color: var(--dj-amber); font-weight: 700; }
+.dj-pool-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.dj-role-select {
+  flex: 1 1 104px; min-width: 0; max-width: none; background: rgba(255, 255, 255, 0.08); color: var(--dj-text);
+  border: 1px solid var(--dj-line); border-radius: 999px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; font-family: inherit; cursor: pointer;
+  outline: none; transition: border-color var(--dj-fast) ease, background var(--dj-fast) ease;
+}
+.dj-role-select:hover, .dj-role-select:focus { border-color: color-mix(in srgb, var(--dj-green) 60%, transparent); background: rgba(255, 255, 255, 0.12); }
+.dj-role-select option { background: var(--dj-option-bg); color: var(--dj-text); }
+.dj-pool-btns { display: flex; gap: 4px; flex: 0 0 auto; margin-left: auto; }
+
+/* --- Picker --- */
+.dj-picker-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.dj-picker-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.dj-tab {
+  border: 1px solid var(--dj-line); background: rgba(255, 255, 255, 0.05); color: var(--dj-muted);
+  padding: 8px 15px; border-radius: 999px; font-weight: 700; font-size: 12.5px; cursor: pointer; font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: background var(--dj-fast) ease, color var(--dj-fast) ease, border-color var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring);
+}
+.dj-tab:hover { color: var(--dj-text); background: rgba(255, 255, 255, 0.1); }
+.dj-tab:active { transform: scale(0.95); }
+.dj-tab.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-green) 34%, transparent), color-mix(in srgb, var(--dj-green) 16%, transparent)); color: color-mix(in srgb, var(--dj-green) 55%, #ffffff); border-color: color-mix(in srgb, var(--dj-green) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px color-mix(in srgb, var(--dj-green) 20%, transparent);
+}
+.dj-picker-body { display: grid; gap: 10px; }
+.dj-pick-pane, .dj-pick-list { display: grid; gap: 6px; max-height: 330px; overflow-y: auto; padding-right: 2px; }
+.dj-pick-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid transparent;
+  transition: background var(--dj-fast) ease, border-color var(--dj-fast) ease;
+}
+.dj-pick-row:hover { border-color: var(--dj-line-strong); background: rgba(255, 255, 255, 0.08); }
+.dj-pick-thumb { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; object-fit: cover; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); }
+.dj-pick-thumb-ph { display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: var(--dj-muted); }
+.dj-pick-meta { flex: 1 1 auto; min-width: 0; }
+.dj-pick-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-pick-artist { font-size: 11px; color: var(--dj-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-search-row { display: flex; gap: 8px; }
+.dj-search-row input {
+  flex: 1 1 auto; min-width: 0; background: var(--dj-field); border: 1px solid var(--dj-line);
+  border-radius: 999px; padding: 10px 16px; color: var(--dj-text); font-size: 13px; font-family: inherit; outline: none;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: border-color var(--dj-fast) ease, box-shadow var(--dj-fast) ease, background var(--dj-fast) ease;
+}
+.dj-search-row input:focus { border-color: color-mix(in srgb, var(--dj-green) 70%, transparent); background: var(--dj-field); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 4px color-mix(in srgb, var(--dj-green) 18%, transparent); }
+.dj-file-drop {
+  display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  padding: 24px 16px; border: 1.5px dashed var(--dj-line-strong); border-radius: 22px; cursor: pointer;
+  font-weight: 700; font-size: 13px; background: rgba(255, 255, 255, 0.03);
+  transition: border-color var(--dj-fast) ease, background var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring);
+}
+.dj-file-drop:hover { border-color: color-mix(in srgb, var(--dj-green) 75%, transparent); background: color-mix(in srgb, var(--dj-green) 9%, transparent); transform: translateY(-1px); }
+
+/* --- Deck --- */
+.dj-decks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.dj-deck {
+  --dc: var(--dj-green);
+  min-width: 0; padding: 14px 15px 13px; border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.025) 36%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(color-mix(in srgb, var(--dc) 8%, transparent), color-mix(in srgb, var(--dc) 8%, transparent)),
+    var(--dj-glass);
+  -webkit-backdrop-filter: var(--dj-bf-deck);
+  backdrop-filter: var(--dj-bf-deck);
+  border: 1px solid var(--dj-line);
+  border-top: 3px solid var(--dc);
+  box-shadow: var(--dj-spec), 0 12px 30px rgba(0, 0, 0, 0.28), 0 1px 0 color-mix(in srgb, var(--dc) 22%, transparent);
+  transition: box-shadow var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring-soft);
+}
+.dj-deck-B { --dc: var(--dj-cyan); }
+.dj-deck-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.dj-deck-badge {
+  flex: 0 0 auto; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; padding: 5px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--dc) 22%, transparent); color: var(--dc); border: 1px solid color-mix(in srgb, var(--dc) 48%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.dj-deck-meta { flex: 1 1 auto; min-width: 0; }
+.dj-deck-title { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-deck-artist { font-size: 11px; color: var(--dj-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-deck-bpm { flex: 0 0 auto; text-align: right; line-height: 1.05; }
+.dj-deck-bpm span { display: block; font-size: 21px; font-weight: 800; color: var(--dc); font-variant-numeric: tabular-nums; letter-spacing: -0.5px; text-shadow: 0 0 18px color-mix(in srgb, var(--dc) 40%, transparent); }
+.dj-deck-bpm small { font-size: 9.5px; font-weight: 800; letter-spacing: 0.14em; color: var(--dj-muted); }
+.dj-wave-wrap {
+  position: relative; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, var(--dj-well), var(--dj-well-2));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+canvas.dj-wave { display: block; width: 100%; height: 84px; cursor: crosshair; touch-action: manipulation; }
+.dj-wave-time {
+  position: absolute; right: 8px; bottom: 6px; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 3px 8px; border-radius: 999px; background: rgba(4, 8, 12, 0.62); color: #f2f7fb; pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.1); -webkit-backdrop-filter: var(--dj-bf-tile); backdrop-filter: var(--dj-bf-tile);
+}
+.dj-role-pill {
+  position: absolute; left: 8px; top: 7px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em;
+  padding: 3px 9px; border-radius: 999px; background: rgba(4, 8, 12, 0.62); color: var(--dc); pointer-events: none; text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, var(--dc) 40%, transparent); -webkit-backdrop-filter: var(--dj-bf-tile); backdrop-filter: var(--dj-bf-tile);
+}
+.dj-transport { display: flex; flex-wrap: wrap; gap: 6px; margin: 11px 0 10px; }
+.dj-tbtn {
+  border: 1px solid var(--dj-line); background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.045);
+  color: var(--dj-text);
+  padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: background var(--dj-fast) ease, border-color var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring), color var(--dj-fast) ease, box-shadow var(--dj-fast) ease;
+  line-height: 1.2;
+}
+.dj-tbtn:hover { border-color: color-mix(in srgb, var(--dc) 62%, transparent); background: rgba(255, 255, 255, 0.13); transform: translateY(-1px); }
+.dj-tbtn:active { transform: scale(0.93); }
+.dj-tbtn-play {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dc) 82%, #ffffff), var(--dc) 58%, color-mix(in srgb, var(--dc) 74%, #000000));
+  color: var(--dj-on-primary); border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 6px 16px color-mix(in srgb, var(--dc) 38%, transparent);
+}
+.dj-tbtn-play:hover { filter: brightness(1.08); border-color: rgba(255, 255, 255, 0.3); background: linear-gradient(180deg, color-mix(in srgb, var(--dc) 82%, #ffffff), var(--dc) 58%, color-mix(in srgb, var(--dc) 74%, #000000)); }
+.dj-tbtn-play.active { background: rgba(255, 255, 255, 0.1); color: var(--dc); border-color: var(--dc); box-shadow: inset 0 0 0 1px var(--dc), 0 0 18px color-mix(in srgb, var(--dc) 30%, transparent); }
+.dj-tbtn-sm { padding: 5px 10px; font-size: 11px; }
+.dj-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; }
+.dj-ctl-label { flex: 0 0 auto; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; color: var(--dj-muted); }
+.dj-ctl input[type="range"] { flex: 1 1 auto; min-width: 0; width: 100%; accent-color: var(--dc, var(--dj-green)); cursor: pointer; height: 26px; }
+.dj-ctl-val { flex: 0 0 auto; min-width: 52px; text-align: right; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dj-muted); white-space: nowrap; }
+.dj-deck-sliders { display: grid; gap: 2px; margin-bottom: 8px; }
+.dj-deck-eq { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; align-items: center; padding-top: 9px; border-top: 1px solid var(--dj-line); }
+.dj-deck-eq .dj-tbtn-sm { grid-column: 1 / -1; justify-self: start; }
+
+/* --- Mixer --- */
+.dj-mixer-top { display: grid; grid-template-columns: minmax(200px, 1.35fr) auto minmax(180px, 1fr); gap: 14px 18px; align-items: center; margin-bottom: 14px; }
+.dj-xf-wrap { min-width: 0; }
+.dj-xf-labels { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; margin-bottom: 2px; gap: 8px; }
+.dj-xf-a { color: var(--dj-green); text-shadow: 0 0 14px color-mix(in srgb, var(--dj-green) 45%, transparent); }
+.dj-xf-b { color: var(--dj-cyan); text-shadow: 0 0 14px color-mix(in srgb, var(--dj-cyan) 45%, transparent); }
+.dj-xf-mid { display: inline-flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.12em; color: var(--dj-muted); }
+.dj-xf { width: 100%; height: 26px; accent-color: var(--dj-green); cursor: pointer; }
+.dj-beatbox { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.dj-beat-segs { display: flex; gap: 6px; padding: 6px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--dj-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 1px 3px rgba(0, 0, 0, 0.3); }
+.dj-beat-segs i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); display: block; transition: background var(--md-motion-duration-short1, 50ms) ease, transform var(--md-motion-duration-short1, 50ms) ease, box-shadow var(--md-motion-duration-short1, 50ms) ease; }
+.dj-beat-segs i.on { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--dj-green) 40%, #ffffff), var(--dj-green) 55%, color-mix(in srgb, var(--dj-green) 68%, #000000)); box-shadow: 0 0 14px color-mix(in srgb, var(--dj-green) 85%, transparent), 0 0 0 3px color-mix(in srgb, var(--dj-green) 20%, transparent); transform: scale(1.2); }
+.dj-beat-info { font-size: 11px; color: var(--dj-muted); white-space: nowrap; }
+.dj-beat-info strong { color: var(--dj-text); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dj-ctl-intensity { width: 100%; }
+.dj-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.dj-pad {
+  --pa: var(--dj-green);
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 11px 11px 10px; border-radius: 20px; border: 1px solid var(--dj-line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.02) 55%),
+    linear-gradient(color-mix(in srgb, var(--pa) 10%, transparent), color-mix(in srgb, var(--pa) 10%, transparent)),
+    var(--dj-tile);
+  color: var(--dj-text); cursor: pointer; min-height: 76px; font-family: inherit; min-width: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 color-mix(in srgb, var(--pa) 36%, transparent), 0 6px 16px rgba(0, 0, 0, 0.22);
+  transition: transform var(--dj-med) var(--dj-spring), background var(--dj-fast) ease, border-color var(--dj-fast) ease, box-shadow var(--dj-fast) ease;
+  overflow: hidden;
+}
+.dj-pad:hover { border-color: color-mix(in srgb, var(--pa) 65%, transparent); background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 55%), linear-gradient(color-mix(in srgb, var(--pa) 18%, transparent), color-mix(in srgb, var(--pa) 18%, transparent)), var(--dj-tile-hover); transform: translateY(-2px); }
+.dj-pad:active { transform: scale(0.94); }
+.dj-pad:focus-visible { outline: 2px solid var(--dj-focus); outline-offset: 2px; }
+.dj-pad strong { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+.dj-pad small { font-size: 10.5px; color: var(--dj-muted); line-height: 1.3; }
+.dj-pad-key {
+  position: absolute; top: 8px; right: 8px; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1); color: var(--dj-muted); line-height: 1.25; border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.dj-pad-jedug { --pa: var(--dj-amber); }
+.dj-pad-jedag { --pa: var(--dj-pink); }
+.dj-pad-velocity { --pa: var(--dj-purple); }
+.dj-pad-drop { --pa: var(--dj-green); }
+.dj-pad-roll { --pa: var(--dj-cyan); }
+.dj-pad-echo { --pa: var(--dj-blue); }
+.dj-pad-tape { --pa: color-mix(in srgb, var(--dj-primary) 18%, #ff7b54); }
+.dj-pad-reset { --pa: color-mix(in srgb, var(--dj-primary) 10%, #8a97a8); }
+.dj-pad.active {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04) 55%),
+    color-mix(in srgb, var(--pa) 38%, transparent);
+  border-color: var(--pa);
+  box-shadow: inset 0 0 0 1px var(--pa), inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 0 1px color-mix(in srgb, var(--pa) 45%, transparent), 0 10px 26px color-mix(in srgb, var(--pa) 42%, transparent);
+}
+.dj-pad.active .dj-pad-key { background: var(--pa); color: #08100a; border-color: transparent; }
+.dj-pad.active small { color: var(--dj-text); }
+
+/* --- Remix panel --- */
+.dj-remix-panel { overflow: hidden; }
+.dj-remix-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.dj-remix-int { min-width: 0; }
+.dj-seg {
+  display: inline-flex; gap: 2px; padding: 4px; margin-top: 5px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--dj-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+.dj-seg-btn {
+  border: 0; background: transparent; color: var(--dj-muted); padding: 8px 15px; border-radius: 999px; font-weight: 700; font-size: 12.5px; cursor: pointer; font-family: inherit; white-space: nowrap;
+  transition: background var(--dj-fast) ease, color var(--dj-fast) ease, box-shadow var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring);
+}
+.dj-seg-btn:hover { color: var(--dj-text); background: rgba(255, 255, 255, 0.07); }
+.dj-seg-btn:active { transform: scale(0.94); }
+.dj-seg-btn.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dj-green) 80%, #ffffff), var(--dj-green) 52%, color-mix(in srgb, var(--dj-green) 72%, #000000));
+  color: var(--dj-on-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 5px 16px color-mix(in srgb, var(--dj-green) 36%, transparent);
+}
+.dj-remix-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dj-remix-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+.dj-remix-now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; margin-bottom: 12px; }
+.dj-remix-now-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dj-remix-time { font-size: 11.5px; font-weight: 700; color: var(--dj-muted); font-variant-numeric: tabular-nums; }
+.dj-remix-progress { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: var(--dj-well); overflow: hidden; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.dj-remix-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--dj-green), var(--dj-cyan) 55%, var(--dj-pink)); box-shadow: 0 0 14px color-mix(in srgb, var(--dj-green) 50%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4); transition: width 0.07s linear; }
+.dj-remix-timeline { position: relative; display: flex; gap: 8px; align-items: stretch; overflow-x: auto; padding: 3px 3px 9px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.dj-remix-head { position: absolute; top: 0; bottom: 6px; left: 0; width: 2px; border-radius: 999px; background: #ffffff; box-shadow: 0 0 12px rgba(255, 255, 255, 0.9), 0 0 4px color-mix(in srgb, var(--dj-green) 80%, transparent); pointer-events: none; transition: left 0.07s linear; z-index: 2; }
+.dj-sec {
+  --sc: var(--dj-green);
+  position: relative; flex: 1 1 0; min-width: 124px; padding: 11px 11px 10px; border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 50%),
+    linear-gradient(color-mix(in srgb, var(--sc) 10%, transparent), color-mix(in srgb, var(--sc) 10%, transparent)),
+    var(--dj-sec-bg);
+  border: 1px solid var(--dj-line); border-top: 3px solid var(--sc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 6px 16px rgba(0, 0, 0, 0.2);
+  transition: background var(--dj-fast) ease, border-color var(--dj-fast) ease, transform var(--dj-med) var(--dj-spring-soft), box-shadow var(--dj-fast) ease;
+}
+.dj-sec.playing {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.03) 50%),
+    linear-gradient(color-mix(in srgb, var(--sc) 38%, transparent), color-mix(in srgb, var(--sc) 38%, transparent)),
+    var(--dj-sec-bg);
+  border-color: var(--sc);
+  box-shadow: inset 0 0 0 1px var(--sc), 0 10px 24px color-mix(in srgb, var(--sc) 36%, transparent);
+  transform: translateY(-2px);
+}
+.dj-sec-role { font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; color: var(--sc); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-sec-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-sec-meta { font-size: 10px; color: var(--dj-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dj-remix-fxlist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+.dj-fxlist-label { font-size: 11px; font-weight: 700; color: var(--dj-muted); margin-right: 2px; }
+.dj-fx-chip {
+  font-size: 10.5px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--dj-line); white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.dj-fx-chip strong { font-weight: 800; }
+.dj-fx-chip-pump { border-color: color-mix(in srgb, var(--dj-amber) 45%, transparent); background: color-mix(in srgb, var(--dj-amber) 10%, transparent); } .dj-fx-chip-pump strong { color: var(--dj-amber); }
+.dj-fx-chip-suck { border-color: color-mix(in srgb, var(--dj-pink) 45%, transparent); background: color-mix(in srgb, var(--dj-pink) 10%, transparent); } .dj-fx-chip-suck strong { color: var(--dj-pink); }
+.dj-fx-chip-echo { border-color: color-mix(in srgb, var(--dj-blue) 45%, transparent); background: color-mix(in srgb, var(--dj-blue) 10%, transparent); } .dj-fx-chip-echo strong { color: var(--dj-blue); }
+.dj-fx-chip-velocity { border-color: color-mix(in srgb, var(--dj-purple) 45%, transparent); background: color-mix(in srgb, var(--dj-purple) 10%, transparent); } .dj-fx-chip-velocity strong { color: color-mix(in srgb, var(--dj-purple) 55%, #ffffff); }
+.dj-fx-chip-drop { border-color: color-mix(in srgb, var(--dj-green) 48%, transparent); background: color-mix(in srgb, var(--dj-green) 10%, transparent); } .dj-fx-chip-drop strong { color: var(--dj-green); }
+.dj-fx-chip-stutter { border-color: color-mix(in srgb, var(--dj-cyan) 45%, transparent); background: color-mix(in srgb, var(--dj-cyan) 10%, transparent); } .dj-fx-chip-stutter strong { color: var(--dj-cyan); }
+
+/* --- Guide --- */
+.dj-guide summary { cursor: pointer; font-weight: 800; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 10px; outline: none; border-radius: 16px; }
+.dj-guide summary::before {
+  content: '?'; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04)), color-mix(in srgb, var(--dj-green) 26%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dj-green) 50%, transparent); color: color-mix(in srgb, var(--dj-green) 55%, #ffffff); font-size: 13px; font-weight: 800; flex: 0 0 auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.dj-guide summary:focus-visible { outline: 2px solid var(--dj-focus); outline-offset: 4px; }
+.dj-guide summary::-webkit-details-marker { display: none; }
+.dj-guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--dj-line); }
+.dj-guide-grid h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 800; color: color-mix(in srgb, var(--dj-green) 55%, var(--dj-text)); letter-spacing: 0.02em; }
+.dj-guide-grid ol { margin: 0; padding-left: 18px; font-size: 12px; color: var(--dj-muted); line-height: 1.6; }
+.dj-guide-grid li { margin-bottom: 3px; }
+.dj-keys { font-size: 12px; color: var(--dj-muted); line-height: 1.9; margin: 0; }
+.dj-keys kbd {
+  display: inline-block; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--dj-line-strong);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)), rgba(255, 255, 255, 0.06);
+  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace; font-size: 11px; color: var(--dj-text); margin: 0 1px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* --- Scrollbar tipis untuk panel DJ --- */
+.dj-root ::-webkit-scrollbar { width: 8px; height: 8px; }
+.dj-root ::-webkit-scrollbar-track { background: transparent; }
+.dj-root ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+.dj-root ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.32); border: 2px solid transparent; background-clip: padding-box; }
+
+/* --- Responsif --- */
+@media (max-width: 1100px) {
+  .dj-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dj-guide-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .dj-mixer-top { grid-template-columns: 1fr 1fr; }
+  .dj-xf-wrap { grid-column: 1 / -1; }
+  .dj-beatbox { align-items: flex-start; }
+  .dj-decks { grid-template-columns: 1fr; }
+  .dj-deck-eq { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .dj-root { --dj-blur: 18px; }
+  .dj-card { padding: 14px; border-radius: 24px; }
+  .dj-head-right { width: 100%; justify-content: space-between; }
+  .dj-mode-switch { flex: 1 1 auto; }
+  .dj-mode-btn { flex: 1 1 0; padding: 9px 10px; font-size: 12.5px; }
+  .dj-pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dj-mixer-top { grid-template-columns: 1fr; }
+  .dj-beatbox { align-items: center; }
+  .dj-pool-lane { grid-template-columns: 1fr; }
+  .dj-guide-grid { grid-template-columns: 1fr; }
+  .dj-remix-actions { width: 100%; }
+  .dj-remix-actions .dj-btn { flex: 1 1 auto; }
+  .dj-deck-sliders .dj-ctl-val { min-width: 46px; }
+  .dj-pool-head { flex-direction: column; }
+  .dj-pool-head > div:first-child { flex: 0 0 auto; }
+  .dj-pool-actions { width: 100%; }
+  .dj-pool-actions .dj-btn { flex: 1 1 auto; }
+  .dj-sub { font-size: 12.5px; }
+  .dj-deck { border-radius: 22px; }
+  .dj-pad { border-radius: 18px; }
+  canvas.dj-wave { height: 76px; }
+  .dj-sec { min-width: 112px; }
+}
+@media (max-width: 380px) {
+  .dj-deck-eq { grid-template-columns: 1fr; }
+  .dj-deck-eq .dj-tbtn-sm { grid-column: auto; }
+  .dj-transport .dj-tbtn { padding: 7px 9px; font-size: 11.5px; }
+  .dj-card { padding: 12px; border-radius: 22px; }
+}
+
+/* --- Fallback: browser tanpa backdrop-filter → permukaan solid --- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Tanpa dukungan blur: paksa permukaan tonal solid (tetap ikut aksen, AMOLED, dan tone). */
+  html .dj-root, html[data-tone] .dj-root {
+    --dj-bf-card: none; --dj-bf-deck: none; --dj-bf-tile: none; --dj-bf-pill: none;
+    --dj-glass: color-mix(in srgb, var(--dj-primary) 7%, var(--md-sys-color-surface-container, #171d26));
+    --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 8%, var(--md-sys-color-surface-container-high, #1c2430));
+    --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container-low, #12171e));
+    --dj-tile: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container-low, #12171e));
+    --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 9%, var(--md-sys-color-surface-container, #171d26));
+    --dj-sec-bg: color-mix(in srgb, var(--dj-primary) 4%, var(--md-sys-color-surface-container-low, #12171e));
+    --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 9%, var(--md-sys-color-surface-container, #171d26));
+    --dj-field: color-mix(in srgb, #000000 30%, var(--md-sys-color-surface-container-lowest, #050709));
+    --dj-well: color-mix(in srgb, #000000 34%, var(--md-sys-color-surface-container-lowest, #050709));
+    --dj-well-2: color-mix(in srgb, #000000 18%, var(--md-sys-color-surface-container-lowest, #050709));
+    --dj-option-bg: var(--md-sys-color-surface-container-high, #1c2430);
+    --dj-line: color-mix(in srgb, var(--dj-primary) 14%, rgba(255, 255, 255, 0.11));
+    --dj-line-strong: color-mix(in srgb, var(--dj-primary) 20%, rgba(255, 255, 255, 0.22));
+    --dj-focus: var(--dj-primary);
+    --dj-aura: 0.6;
+    --dj-spec: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.035);
+    --dj-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px rgba(0, 0, 0, 0.26);
+  }
+  html.amoled-ui .dj-root, html.amoled-ui[data-tone] .dj-root, body.pure-black .dj-root {
+    --dj-glass: color-mix(in srgb, var(--dj-primary) 4%, #050505);
+    --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 5%, #0a0a0a);
+    --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 3%, #070707);
+    --dj-tile: color-mix(in srgb, var(--dj-primary) 4%, #070707);
+    --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 7%, #0d0d0d);
+    --dj-sec-bg: #070707;
+    --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 7%, #0b0b0b);
+    --dj-field: #030303; --dj-well: #020202; --dj-well-2: #060606;
+    --dj-option-bg: #111111;
+    --dj-line: rgba(255, 255, 255, 0.09); --dj-line-strong: rgba(255, 255, 255, 0.18);
+  }
+  .aster-dj-studio-btn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* --- Hormati reduced-motion / perf-lite / perf-potato --- */
+@media (prefers-reduced-motion: reduce) {
+  .dj-root *, .dj-root *::before, .dj-root *::after, .aster-dj-studio-btn, .aster-dj-studio-btn::after { animation: none !important; transition: none !important; }
+  .dj-beat-segs i.on { transform: none; }
+  .dj-pool-card:hover, .dj-sub, .dj-deck, .dj-sec.playing, .aster-dj-studio-btn:hover, .dj-btn:hover, .dj-pad:hover, .dj-mini-btn:hover, .dj-file-drop:hover, .dj-icon-btn:hover, .dj-pool-x:hover { transform: none !important; }
+  .aster-dj-studio-btn::after { display: none; }
+  .dj-title-accent { background-position: 0% 50%; }
+}
+html.perf-lite .dj-root, html.perf-potato .dj-root {
+  --dj-blur: 0px;
+  --dj-bf-card: none; --dj-bf-deck: none; --dj-bf-tile: none; --dj-bf-pill: none;
+  --dj-glass: color-mix(in srgb, var(--dj-primary) 7%, var(--md-sys-color-surface-container, #171d26));
+  --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 8%, var(--md-sys-color-surface-container-high, #1c2430));
+  --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-tile: color-mix(in srgb, var(--dj-primary) 5%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 9%, var(--md-sys-color-surface-container, #171d26));
+  --dj-sec-bg: color-mix(in srgb, var(--dj-primary) 4%, var(--md-sys-color-surface-container-low, #12171e));
+  --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 9%, var(--md-sys-color-surface-container, #171d26));
+  --dj-field: color-mix(in srgb, #000000 30%, var(--md-sys-color-surface-container-lowest, #050709));
+  --dj-well: color-mix(in srgb, #000000 34%, var(--md-sys-color-surface-container-lowest, #050709));
+  --dj-well-2: color-mix(in srgb, #000000 18%, var(--md-sys-color-surface-container-lowest, #050709));
+  --dj-option-bg: var(--md-sys-color-surface-container-high, #1c2430);
+  --dj-line: color-mix(in srgb, var(--dj-primary) 14%, rgba(255, 255, 255, 0.11));
+  --dj-line-strong: color-mix(in srgb, var(--dj-primary) 20%, rgba(255, 255, 255, 0.22));
+  --dj-focus: var(--dj-primary);
+  --dj-panel: var(--md-sys-color-surface-container, #171d26);
+  --dj-spec: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.035);
+  --dj-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px rgba(0, 0, 0, 0.26);
+}
+html.amoled-ui.perf-lite .dj-root, html.amoled-ui.perf-potato .dj-root,
+html.perf-lite body.pure-black .dj-root, html.perf-potato body.pure-black .dj-root {
+  --dj-glass: color-mix(in srgb, var(--dj-primary) 4%, #050505);
+  --dj-glass-strong: color-mix(in srgb, var(--dj-primary) 5%, #0a0a0a);
+  --dj-glass-tile: color-mix(in srgb, var(--dj-primary) 3%, #070707);
+  --dj-tile: color-mix(in srgb, var(--dj-primary) 4%, #070707);
+  --dj-tile-hover: color-mix(in srgb, var(--dj-primary) 7%, #0d0d0d);
+  --dj-sec-bg: #070707;
+  --dj-pool-hover: color-mix(in srgb, var(--dj-primary) 7%, #0b0b0b);
+  --dj-field: #030303; --dj-well: #020202; --dj-well-2: #060606;
+  --dj-option-bg: #111111; --dj-panel: #0a0a0a;
+  --dj-line: rgba(255, 255, 255, 0.09); --dj-line-strong: rgba(255, 255, 255, 0.18);
+}
+html.perf-lite .dj-root, html.perf-lite .dj-root *, html.perf-potato .dj-root, html.perf-potato .dj-root * {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.perf-lite .dj-root *, html.perf-potato .dj-root *,
+html.perf-lite .dj-root *::before, html.perf-potato .dj-root *::before,
+html.perf-lite .dj-root *::after, html.perf-potato .dj-root *::after,
+html.perf-lite .aster-dj-studio-btn, html.perf-potato .aster-dj-studio-btn,
+html.perf-lite .aster-dj-studio-btn::after, html.perf-potato .aster-dj-studio-btn::after { animation: none !important; transition: none !important; }
+html.perf-lite .dj-root .dj-card, html.perf-potato .dj-root .dj-card,
+html.perf-lite .dj-root .dj-deck, html.perf-potato .dj-root .dj-deck,
+html.perf-lite .dj-root .dj-pool-card, html.perf-potato .dj-root .dj-pool-card,
+html.perf-lite .dj-root .dj-pad, html.perf-potato .dj-root .dj-pad,
+html.perf-lite .dj-root .dj-sec, html.perf-potato .dj-root .dj-sec,
+html.perf-lite .dj-root .dj-mode-switch, html.perf-potato .dj-root .dj-mode-switch,
+html.perf-lite .dj-root .dj-ctl-master, html.perf-potato .dj-root .dj-ctl-master,
+html.perf-lite .dj-root .dj-kicker, html.perf-potato .dj-root .dj-kicker,
+html.perf-lite .dj-root .dj-notice, html.perf-potato .dj-root .dj-notice,
+html.perf-lite .dj-root .dj-seg, html.perf-potato .dj-root .dj-seg,
+html.perf-lite .dj-root .dj-tab, html.perf-potato .dj-root .dj-tab,
+html.perf-lite .dj-root .dj-btn, html.perf-potato .dj-root .dj-btn,
+html.perf-lite .dj-root .dj-tbtn, html.perf-potato .dj-root .dj-tbtn,
+html.perf-lite .aster-dj-studio-btn, html.perf-potato .aster-dj-studio-btn {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.perf-lite .dj-root .dj-card, html.perf-potato .dj-root .dj-card,
+html.perf-lite .dj-root .dj-deck, html.perf-potato .dj-root .dj-deck {
+  box-shadow: none;
+}
+html.perf-lite .dj-root .dj-card::before, html.perf-potato .dj-root .dj-card::before { display: none; }
+html.perf-lite .dj-bg, html.perf-potato .dj-bg { display: none; }
+html.perf-potato .dj-visual { display: none; }
+html.perf-lite .dj-pool-card:hover, html.perf-potato .dj-pool-card:hover,
+html.perf-lite .dj-pad:hover, html.perf-potato .dj-pad:hover,
+html.perf-lite .dj-btn:hover, html.perf-potato .dj-btn:hover,
+html.perf-lite .dj-icon-btn:hover, html.perf-potato .dj-icon-btn:hover,
+html.perf-lite .dj-mini-btn:hover, html.perf-potato .dj-mini-btn:hover,
+html.perf-lite .dj-file-drop:hover, html.perf-potato .dj-file-drop:hover,
+html.perf-lite .dj-sec.playing, html.perf-potato .dj-sec.playing { transform: none; }
+html.perf-lite .dj-root input[type="range"]::-webkit-slider-thumb, html.perf-potato .dj-root input[type="range"]::-webkit-slider-thumb { transition: none; }
+html.perf-lite .dj-title-accent, html.perf-potato .dj-title-accent { animation: none; background-position: 0% 50%; }
+
+/* =========================================================================
+   v0.4.4.4.6 — FIX DECK LIRIK MOBILE, IKON OPSI, EFEK LIRIK, VIDEO FULLSCREEN
+   Blok override final (urutan paling akhir) agar menang atas aturan RT lama.
+   ========================================================================= */
+
+/* (1) Menu titik-tiga bawah lirik (#uniformTrackMenuModal): tiap aksi punya ikon
+       Material Symbols + label sejajar; tombol tutup memakai glyph close. */
+.utm-action-btn {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+.utm-action-icon {
+  font-size: 20px;
+  line-height: 1;
+  flex: 0 0 auto;
+  color: var(--md-sys-color-primary, #a8c7fa);
+  opacity: 0.95;
+}
+.utm-action-label { flex: 1; min-width: 0; }
+#utmCloseBtn, .uniform-track-menu .m3-back-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* (2) Efek lirik dari halaman Pengaturan (html[data-lyrics-anim] + toggle glow).
+       Sebelumnya aturan lama menarget .lyric-line / .lyrics-preview-line yang
+       tidak dipakai mesin lirik AMLL (kelas aslinya .lyric-item). */
+/* !important + selektor spesifik agar menang atas reset html.minimal-skin * (minimal.css) */
+html.lyrics-glow-on .lyrics-overlay .lyric-item.active .lyric-primary {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 62%, transparent) !important;
+}
+html[data-lyrics-anim="fade"] .lyrics-overlay .lyrics-stream-wrapper .lyric-item {
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-lyrics-anim="slide"] .lyrics-overlay .lyrics-stream-wrapper .lyric-item {
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+html[data-lyrics-anim="slide"] .lyrics-overlay .lyrics-stream-wrapper .lyric-item.active {
+  transform: translateY(-3px) scale(1.03);
+}
+html[data-lyrics-anim="slide"] .lyrics-overlay .lyrics-stream-wrapper .lyric-item.upcoming {
+  transform: translateY(7px);
+}
+html[data-lyrics-anim="glow"] .lyrics-overlay .lyrics-stream-wrapper .lyric-item.active .lyric-primary {
+  text-shadow: 0 0 22px color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 82%, transparent),
+               0 0 46px color-mix(in srgb, var(--md-sys-color-primary, #a8c7fa) 46%, transparent) !important;
+  animation: rtLyricsGlowPulse 2.2s ease-in-out infinite;
+}
+@keyframes rtLyricsGlowPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+html.reduce-motion .lyrics-overlay .lyrics-stream-wrapper .lyric-item,
+html.perf-lite .lyrics-overlay .lyrics-stream-wrapper .lyric-item,
+html.perf-potato .lyrics-overlay .lyrics-stream-wrapper .lyric-item {
+  animation: none !important;
+}
+
+/* (3) Video player layar penuh: tombol unduh jadi ikon-bulat di mobile agar
+       CC + Fullscreen muat dalam 390px; mode bioskop pseudo-fullscreen. */
+@media (max-width: 768px) {
+  .full-video-controls { gap: 6px !important; width: 100% !important; }
+  .full-video-controls-left, .full-video-controls-right { gap: 6px !important; min-width: 0 !important; }
+  .full-video-controls-right { flex-shrink: 0 !important; }
+  #btnFullVideoDownload {
+    width: 38px !important; height: 38px !important; min-width: 38px !important;
+    padding: 0 !important; border-radius: 50% !important; justify-content: center !important; gap: 0 !important;
+  }
+  #btnFullVideoDownload > span:last-child { display: none !important; }
+  #btnFullVideoFullscreen, #btnFullVideoSubBottom, #btnFullVideoMute { flex-shrink: 0 !important; }
+  .full-video-controls .video-time-display { font-size: 11px !important; white-space: nowrap !important; }
+  .full-video-overlay.video-pseudo-fs {
+    position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important;
+    max-width: none !important; max-height: none !important; margin: 0 !important;
+    border-radius: 0 !important; z-index: 2147483000 !important;
+  }
+  .full-video-overlay.video-pseudo-fs .full-video-container,
+  .full-video-overlay.video-pseudo-fs .full-video-iframe {
+    width: 100% !important; height: 100% !important; max-height: none !important; border-radius: 0 !important;
+  }
+  body.video-pseudo-fs { overflow: hidden !important; }
+}
+
+/* (4) Lirik mobile: tombol minimize −/+ dihapus, metrolist (like/dislike/timer/
+       acak/repeat/info) tampil lagi di deck; urutan: transport -> metrolist ->
+       progress -> tab Antrean/Musik/Lirik. */
+@media (max-width: 768px) {
+  .lyrics-overlay #btnNpMinimizeDeck,
+  .lyrics-overlay .np-minimize-btn { display: none !important; }
+  .lyrics-overlay.visible .lyrics-transport,
+  .lyrics-overlay .lyrics-transport {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 4px !important;
+    padding: 8px 10px 6px !important;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 6px) !important;
+    max-height: 46dvh !important;
+  }
+  .lyrics-overlay .lyrics-transport-controls { order: 1 !important; }
+  .lyrics-overlay .lyrics-metrolist-bar {
+    order: 2 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 6px !important;
+  }
+  .lyrics-overlay .lyrics-ml-group {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .lyrics-overlay .lyrics-progress-wrap { order: 3 !important; }
+  .lyrics-overlay #npTabsRow, .lyrics-overlay .np-tabs-row { order: 4 !important; display: flex !important; }
+  .lyrics-overlay #lyricsMetrolistBar .lyrics-ml-btn,
+  .lyrics-overlay #lyricsMetrolistBar .np-like-mini {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 34px !important; height: 34px !important; min-width: 34px !important; min-height: 34px !important;
+    border-radius: 999px !important;
+  }
+  .lyrics-overlay #lyricsMetrolistBar .lyrics-ml-btn#mlBtnQueue,
+  .lyrics-overlay #lyricsMetrolistBar .lyrics-ml-btn#mlBtnLyrics,
+  .lyrics-overlay #lyricsMetrolistBar .lyrics-ml-btn#mlBtnRelated { display: none !important; }
+  /* beri ruang gulir bawah agar bait terakhir tidak tertutup deck yang lebih tinggi */
+  .lyrics-overlay .lyrics-stream-wrapper { padding-bottom: 220px !important; }
+}
+
+/* (5) Header lirik mobile: ikon titik-tiga (#btnStageMoreMenu) & antrean
+       (#btnStageQueueToggle) kembali terlihat (aturan lama menyembunyikan
+       semua <span> di dalam tombol, termasuk <span class="msr">). */
+@media (max-width: 768px) {
+  .lyrics-overlay .lyrics-header-bar { padding-left: 10px !important; padding-right: 10px !important; }
+  .lyrics-overlay .lyrics-header-bar .lyrics-toolbar {
+    overflow: visible !important; flex-wrap: nowrap !important; max-width: none !important; flex-shrink: 0 !important;
+  }
+  .lyrics-overlay .lyrics-header-bar .lyrics-toolbar > button {
+    width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  }
+  .lyrics-overlay .lyrics-header-bar .lyrics-toolbar > button > span.msr,
+  .lyrics-overlay .lyrics-header-bar #btnStageMoreMenu > span.msr,
+  .lyrics-overlay .lyrics-header-bar #btnStageQueueToggle > span.msr {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 21px !important;
+    line-height: 1 !important;
+    width: auto !important; height: auto !important;
+    opacity: 1 !important; visibility: visible !important;
+  }
+  .lyrics-overlay .lyrics-header-bar .lyrics-toolbar > button > span:not(.msr):not(.badge) { display: none !important; }
+}
+
+/* (6) Tab "Lirik" mobile benar-benar membuka lirik: poster hero besar dikecilkan
+       jadi baris info kompak (sampul 48px + judul/artis) sehingga stream lirik
+       mengisi sisa layar. Mode Musik (np-mode-music) tetap memakai poster besar. */
+@media (max-width: 768px) {
+  .lyrics-overlay:not(.np-mode-music) .lyrics-inner-shell .lyrics-left-art,
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art {
+    display: grid !important;
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
+    column-gap: 10px !important;
+    row-gap: 0 !important;
+    width: 100% !important; max-width: 100% !important;
+    height: auto !important; min-height: 0 !important;
+    flex: 0 0 auto !important;
+    padding: 2px 0 4px !important; margin: 0 !important;
+    text-align: left !important; align-self: stretch !important;
+    overflow: hidden !important;
+  }
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art .lyrics-hero-cover-wrap {
+    grid-column: 1 !important; grid-row: 1 / span 2 !important;
+    width: 48px !important; height: 48px !important; min-width: 48px !important; min-height: 48px !important;
+    max-width: 48px !important; max-height: 48px !important;
+    aspect-ratio: 1 / 1 !important;
+    margin: 0 !important; align-self: center !important;
+    border-radius: 12px !important; overflow: hidden !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  }
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art .lyrics-hero-cover-wrap img,
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art #lyricsHeroCover {
+    width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+    object-fit: cover !important; border-radius: 12px !important;
+  }
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art #lyricsHeroTitle {
+    grid-column: 2 !important; grid-row: 1 !important;
+    font-size: 15px !important; line-height: 1.25 !important; font-weight: 700 !important;
+    margin: 0 !important; padding: 0 !important; text-align: left !important;
+    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+    align-self: end !important;
+  }
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art #lyricsHeroArtist {
+    grid-column: 2 !important; grid-row: 2 !important;
+    font-size: 12px !important; line-height: 1.3 !important;
+    margin: 0 !important; padding: 0 !important; text-align: left !important;
+    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+    align-self: start !important;
+  }
+  .lyrics-overlay:not(.np-mode-music) .lyrics-left-art .lyrics-source-pill { display: none !important; }
+  .lyrics-overlay:not(.np-mode-music) .lyrics-stream-wrapper { flex: 1 1 auto !important; min-height: 0 !important; }
+}
+
+
+
+/* ============================================================================
+   LIQUID GLASS - SELURUH UI (gaya DJ Studio: kaca cair di atas aurora tema)
+   Aktif saat toggle Tampilan > Liquid Glass (html.liquid-glass + liquid-glass-ui).
+   Eksklusif dengan Material 3 Expressive. Mengalahkan minimal.css lewat
+   html.liquid-glass.liquid-glass-ui.minimal-skin + !important. perf-lite /
+   perf-potato = kaca solid tanpa blur; AMOLED = kaca hitam; reduce-motion aman.
+   ============================================================================ */
+html.liquid-glass {
+  --lg-primary: var(--md-sys-color-primary, var(--accent-color, #1ed760));
+  --lg-on-primary: var(--accent-contrast, var(--md-sys-color-on-primary, #04140b));
+  --lg-cyan: color-mix(in srgb, var(--md-sys-color-secondary, #22d3ee) 62%, #22d3ee);
+  --lg-pink: color-mix(in srgb, var(--lg-primary) 22%, #ff5f8f);
+  --lg-purple: color-mix(in srgb, var(--lg-primary) 22%, #9b6bff);
+  --lg-blue: color-mix(in srgb, var(--lg-primary) 22%, #4aa8ff);
+  /* Permukaan kaca: gelap kebiruan translusen, resep sama dengan --dj-glass DJ Studio. */
+  --lg-glass: color-mix(in srgb, var(--lg-primary) 6%, rgba(20, 26, 36, 0.52));
+  --lg-glass-strong: rgba(18, 24, 33, 0.72);
+  --lg-glass-tile: rgba(12, 17, 24, 0.4);
+  --lg-glass-tile-hover: rgba(16, 23, 32, 0.52);
+  --lg-glass-field: rgba(0, 0, 0, 0.32);
+  --lg-line: rgba(255, 255, 255, 0.13);
+  --lg-line-strong: rgba(255, 255, 255, 0.24);
+  --lg-spec: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --lg-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.32), 0 30px 60px -28px rgba(0, 0, 0, 0.6);
+  --lg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 22px rgba(0, 0, 0, 0.24);
+  --lg-blur: 24px;
+  --lg-bf-card: blur(var(--lg-blur)) saturate(165%);
+  --lg-bf-panel: blur(calc(var(--lg-blur) + 4px)) saturate(175%);
+  --lg-bf-tile: blur(max(8px, calc(var(--lg-blur) - 10px))) saturate(150%);
+  --lg-bf-pill: blur(max(10px, calc(var(--lg-blur) - 8px))) saturate(160%);
+  --lg-grad-primary: linear-gradient(180deg, color-mix(in srgb, var(--lg-primary) 80%, #ffffff), var(--lg-primary) 55%, color-mix(in srgb, var(--lg-primary) 72%, #000000));
+  --lg-grad-primary-hover: linear-gradient(180deg, color-mix(in srgb, var(--lg-primary) 70%, #ffffff), color-mix(in srgb, var(--lg-primary) 86%, #ffffff) 55%, color-mix(in srgb, var(--lg-primary) 76%, #000000));
+  --lg-glow-primary: 0 8px 20px color-mix(in srgb, var(--lg-primary) 34%, transparent);
+  --lg-glow-primary-hover: 0 10px 26px color-mix(in srgb, var(--lg-primary) 46%, transparent);
+  --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 34%, rgba(255, 255, 255, 0) 58%);
+  --lg-sheen-soft: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0));
+}
+/* AMOLED: kaca hitam transparan (mirror resep DJ Studio). */
+html.amoled-ui.liquid-glass,
+html.liquid-glass body.pure-black {
+  --lg-glass: rgba(6, 7, 10, 0.72);
+  --lg-glass-strong: rgba(4, 5, 8, 0.86);
+  --lg-glass-tile: rgba(5, 6, 9, 0.6);
+  --lg-glass-tile-hover: rgba(9, 10, 14, 0.72);
+  --lg-glass-field: rgba(0, 0, 0, 0.5);
+  --lg-line: rgba(255, 255, 255, 0.11);
+  --lg-line-strong: rgba(255, 255, 255, 0.2);
+  --lg-spec: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+/* perf-lite / perf-potato: kaca solid tanpa blur (hemat GPU). */
+html.liquid-glass.perf-lite,
+html.liquid-glass.perf-potato {
+  --lg-bf-card: none;
+  --lg-bf-panel: none;
+  --lg-bf-tile: none;
+  --lg-bf-pill: none;
+  --lg-glass: rgba(17, 22, 31, 0.92);
+  --lg-glass-strong: rgba(15, 20, 28, 0.96);
+  --lg-glass-tile: rgba(24, 29, 39, 0.9);
+  --lg-glass-tile-hover: rgba(31, 37, 49, 0.94);
+  --lg-glass-field: rgba(8, 10, 14, 0.86);
+}
+html.amoled-ui.liquid-glass.perf-lite,
+html.amoled-ui.liquid-glass.perf-potato {
+  --lg-glass: rgba(10, 11, 15, 0.95);
+  --lg-glass-strong: rgba(7, 8, 11, 0.97);
+  --lg-glass-tile: rgba(16, 18, 24, 0.93);
+  --lg-glass-tile-hover: rgba(22, 25, 32, 0.95);
+}
+
+/* --- 1. Aurora di balik kaca + kulit aplikasi transparan --- */
+html.liquid-glass body,
+html.liquid-glass.minimal-skin body {
+  background-color: #07080c !important;
+  background-image:
+    radial-gradient(52% 46% at 6% -6%, color-mix(in srgb, var(--lg-primary) 36%, transparent), transparent 72%),
+    radial-gradient(42% 40% at 96% 0%, color-mix(in srgb, var(--lg-pink) 30%, transparent), transparent 72%),
+    radial-gradient(40% 36% at 56% 6%, color-mix(in srgb, var(--lg-purple) 30%, transparent), transparent 74%),
+    radial-gradient(44% 52% at 94% 60%, color-mix(in srgb, var(--lg-cyan) 24%, transparent), transparent 74%),
+    radial-gradient(46% 50% at 4% 84%, color-mix(in srgb, var(--lg-blue) 24%, transparent), transparent 74%),
+    radial-gradient(48% 44% at 72% 102%, color-mix(in srgb, var(--lg-primary) 22%, transparent), transparent 74%) !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+html.amoled-ui.liquid-glass body,
+html.amoled-ui.liquid-glass.minimal-skin body {
+  background-color: #000000 !important;
+  background-image:
+    radial-gradient(46% 42% at 8% -4%, color-mix(in srgb, var(--lg-primary) 16%, transparent), transparent 72%),
+    radial-gradient(38% 36% at 96% 2%, color-mix(in srgb, var(--lg-purple) 14%, transparent), transparent 72%),
+    radial-gradient(40% 46% at 92% 78%, color-mix(in srgb, var(--lg-cyan) 10%, transparent), transparent 74%) !important;
+}
+html.liquid-glass .desktop-shell,
+html.liquid-glass.minimal-skin .desktop-shell,
+html.liquid-glass .stage,
+html.liquid-glass.minimal-skin .stage,
+html.liquid-glass .views-viewport,
+html.liquid-glass.minimal-skin .views-viewport {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* --- 2. Sidebar kaca --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar,
+html.liquid-glass.liquid-glass-ui.minimal-skin .desktop-shell > .sidebar {
+  background: var(--lg-sheen-soft), var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border-right: 1px solid var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 10px 0 34px rgba(0, 0, 0, 0.22) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-item {
+  border-radius: 14px !important;
+  border: 1px solid transparent !important;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-item:hover {
+  background: var(--lg-sheen), rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-item.active {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0)),
+    linear-gradient(100deg, color-mix(in srgb, var(--lg-primary) 34%, transparent), color-mix(in srgb, var(--lg-cyan) 22%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--lg-primary) 42%, rgba(255, 255, 255, 0.18)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 22px color-mix(in srgb, var(--lg-primary) 22%, transparent) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-item.active .nav-item-icon {
+  color: color-mix(in srgb, var(--lg-primary) 55%, #ffffff) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-counter {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-group-title {
+  color: rgba(255, 255, 255, 0.55) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #btnNewPlaylist {
+  border-radius: 12px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #btnNewPlaylist:hover {
+  background: var(--lg-sheen), rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+/* --- 3. Top toolbar & search pill --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin .top-toolbar {
+  background: var(--lg-sheen-soft), var(--lg-glass) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border-bottom: 1px solid var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui .mobile-top-bar {
+  background: var(--lg-sheen-soft), var(--lg-glass) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border-bottom: 1px solid var(--lg-line) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .search-field,
+html.liquid-glass.liquid-glass-ui.minimal-skin .search-field:focus {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)), var(--lg-glass-field) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .search-field:focus {
+  border-color: color-mix(in srgb, var(--lg-primary) 55%, rgba(255, 255, 255, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 3px color-mix(in srgb, var(--lg-primary) 20%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .search-input,
+html.liquid-glass.liquid-glass-ui.minimal-skin .select-dark {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), var(--lg-glass-field) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 14px !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .inline-filter-input {
+  background: var(--lg-glass-field) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .toolbar-actions .action-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 50% !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .toolbar-actions .action-btn:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .toolbar-actions .action-btn.highlight:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 18px rgba(0, 0, 0, 0.26) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .toolbar-actions #btnTopAccountPill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .toolbar-actions #btnTopAccountPill:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .toolbar-actions #btnTopAccountPill > #mTopAvatar {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px color-mix(in srgb, var(--lg-primary) 34%, transparent) !important;
+}
+
+
+/* --- 4. Kartu & tile kaca --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 34%, rgba(255, 255, 255, 0) 58%), var(--lg-glass-tile) !important;
+  -webkit-backdrop-filter: var(--lg-bf-tile) !important;
+  backdrop-filter: var(--lg-bf-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow-sm) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-card:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.01) 70%), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+  box-shadow: var(--lg-spec), 0 12px 28px rgba(0, 0, 0, 0.34) !important;
+  transform: translateY(-1px) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-thumb-wrap {
+  border-radius: 14px !important;
+  background: rgba(0, 0, 0, 0.3) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .media-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.025) 36%, rgba(255, 255, 255, 0) 62%), var(--lg-glass-tile) !important;
+  -webkit-backdrop-filter: var(--lg-bf-tile) !important;
+  backdrop-filter: var(--lg-bf-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 20px !important;
+  padding: 10px 10px 12px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow-sm) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .media-card:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0.01) 70%), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+  box-shadow: var(--lg-spec), 0 14px 30px rgba(0, 0, 0, 0.36) !important;
+  transform: translateY(-2px) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .media-card .card-img-wrap {
+  border-radius: 14px !important;
+  background: rgba(0, 0, 0, 0.32) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .settings-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .stat-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .feature-hub-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .widget-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .playlist-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .community-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .sdh-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .fav-collage-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .fav-action-tile,
+html.liquid-glass.liquid-glass-ui.minimal-skin .speed-dial-card,
+html.liquid-glass.liquid-glass-ui.minimal-skin .aster-dj-hero {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.025) 36%, rgba(255, 255, 255, 0) 62%), var(--lg-glass-tile) !important;
+  -webkit-backdrop-filter: var(--lg-bf-tile) !important;
+  backdrop-filter: var(--lg-bf-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow-sm) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .speed-dial-card:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .fav-action-tile:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .feature-hub-card:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .playlist-card:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .community-card:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .sdh-card:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0.01) 70%), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .settings-section-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 36%, rgba(255, 255, 255, 0) 62%), var(--lg-glass-tile) !important;
+  -webkit-backdrop-filter: var(--lg-bf-card) !important;
+  backdrop-filter: var(--lg-bf-card) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow-sm) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #view-settings .m3-settings-item {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.05) !important;
+  -webkit-backdrop-filter: var(--lg-bf-tile) !important;
+  backdrop-filter: var(--lg-bf-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #view-settings .m3-settings-item:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin #view-settings .m3-settings-item:focus-visible {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.09) !important;
+  border-color: var(--lg-line-strong) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .aster-dj-input-box {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), var(--lg-glass-field) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* --- 5. Chip, pil, tab, dan tombol --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin .filter-chip,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dj-mood-chip,
+html.liquid-glass.liquid-glass-ui.minimal-skin .btn-speed-pill,
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-clear-btn,
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-total-badge {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 60%, rgba(255, 255, 255, 0.01)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  -webkit-backdrop-filter: var(--lg-bf-pill) !important;
+  backdrop-filter: var(--lg-bf-pill) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .filter-chip:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dj-mood-chip:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .btn-speed-pill:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-clear-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.02)), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .filter-chip.active,
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-nav-tab.active {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.16), var(--lg-glow-primary) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  font-weight: 700 !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-nav-tab {
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-nav-tab:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)) !important;
+  border-color: var(--lg-line) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-nav-tab.active:hover {
+  background: var(--lg-grad-primary-hover) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  color: var(--lg-on-primary) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn:not(.highlight):not(.active),
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn:not(.highlight):not(.active):not(.action-btn-danger) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 60%, rgba(255, 255, 255, 0.01)), rgba(255, 255, 255, 0.04) !important;
+  color: #fff !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.22) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn:not(.highlight):not(.active):hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn:not(.highlight):not(.active):not(.action-btn-danger):hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--lg-line-strong) !important;
+  transform: translateY(-1px) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn.highlight,
+html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn.active,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn.highlight,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn.active,
+html.liquid-glass.liquid-glass-ui.minimal-skin .btn-dj-go {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.16), var(--lg-glow-primary) !important;
+  font-weight: 700 !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn.highlight:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn.active:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn.highlight:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn.active:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .btn-dj-go:hover {
+  background: var(--lg-grad-primary-hover) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 0 rgba(0, 0, 0, 0.16), var(--lg-glow-primary-hover) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .card-play-overlay,
+html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-play-btn {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 20px color-mix(in srgb, var(--lg-primary) 34%, transparent), 0 8px 20px rgba(0, 0, 0, 0.3) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-card:hover .quick-pick-play-btn,
+html.liquid-glass.liquid-glass-ui.minimal-skin .media-card:hover .card-play-overlay {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 10px 26px color-mix(in srgb, var(--lg-primary) 44%, transparent), 0 10px 24px rgba(0, 0, 0, 0.34) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .close-modal-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 50% !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .close-modal-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+}
+
+
+/* --- 6. Player dock, bottom nav, dan antrean kaca --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin .player-dock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0)), var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border-color: var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 -18px 40px rgba(0, 0, 0, 0.32) !important;
+}
+@media (min-width: 1100px) {
+  html.liquid-glass.liquid-glass-ui.minimal-skin .desktop-shell > .player-dock {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0)), var(--lg-glass-strong) !important;
+    -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+    backdrop-filter: var(--lg-bf-panel) !important;
+    border: 0 !important;
+    border-top: 1px solid var(--lg-line) !important;
+    border-radius: 0 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 -18px 40px rgba(0, 0, 0, 0.32) !important;
+  }
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-cover-wrap {
+  border-radius: 14px !important;
+  background: rgba(0, 0, 0, 0.3) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.34) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .playback-buttons .icon-btn,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-right-actions .icon-btn,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-left-meta .row-action-btn {
+  border: 1px solid transparent !important;
+  border-radius: 50% !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .playback-buttons .icon-btn:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-right-actions .icon-btn:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-left-meta .row-action-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04)) !important;
+  border-color: var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .playback-buttons .icon-btn.active,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-right-actions .icon-btn.active {
+  color: color-mix(in srgb, var(--lg-primary) 62%, #ffffff) !important;
+  background: color-mix(in srgb, var(--lg-primary) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--lg-primary) 36%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .play-main-btn,
+html.liquid-glass.liquid-glass-ui.minimal-skin #btnPlay {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 50% !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 8px 20px color-mix(in srgb, var(--lg-primary) 36%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .play-main-btn:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin #btnPlay:hover {
+  background: var(--lg-grad-primary-hover) !important;
+  color: var(--lg-on-primary) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 0 rgba(0, 0, 0, 0.16), 0 10px 26px color-mix(in srgb, var(--lg-primary) 48%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .scrub-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lg-primary) 78%, #ffffff), var(--lg-primary)) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #mobileBottomNav {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0)), var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border: 0 !important;
+  border-top: 1px solid var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 -14px 34px rgba(0, 0, 0, 0.34) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .mobile-nav-btn {
+  border-radius: 16px !important;
+  border: 1px solid transparent !important;
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .mobile-nav-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)) !important;
+  border-color: var(--lg-line) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .mobile-nav-btn.active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lg-primary) 30%, transparent), color-mix(in srgb, var(--lg-primary) 14%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--lg-primary) 40%, rgba(255, 255, 255, 0.16)) !important;
+  color: color-mix(in srgb, var(--lg-primary) 55%, #ffffff) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px color-mix(in srgb, var(--lg-primary) 20%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .mobile-nav-btn.active svg {
+  stroke: color-mix(in srgb, var(--lg-primary) 55%, #ffffff) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-drawer,
+html.liquid-glass.liquid-glass-ui.minimal-skin .desktop-shell > #queueDrawer.queue-drawer {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02) 30%, rgba(255, 255, 255, 0)), var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border-left: 1px solid var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), -12px 0 36px rgba(0, 0, 0, 0.26) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-item {
+  border: 1px solid transparent !important;
+  border-radius: 14px !important;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-item:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)) !important;
+  border-color: var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-item.active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 60%, rgba(255, 255, 255, 0)), linear-gradient(100deg, color-mix(in srgb, var(--lg-primary) 26%, transparent), transparent) !important;
+  border-color: color-mix(in srgb, var(--lg-primary) 36%, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .queue-item.active .queue-item-title,
+html.liquid-glass.liquid-glass-ui.minimal-skin #queueNowTitle {
+  color: color-mix(in srgb, var(--lg-primary) 62%, #ffffff) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .track-row {
+  border-radius: 14px !important;
+  border: 1px solid transparent !important;
+  transition: background 0.16s ease, border-color 0.16s ease !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .track-row:hover {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lg-primary) 14%, transparent), rgba(255, 255, 255, 0.04)) !important;
+  border-color: var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+/* --- 7. Modal, backdrop, menu, toast kaca --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin .modal-backdrop {
+  background: radial-gradient(60% 60% at 50% 40%, rgba(10, 14, 24, 0.4), rgba(2, 4, 8, 0.72)) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+  backdrop-filter: blur(10px) saturate(140%) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal.open,
+html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal.show {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 36%, rgba(255, 255, 255, 0) 60%),
+    var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border: 1px solid var(--lg-line-strong) !important;
+  border-radius: 28px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .modal-header {
+  border-bottom: 1px solid var(--lg-line) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .modal-title {
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .top-more-menu,
+html.liquid-glass.liquid-glass-ui.minimal-skin #topMoreMenu,
+html.liquid-glass.liquid-glass-ui.minimal-skin .stage-more-menu,
+html.liquid-glass.liquid-glass-ui.minimal-skin .dock-more-menu,
+html.liquid-glass.liquid-glass-ui.minimal-skin .track-context-menu,
+html.liquid-glass.liquid-glass-ui.minimal-skin .command-palette,
+html.liquid-glass.liquid-glass-ui.minimal-skin .toast {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 36%, rgba(255, 255, 255, 0) 60%),
+    var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-card) !important;
+  backdrop-filter: var(--lg-bf-card) !important;
+  border: 1px solid var(--lg-line-strong) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin .top-more-item:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04)) !important;
+  border-radius: 12px !important;
+}
+
+/* --- 8. Gerak minimal: matikan transisi kaca --- */
+@media (prefers-reduced-motion: reduce) {
+  html.liquid-glass.liquid-glass-ui.minimal-skin .sidebar .nav-item,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .filter-chip,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .dj-mood-chip,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .queue-nav-tab,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .action-btn,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-card,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .media-card,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .queue-item,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .track-row,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .mobile-nav-btn,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .playback-buttons .icon-btn,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .dock-right-actions .icon-btn {
+    transition: none !important;
+  }
+  html.liquid-glass.liquid-glass-ui.minimal-skin .quick-pick-card:hover,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .media-card:hover,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .view-section .action-btn:hover,
+  html.liquid-glass.liquid-glass-ui.minimal-skin .pro-modal .action-btn:hover {
+    transform: none !important;
+  }
+}
+
+
+/* --- 9. Perbaikan spesifisitas: search field ber-ID #globalSearchInput (mengalahkan aturan lama) --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin #globalSearchInput,
+html.liquid-glass.liquid-glass-ui.minimal-skin #globalSearchInput:focus {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)), var(--lg-glass-field) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
+  -webkit-backdrop-filter: var(--lg-bf-pill) !important;
+  backdrop-filter: var(--lg-bf-pill) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #globalSearchInput:focus {
+  border-color: color-mix(in srgb, var(--lg-primary) 55%, rgba(255, 255, 255, 0.2)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 3px color-mix(in srgb, var(--lg-primary) 20%, transparent) !important;
+}
+
+/* --- 10. Wizard onboarding (#rushtifyOnboarding) kaca --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding.onb-overlay {
+  background: radial-gradient(60% 60% at 50% 38%, rgba(10, 14, 24, 0.42), rgba(2, 4, 8, 0.74)) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+  backdrop-filter: blur(12px) saturate(140%) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-panel {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 36%, rgba(255, 255, 255, 0) 60%),
+    var(--lg-glass-strong) !important;
+  -webkit-backdrop-filter: var(--lg-bf-panel) !important;
+  backdrop-filter: var(--lg-bf-panel) !important;
+  border: 1px solid var(--lg-line-strong) !important;
+  border-radius: 28px !important;
+  box-shadow: var(--lg-spec), var(--lg-shadow) !important;
+}
+@media (max-width: 640px) {
+  html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-panel {
+    border-radius: 26px 26px 0 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+  }
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-head {
+  border-bottom: 1px solid var(--lg-line) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-foot {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-top: 1px solid var(--lg-line) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-logo {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px color-mix(in srgb, var(--lg-primary) 34%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-close {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-close:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06)), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-dots span {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-dots span.done {
+  background: color-mix(in srgb, var(--lg-primary) 55%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-dots span.active {
+  background: var(--lg-primary) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--lg-primary) 50%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-btn-primary {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(0, 0, 0, 0.16), var(--lg-glow-primary) !important;
+  font-weight: 800 !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-btn-primary:hover {
+  background: var(--lg-grad-primary-hover) !important;
+  filter: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -2px 0 rgba(0, 0, 0, 0.16), var(--lg-glow-primary-hover) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-btn-ghost,
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-btn-quiet {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 60%, rgba(255, 255, 255, 0.01)), rgba(255, 255, 255, 0.04) !important;
+  color: #fff !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.22) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-btn-ghost:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-btn-quiet:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.02)), rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--lg-line-strong) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-input {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)), var(--lg-glass-field) !important;
+  border: 1px solid var(--lg-line) !important;
+  border-radius: 14px !important;
+  color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-input:focus {
+  border-color: color-mix(in srgb, var(--lg-primary) 55%, rgba(255, 255, 255, 0.2)) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)), var(--lg-glass-field) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 3px color-mix(in srgb, var(--lg-primary) 20%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-input-sm {
+  border-radius: 12px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-chip {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 60%, rgba(255, 255, 255, 0.01)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-genre-chip {
+  border-radius: 14px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-chip:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.02)), var(--lg-glass-tile-hover) !important;
+  border-color: var(--lg-line-strong) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-chip.is-on,
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-picked-chip {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lg-primary) 30%, transparent), color-mix(in srgb, var(--lg-primary) 14%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--lg-primary) 55%, rgba(255, 255, 255, 0.16)) !important;
+  color: color-mix(in srgb, var(--lg-primary) 45%, #ffffff) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px color-mix(in srgb, var(--lg-primary) 18%, transparent) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-chip.is-on:hover,
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-picked-chip:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lg-primary) 38%, transparent), color-mix(in srgb, var(--lg-primary) 20%, transparent)) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-chip.is-on .onb-check {
+  background: var(--lg-primary) !important;
+  border-color: var(--lg-primary) !important;
+  color: var(--lg-on-primary) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-picked {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px dashed var(--lg-line-strong) !important;
+  border-radius: 14px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-track {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid transparent !important;
+  border-radius: 14px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-track:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)) !important;
+  border-color: var(--lg-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-track-play {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), var(--lg-glass-tile) !important;
+  border: 1px solid var(--lg-line) !important;
+  color: #fff !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-track:hover .onb-track-play {
+  background: var(--lg-grad-primary) !important;
+  color: var(--lg-on-primary) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-state {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px dashed var(--lg-line-strong) !important;
+  border-radius: 16px !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-state-icon {
+  background: color-mix(in srgb, var(--lg-primary) 16%, transparent) !important;
+  color: var(--lg-primary) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-fetchbar span {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lg-primary) 70%, #000000), var(--lg-primary)) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-hero-ring.r1 {
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--lg-primary) 70%, #ffffff), color-mix(in srgb, var(--lg-primary) 76%, #000000) 72%) !important;
+  box-shadow: 0 14px 40px color-mix(in srgb, var(--lg-primary) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-hero-note.n2 {
+  color: var(--lg-primary) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-hero-note.n3 {
+  color: color-mix(in srgb, var(--lg-primary) 55%, #ffffff) !important;
+}
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-count.has,
+html.liquid-glass.liquid-glass-ui.minimal-skin #rushtifyOnboarding .onb-subhead-count {
+  color: color-mix(in srgb, var(--lg-primary) 70%, #ffffff) !important;
+}
+
+
+/* --- 11. Satu sumber aurora: sembunyikan aura cover lama (body::before) saat Liquid Glass --- */
+html.liquid-glass.liquid-glass-ui.minimal-skin body::before,
+html.liquid-glass.liquid-glass-ui.minimal-skin body::after,
+html.liquid-glass.liquid-glass-ui.minimal-skin #appAura {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  background: none !important;
+  opacity: 0 !important;
+}
+
+/* --- 12. Perbaikan tombol mode Latar Belakang Lirik (.lbg-pill) ---
+   Di <=768px aturan ".lyrics-overlay .lyrics-toolbar button" (width/height 32px,
+   padding 0, !important) mengenai juga .lbg-pill di dalam #stageMoreDropdownMenu
+   karena menu stage berada di dalam .lyrics-toolbar, sehingga label terpotong
+   ellipsis ("Gra...", "Aur...", "AM..."). Pil dikecualikan dari aturan itu dan
+   dibuat mengisi penuh kolom grid-nya (3 kolom). Ellipsis tetap dipertahankan
+   hanya sebagai jaring pengaman. */
+.lbg-pill-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+}
+.lbg-pill {
+  width: 100% !important;
+  min-width: 0 !important;
+  justify-self: stretch !important;
+}
+@media (max-width: 768px) {
+  .lyrics-overlay .lyrics-toolbar #stageMoreDropdownMenu .lbg-pill,
+  #stageMoreDropdownMenu .lbg-pill {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    padding: 6px 8px !important;
+    flex-shrink: 1 !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    white-space: nowrap !important;
+  }
+  #stageMoreDropdownMenu .lbg-pill-row {
+    gap: 6px !important;
   }
 }

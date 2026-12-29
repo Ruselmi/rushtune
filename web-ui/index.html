@@ -304,6 +304,11 @@
 
       </div>
 
+      <div class="nav-item" data-view="dj">
+        <span class="nav-item-icon" aria-hidden="true"><span class="msr" style="font-size:16px;" aria-hidden="true">&#xe1b8;</span></span>
+        <span>DJ Studio</span>
+      </div>
+
       <div class="nav-item" data-view="local">
 
         <span class="nav-item-icon" aria-hidden="true"><span class="msr" style="font-size:16px;" aria-hidden="true">&#xe019;</span></span>
@@ -333,6 +338,14 @@
         <span class="nav-item-icon"><span class="msr" style="font-size:16px;" aria-hidden="true">&#xe307;</span></span>
 
         <span>Google Cast (TV)</span>
+
+      </div>
+
+      <div class="nav-item" id="navSidebarDlna" role="button" tabindex="0" onclick="window.RushTuneDlna && window.RushTuneDlna.open()">
+
+        <span class="nav-item-icon"><span class="msr" style="font-size:16px;" aria-hidden="true">&#xe63b;</span></span>
+
+        <span>DLNA / UPnP (TV &amp; Speaker)</span>
 
       </div>
 
@@ -580,6 +593,10 @@
                 <span class="msr" style="font-size:15px;" aria-hidden="true">&#xe307;</span>
                 <span>Google Cast (TV)</span>
               </button>
+              <button type="button" class="top-more-item" role="menuitem" data-top-action="dlna" onclick="window.RushTuneDlna && window.RushTuneDlna.open()">
+                <span class="msr" style="font-size:15px;" aria-hidden="true">&#xe63b;</span>
+                <span>DLNA / UPnP (TV &amp; Speaker)</span>
+              </button>
               <button type="button" class="top-more-item" role="menuitem" data-top-action="wrapped">
                 <span class="msr" style="font-size:15px;" aria-hidden="true">&#xf09a;</span>
                 <span>Rapor Tahunan (Wrapped)</span>
@@ -724,6 +741,12 @@
               <button id="btnRunAsterDj" class="btn-dj-go">
                 <span class="msr" style="font-size:15px;" aria-hidden="true">&#xe037;</span>
                 <span>Mulai Mix</span>
+              </button>
+            </div>
+            <div class="aster-dj-studio-row">
+              <button type="button" class="aster-dj-studio-btn" onclick="window.switchView && window.switchView('dj')">
+                <span class="msr" style="font-size:15px;" aria-hidden="true">&#xe1b8;</span>
+                <span>Buka DJ Studio — Live Deck, FX Jedag Jedug &amp; Remix 2–5 Lagu</span>
               </button>
             </div>
             <div class="aster-dj-chips">
@@ -1938,8 +1961,8 @@
                   <span class="msr" style="font-size:20px;" aria-hidden="true">&#xe40a;</span>
                 </span>
                 <span class="m3-settings-text">
-                  <span class="m3-settings-title">Tampilan &amp; Material You</span>
-                  <span class="m3-settings-desc">Warna sistem Material You, nada tenang, AMOLED, gaya pemutar &amp; font</span>
+                  <span class="m3-settings-title">Tampilan &amp; Material 3 Expressive</span>
+                  <span class="m3-settings-desc">Palet Material 3 Expressive, nada tenang, AMOLED, gaya pemutar &amp; font</span>
                 </span>
                 <span class="m3-settings-chevron"><span class="msr" style="font-size:18px;" aria-hidden="true">&#xe5cc;</span></span>
               </button>
@@ -2045,13 +2068,13 @@
           <div id="sub-appearance" class="settings-subpage">
             <div class="m3-subpage-header">
               <button type="button" class="m3-back-btn" data-close-subpage aria-label="Kembali ke Pengaturan"><span class="msr" style="font-size:20px;" aria-hidden="true">&#xe5cb;</span></button>
-              <h3 class="m3-subpage-title">Tampilan &amp; Material You</h3>
+              <h3 class="m3-subpage-title">Tampilan &amp; Material 3 Expressive</h3>
             </div>
           <!-- 4b. TAMPILAN & PERSONALISASI (MATERIAL YOU THEME STUDIO) -->
           <div class="settings-section-card" id="cardAppearance">
             <div class="settings-section-title">
               <span class="msr" style="font-size:18px;" aria-hidden="true">&#xe40a;</span>
-              <span>Tampilan & Personalisasi (Material You)</span>
+              <span>Tampilan & Personalisasi (Material 3 Expressive)</span>
             </div>
             <p style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 14px;">
               Sesuaikan warna aksen, mode gelap pekat, dan kerapatan antarmuka. Semua pilihan tersimpan otomatis di perangkat Anda.
@@ -2060,8 +2083,8 @@
             
             <div class="settings-grid-row">
               <div class="settings-item-info">
-                <span class="settings-item-title">Material You (Warna Sistem / Wallpaper)</span>
-                <span class="settings-item-desc">Gunakan palet warna dinamis dari wallpaper perangkat Android 12+ (fallback tenang di perangkat lain)</span>
+                <span class="settings-item-title">Material 3 Expressive (Palet Bawaan Android 16/17+)</span>
+                <span class="settings-item-desc">Palet permukaan Material 3 Expressive statis (bukan wallpaper). Saat Warna Dinamis &amp; Aura Cover aktif, warna aksen tetap mengikuti cover lagu. Eksklusif dengan Liquid Glass</span>
               </div>
               <label class="toggle-switch">
                 <input type="checkbox" id="settingMaterialYouSystem">
@@ -2093,7 +2116,7 @@
 <div class="settings-grid-row">
               <div class="settings-item-info">
                 <span class="settings-item-title">Warna Aksen (Accent)</span>
-                <span class="settings-item-desc">Palet Material You untuk tombol, slider, progress bar, dan sorotan UI</span>
+                <span class="settings-item-desc">Palet Material 3 untuk tombol, slider, progress bar, dan sorotan UI</span>
               </div>
               <div class="accent-swatches" id="accentSwatches" role="radiogroup" aria-label="Pilih warna aksen">
                 <button type="button" class="accent-swatch" data-accent="emerald" aria-label="Emerald" title="Emerald"></button>
@@ -2955,7 +2978,7 @@
                 </div>
                 <div class="feature-hub-info">
                   <div class="feature-hub-title">Tema & Personalisasi</div>
-                  <div class="feature-hub-desc">Aksen Material You, AMOLED, mode kompak, & kurangi animasi</div>
+                  <div class="feature-hub-desc">Aksen Material 3 Expressive, AMOLED, mode kompak, & kurangi animasi</div>
                 </div>
                 <div class="feature-hub-arrow">&rarr;</div>
               </div>
@@ -3551,7 +3574,7 @@
               <div class="settings-section-title">Versi Saat Ini</div>
               <div class="settings-grid-row">
                 <div class="settings-item-info">
-                  <span class="settings-item-title" id="updaterCurrentVersionLabel">RushTune v0.4.4.4.5</span>
+                  <span class="settings-item-title" id="updaterCurrentVersionLabel">RushTune v0.4.4.4.6</span>
                   <span class="settings-item-desc" id="updaterCurrentArchLabel">Memuat informasi perangkat...</span>
                 </div>
                 <span style="font-size:12px;color:var(--md-sys-color-primary);font-weight:700;">GitHub</span>
@@ -3708,7 +3731,7 @@
               <div class="settings-section-title">Tentang RushTune</div>
               <div class="settings-grid-row">
                 <div class="settings-item-info">
-                  <span class="settings-item-title">RushTune Music v0.4.4.4.5</span>
+                  <span class="settings-item-title">RushTune Music v0.4.4.4.6</span>
                   <span class="settings-item-desc">Repositori resmi: github.com/Ruselmi/rushtune</span>
                 </div>
                 <a class="action-btn" href="https://github.com/Ruselmi/rushtune/releases" target="_blank" rel="noopener noreferrer">Buka GitHub</a>
@@ -3774,7 +3797,7 @@
           <p class="page-subheadline">Kustomisasi penuh: skema warna, font, density, animasi, & widget</p>
           <div class="themes-grid" id="themesGrid">
             <div class="theme-category">
-              <h3>Skema Warna Material You</h3>
+              <h3>Skema Warna Material 3</h3>
               <div class="color-schemes" id="colorSchemes"></div>
             </div>
             <div class="theme-category">
@@ -4032,6 +4055,11 @@
           </div>
         </section>
 
+        <!-- VIEW: DJ STUDIO (UI dibangun oleh core/dj-studio.js) -->
+        <section id="view-dj" class="view-section page-view">
+          <div id="djMount"></div>
+        </section>
+
       </div>
 
       <!-- 3. FULLSCREEN AMLL LYRICS OVERLAY -->
@@ -4091,7 +4119,6 @@
             </button>
 
             <div class="lyrics-transport" role="group" aria-label="Kontrol pemutaran lagu di lirik">
-              <button type="button" id="btnNpMinimizeDeck" class="np-minimize-btn" title="Perkecil pemutar" aria-label="Perkecil pemutar" aria-expanded="true">−</button>
 
               <div class="lyrics-bottom-track-info">
                 <img id="lyricsBottomCover" class="lyrics-bottom-cover" src="/icon-512.png" alt="Cover">
@@ -6190,6 +6217,34 @@
 
   </div>
 
+  <!-- MODAL: DLNA / UPnP CAST (TV & Speaker di jaringan lokal) -->
+  <div id="modalDlna" class="pro-modal dlna-modal" role="dialog" aria-modal="true" aria-labelledby="dlnaModalTitle">
+    <div class="modal-header">
+      <span class="modal-title" id="dlnaModalTitle">DLNA / UPnP (TV &amp; Speaker)</span>
+      <button type="button" class="close-modal-btn" aria-label="Tutup" onclick="closeModals()"><span class="msr" aria-hidden="true">&#xe5cd;</span></button>
+    </div>
+    <div class="dlna-top">
+      <div id="dlnaStatus" class="dlna-status" role="status" aria-live="polite">Tekan "Cari Ulang Perangkat" untuk mencari TV/speaker DLNA di Wi-Fi yang sama.</div>
+      <button type="button" id="dlnaRefreshBtn" class="action-btn dlna-btn">Cari Ulang Perangkat</button>
+    </div>
+    <div id="dlnaDeviceList" class="dlna-device-list" role="listbox" aria-label="Perangkat DLNA"></div>
+    <div id="dlnaControls" class="dlna-controls">
+      <button type="button" id="dlnaPlayBtn" class="action-btn dlna-btn dlna-btn-primary">Putar di Perangkat Ini</button>
+      <div class="dlna-row">
+        <button type="button" id="dlnaPauseBtn" class="action-btn dlna-btn">Jeda</button>
+        <button type="button" id="dlnaResumeBtn" class="action-btn dlna-btn">Lanjut</button>
+        <button type="button" id="dlnaStopBtn" class="action-btn dlna-btn">Stop</button>
+      </div>
+      <label class="dlna-volume" for="dlnaVolume">
+        <span class="msr" aria-hidden="true">&#xe050;</span>
+        <span>Volume</span>
+        <input type="range" id="dlnaVolume" min="0" max="100" value="40" step="1">
+        <span id="dlnaVolumeValue" class="dlna-volume-value">40%</span>
+      </label>
+    </div>
+    <div id="dlnaNow" class="dlna-now" aria-live="polite">Belum ada lagu dikirim. Pilih perangkat lalu tekan Putar di Perangkat Ini.</div>
+  </div>
+
   <!-- MODAL: DETEKSI MUSIK 5 DETIK (Tahap 4, lazy/recognition.js) -->
   <div id="modalRecognize" class="pro-modal">
     <div class="modal-header">
@@ -7423,7 +7478,9 @@
 
 <script src="core/dom-helpers.js" defer></script>
 <script src="core/rewind-story.js" defer></script>
+<script src="core/dj-studio.js" defer></script>
 <script src="core/rombak-enhancements.js" defer></script>
+<script src="core/dlna-cast.js" defer></script>
 
 </body>
  </html>

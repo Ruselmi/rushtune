@@ -18,6 +18,7 @@ mod translation;
 mod transliteration;
 mod types;
 
+mod dlna;
 mod party;
 use db::{DatabaseManager, FavoriteTrack, PlaylistTrack};
 use downloader::Downloader;
@@ -491,6 +492,8 @@ const EMBEDDED_CORE_DOM_HELPERS_JS: &str = include_str!("../web-ui/core/dom-help
 const EMBEDDED_CORE_QUICK_MENU_JS: &str = include_str!("../web-ui/core/quick-menu.js");
 const EMBEDDED_CORE_ROMBAK_JS: &str = include_str!("../web-ui/core/rombak-enhancements.js");
 const EMBEDDED_CORE_REWIND_STORY_JS: &str = include_str!("../web-ui/core/rewind-story.js");
+const EMBEDDED_CORE_DJ_STUDIO_JS: &str = include_str!("../web-ui/core/dj-studio.js");
+const EMBEDDED_CORE_DLNA_CAST_JS: &str = include_str!("../web-ui/core/dlna-cast.js");
 const EMBEDDED_LAZY_EQ_WIZARD_JS: &str = include_str!("../web-ui/lazy/eq-wizard.js");
 const EMBEDDED_LAZY_RECOGNITION_JS: &str = include_str!("../web-ui/lazy/recognition.js");
 
@@ -1524,6 +1527,68 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 }),
             )
             .await;
+        }
+
+        // --- DLNA / UPnP cast: cari MediaRenderer di LAN (SSDP) & kirim aksi SOAP ---
+        "/api/dlna/discover" => {
+            let timeout_ms = params
+                .get("timeout")
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(2500);
+            let (ip, _) = party::PartyManager::get_network_info();
+            match dlna::discover(&state.client, timeout_ms).await {
+                Ok(devices) => {
+                    send_json(
+                        socket,
+                        200,
+                        &serde_json::json!({
+                            "ok": true,
+                            "local_ip": ip,
+                            "port": 7180,
+                            "devices": devices,
+                        }),
+                    )
+                    .await
+                }
+                Err(e) => {
+                    send_json(
+                        socket,
+                        200,
+                        &serde_json::json!({ "ok": false, "error": e, "local_ip": ip, "port": 7180, "devices": [] }),
+                    )
+                    .await
+                }
+            }
+        }
+
+        "/api/dlna/action" => {
+            if method != "POST" {
+                send_json(
+                    socket,
+                    405,
+                    &serde_json::json!({ "ok": false, "error": "Gunakan POST" }),
+                )
+                .await;
+                return;
+            }
+            let req: dlna::DlnaActionRequest = match serde_json::from_str(body_str.trim()) {
+                Ok(r) => r,
+                Err(_) => {
+                    send_json(
+                        socket,
+                        400,
+                        &serde_json::json!({ "ok": false, "error": "Body JSON DLNA tidak valid" }),
+                    )
+                    .await;
+                    return;
+                }
+            };
+            match dlna::run_action(&state.client, &req).await {
+                Ok(val) => send_json(socket, 200, &val).await,
+                Err(e) => {
+                    send_json(socket, 200, &serde_json::json!({ "ok": false, "error": e })).await
+                }
+            }
         }
 
         "/api/party/create" => {
@@ -4072,6 +4137,24 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "application/javascript; charset=utf-8",
                         EMBEDDED_CORE_REWIND_STORY_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/dj-studio.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_DJ_STUDIO_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/dlna-cast.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_DLNA_CAST_JS.as_bytes(),
                     )
                     .await
                 }

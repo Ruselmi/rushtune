@@ -63,6 +63,11 @@ class MainActivity : AppCompatActivity() {
     // Permintaan izin WebView (mikrofon/kamera) yang menunggu hasil runtime permission
     private var pendingWebPermissionRequest: android.webkit.PermissionRequest? = null
     private var rootContainer: FrameLayout? = null
+
+    // Fullscreen video HTML5 (WebView memanggil onShowCustomView saat requestFullscreen)
+    private var videoFullscreenView: View? = null
+    private var videoFullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var videoFullscreenPrevOrientation: Int? = null
     private var hybridBridge: HybridBridge? = null
     private var webViewDestroyRunnable: Runnable? = null
     private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -925,6 +930,76 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (view == null) {
+                    try { callback?.onCustomViewHidden() } catch (_: Throwable) {}
+                    return
+                }
+                runOnUiThread {
+                    try {
+                        if (videoFullscreenView != null) {
+                            try { callback?.onCustomViewHidden() } catch (_: Throwable) {}
+                            return@runOnUiThread
+                        }
+                        val contentRoot = findViewById<View>(android.R.id.content) as? android.view.ViewGroup
+                        val host: android.view.ViewGroup? = contentRoot ?: rootContainer
+                        if (host == null) {
+                            try { callback?.onCustomViewHidden() } catch (_: Throwable) {}
+                            return@runOnUiThread
+                        }
+                        videoFullscreenView = view
+                        videoFullscreenCallback = callback
+                        videoFullscreenPrevOrientation = requestedOrientation
+                        view.setBackgroundColor(0xFF000000.toInt())
+                        val lp = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                        host.addView(view, lp)
+                        try { if (::webView.isInitialized) webView.visibility = View.INVISIBLE } catch (_: Throwable) {}
+                        try {
+                            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        } catch (_: Throwable) {}
+                        try {
+                            WindowCompat.setDecorFitsSystemWindows(window, false)
+                            WindowInsetsControllerCompat(window, window.decorView).apply {
+                                hide(WindowInsetsCompat.Type.systemBars())
+                                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                            }
+                        } catch (_: Throwable) {}
+                    } catch (_: Throwable) {
+                        try { callback?.onCustomViewHidden() } catch (_: Throwable) {}
+                    }
+                }
+            }
+
+            override fun onHideCustomView() {
+                exitVideoFullscreen()
+            }
+        }
+    }
+
+    // Keluar dari fullscreen video HTML5: lepas view custom, tampilkan WebView lagi,
+    // pulihkan orientasi & system bar. Dipanggil WebChromeClient.onHideCustomView dan tombol Back.
+    private fun exitVideoFullscreen() {
+        runOnUiThread {
+            val v = videoFullscreenView ?: return@runOnUiThread
+            val cb = videoFullscreenCallback
+            videoFullscreenView = null
+            videoFullscreenCallback = null
+            try { (v.parent as? android.view.ViewGroup)?.removeView(v) } catch (_: Throwable) {}
+            try { if (::webView.isInitialized) webView.visibility = View.VISIBLE } catch (_: Throwable) {}
+            try { cb?.onCustomViewHidden() } catch (_: Throwable) {}
+            val prev = videoFullscreenPrevOrientation
+            videoFullscreenPrevOrientation = null
+            try { if (prev != null) requestedOrientation = prev } catch (_: Throwable) {}
+            try {
+                WindowCompat.setDecorFitsSystemWindows(window, !isTvDevice)
+                if (!isTvDevice) {
+                    WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+                }
+            } catch (_: Throwable) {}
         }
     }
 
@@ -2799,6 +2874,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+        if (videoFullscreenView != null) {
+            try {
+                if (::webView.isInitialized) {
+                    webView.evaluateJavascript("(function(){try{if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen();return;}if(document.webkitFullscreenElement&&document.webkitExitFullscreen){document.webkitExitFullscreen();}}catch(e){}})()", null)
+                }
+            } catch (_: Throwable) {}
+            exitVideoFullscreen()
+            return
+        }
         if (!webViewAlive || !::webView.isInitialized) {
             super.onBackPressed()
             return
@@ -3183,8 +3267,8 @@ class MainActivity : AppCompatActivity() {
 
         private fun currentVersionName(): String = try {
             val pi = packageManager.getPackageInfo(packageName, 0)
-            pi.versionName ?: "0.4.4.4.5"
-        } catch (_: Exception) { "0.4.4.4.5" }
+            pi.versionName ?: "0.4.4.4.6"
+        } catch (_: Exception) { "0.4.4.4.6" }
 
         private fun currentVersionCode(): Long = try {
             val pi = packageManager.getPackageInfo(packageName, 0)

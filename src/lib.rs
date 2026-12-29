@@ -2,6 +2,7 @@ pub mod ai;
 pub mod ai_providers;
 pub mod chords;
 pub mod db;
+pub mod dlna;
 pub mod downloader;
 pub mod downloads_api;
 pub mod extras;
@@ -846,6 +847,67 @@ async fn handle_request(
             .await;
         }
 
+        // --- DLNA / UPnP cast: cari MediaRenderer di LAN (SSDP) & kirim aksi SOAP ---
+        "/api/dlna/discover" => {
+            let timeout_ms = params
+                .get("timeout")
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(2500);
+            let (ip, _) = party::PartyManager::get_network_info();
+            match dlna::discover(&state.client, timeout_ms).await {
+                Ok(devices) => {
+                    send_json(
+                        socket,
+                        200,
+                        &serde_json::json!({
+                            "ok": true,
+                            "local_ip": ip,
+                            "port": 7180,
+                            "devices": devices,
+                        }),
+                    )
+                    .await
+                }
+                Err(e) => {
+                    send_json(
+                        socket,
+                        200,
+                        &serde_json::json!({ "ok": false, "error": e, "local_ip": ip, "port": 7180, "devices": [] }),
+                    )
+                    .await
+                }
+            }
+        }
+
+        "/api/dlna/action" => {
+            if method != "POST" {
+                send_json(
+                    socket,
+                    405,
+                    &serde_json::json!({ "ok": false, "error": "Gunakan POST" }),
+                )
+                .await;
+                return;
+            }
+            let req: dlna::DlnaActionRequest = match serde_json::from_str(body_str.trim()) {
+                Ok(r) => r,
+                Err(_) => {
+                    send_json(
+                        socket,
+                        400,
+                        &serde_json::json!({ "ok": false, "error": "Body JSON DLNA tidak valid" }),
+                    )
+                    .await;
+                    return;
+                }
+            };
+            match dlna::run_action(&state.client, &req).await {
+                Ok(val) => send_json(socket, 200, &val).await,
+                Err(e) => {
+                    send_json(socket, 200, &serde_json::json!({ "ok": false, "error": e })).await
+                }
+            }
+        }
         "/api/party/create" => {
             let host = params
                 .get("host")

@@ -1641,9 +1641,12 @@ lyricsEngine.onNoLyrics = async (track) => {
         const dockEl = document.querySelector('.player-dock');
         if (dockEl) {
           dockEl.classList.remove('track-change');
-          if (!__rtPerfLiteNow) void dockEl.offsetWidth;
-          dockEl.classList.add('track-change');
-          setTimeout(() => dockEl.classList.remove('track-change'), 700);
+          // Jangan paksa reflow sinkron (offsetWidth) di jalur ganti lagu — itu yang
+          // membuat next/prev terasa berat. rAF memberi jeda satu frame agar animasi restart.
+          if (__rtPerfLiteNow) dockEl.classList.add('track-change');
+          else requestAnimationFrame(() => dockEl.classList.add('track-change'));
+          clearTimeout(dockEl._rtChangeTimer);
+          dockEl._rtChangeTimer = setTimeout(() => dockEl.classList.remove('track-change'), 700);
         }
 
         document.getElementById('dockTitle').textContent = track.title;
@@ -1695,12 +1698,14 @@ lyricsEngine.onNoLyrics = async (track) => {
           const coverWrap = coverImg && coverImg.closest('.dock-cover-wrap, .lyrics-hero-cover-wrap');
           if (!coverWrap) return;
           coverWrap.classList.remove('cover-swap');
-          if (!__rtPerfLiteNow) void coverWrap.offsetWidth; // paksa reflow hanya di perangkat kuat
-          coverWrap.classList.add('cover-swap');
+          if (__rtPerfLiteNow) coverWrap.classList.add('cover-swap');
+          else requestAnimationFrame(() => coverWrap.classList.add('cover-swap'));
         });
 
-        if (typeof applyAutoAccentFromTrack === 'function' && !__rtPerfLiteNow) {
-          setTimeout(() => { try { applyAutoAccentFromTrack(track); } catch (_) {} }, 260);
+        // Warna cover & aura tetap diperbarui di semua mode (termasuk hemat/potato):
+        // applyAutoAccentFromTrack hanya menyentuh variabel warna, bukan animasi berat.
+        if (typeof applyAutoAccentFromTrack === 'function') {
+          setTimeout(() => { try { applyAutoAccentFromTrack(track); } catch (_) {} }, __rtPerfLiteNow ? 80 : 200);
         }
 
         applyTrackThumbnail(lyricsHeroCover, track);
@@ -3413,21 +3418,6 @@ trackContextMenu.classList.add('active');
       };
       document.getElementById('btnNpQueueSmall')?.addEventListener('click', goQueue);
       document.getElementById('btnNpLyricsSmall')?.addEventListener('click', goLyrics);
-      document.getElementById('btnNpMinimizeDeck')?.addEventListener('click', () => {
-        const ov = document.getElementById('lyricsOverlay');
-        if (!ov) return;
-        // RT MINIMIZE FIX: target deck utama (yang punya transport controls), bukan transport mini header panggung
-        const deck = [...ov.querySelectorAll('.lyrics-transport')].find(d => d.querySelector('.lyrics-transport-controls'));
-        if (!deck) return;
-        const min = deck.classList.toggle('np-deck-min');
-        const btn = document.getElementById('btnNpMinimizeDeck');
-        if (btn) {
-          btn.textContent = min ? '+' : '−';
-          btn.title = min ? 'Tampilkan pemutar' : 'Perkecil pemutar';
-          btn.setAttribute('aria-label', btn.title);
-          btn.setAttribute('aria-expanded', String(!min));
-        }
-      });
     } catch (_) {}
 
     // Menu lirik auto-turun setelah 5 detik diam (animasi); sentuh/klik layar untuk memunculkan lagi
@@ -10864,26 +10854,74 @@ trackContextMenu.classList.add('active');
     const iconFsExit = document.getElementById('iconVideoFsExit');
 
     if (btnVideoFs) {
+      const syncFsIcons = (active) => {
+        if (!iconFsEnter || !iconFsExit) return;
+        iconFsEnter.classList.toggle('hidden', !!active);
+        iconFsExit.classList.toggle('hidden', !active);
+      };
+      const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+      const pseudoFsOn = () => document.body.classList.contains('video-pseudo-fs');
+      const bridgeStatusBar = (on) => {
+        try {
+          if (window.AndroidApp && typeof window.AndroidApp.hybridHideStatusBar === 'function') {
+            if (on || !document.body.classList.contains('hide-status-bar')) window.AndroidApp.hybridHideStatusBar(!!on);
+          }
+        } catch (_) {}
+      };
+      // Fallback "bioskop" berbasis CSS bila Fullscreen API tidak didukung/ditolak
+      // (mis. WebView lama): overlay dipaksa penuh layar + status bar Android disembunyikan.
+      const setPseudoFs = (on) => {
+        const overlay = document.getElementById('fullVideoOverlay');
+        if (!overlay) return;
+        document.body.classList.toggle('video-pseudo-fs', !!on);
+        overlay.classList.toggle('video-pseudo-fs', !!on);
+        syncFsIcons(on);
+        bridgeStatusBar(!!on);
+        try { if (window.screen && screen.orientation && screen.orientation.lock) screen.orientation.lock(on ? 'landscape' : 'portrait').catch(() => {}); } catch (_) {}
+        if (on) showToast('📺 Mode Bioskop Layar Penuh');
+      };
       btnVideoFs.addEventListener('click', async (e) => {
         e.stopPropagation();
         const overlay = document.getElementById('fullVideoOverlay');
         if (!overlay) return;
-        try {
-          if (!document.fullscreenElement) {
-            await overlay.requestFullscreen();
-            if (iconFsEnter && iconFsExit) {
-              iconFsEnter.classList.add('hidden');
-              iconFsExit.classList.remove('hidden');
-            }
-            showToast('📺 Mode Bioskop Layar Penuh');
-          } else {
-            await document.exitFullscreen();
-            if (iconFsEnter && iconFsExit) {
-              iconFsEnter.classList.remove('hidden');
-              iconFsExit.classList.add('hidden');
-            }
+        if (fsElement() || pseudoFsOn()) {
+          if (fsElement()) {
+            try { await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch (_) {}
           }
-        } catch (_) {}
+          if (pseudoFsOn()) setPseudoFs(false);
+          syncFsIcons(false);
+          return;
+        }
+        const req = overlay.requestFullscreen || overlay.webkitRequestFullscreen;
+        if (typeof req === 'function') {
+          try {
+            const p = req.call(overlay);
+            if (p && typeof p.then === 'function') await p;
+            syncFsIcons(true);
+            bridgeStatusBar(true);
+            showToast('📺 Mode Bioskop Layar Penuh');
+            return;
+          } catch (_) { /* lanjut ke fallback pseudo-fullscreen */ }
+        }
+        setPseudoFs(true);
+      });
+      const onFsChange = () => {
+        const active = !!fsElement() || pseudoFsOn();
+        if (!active) document.body.classList.remove('video-pseudo-fs');
+        const overlay = document.getElementById('fullVideoOverlay');
+        if (overlay) overlay.classList.toggle('video-pseudo-fs', active && !fsElement());
+        syncFsIcons(active);
+        if (!active) bridgeStatusBar(false);
+      };
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && pseudoFsOn()) {
+          document.getElementById('fullVideoOverlay')?.classList.remove('video-pseudo-fs');
+          document.body.classList.remove('video-pseudo-fs');
+          syncFsIcons(false);
+          bridgeStatusBar(false);
+        }
       });
     }
 
@@ -13798,7 +13836,7 @@ trackContextMenu.classList.add('active');
 
     }
 
-    // 12d. Tampilan & Personalisasi: Tema Material You, AMOLED, Mode Kompak
+    // 12d. Tampilan & Personalisasi: Tema Material 3 Expressive, AMOLED, Mode Kompak
     const UI_THEME_KEY = 'rushtify_ui_theme';
     const UI_ACCENT_PRESETS = {
       emerald: { label: 'Emerald', primary: '#1ed760', onPrimary: '#00381e', primaryContainer: '#00522c', onPrimaryContainer: '#83fdb5', secondary: '#a3d9b8', secondaryContainer: '#264a38', onSecondaryContainer: '#c4f1d7', tertiary: '#10b981', tertiaryContainer: '#064e3b', onTertiaryContainer: '#a7f3d0' },
@@ -13807,6 +13845,10 @@ trackContextMenu.classList.add('active');
       rose:    { label: 'Rose', primary: '#fb7185', onPrimary: '#4c0519', primaryContainer: '#881337', onPrimaryContainer: '#ffe4e6', secondary: '#fda4af', secondaryContainer: '#5b1a2a', onSecondaryContainer: '#ffe4e6', tertiary: '#f43f5e', tertiaryContainer: '#4c0519', onTertiaryContainer: '#fecdd3' },
       amber:   { label: 'Amber', primary: '#fbbf24', onPrimary: '#451a03', primaryContainer: '#92400e', onPrimaryContainer: '#fef3c7', secondary: '#fcd34d', secondaryContainer: '#5a3b0e', onSecondaryContainer: '#fef3c7', tertiary: '#f59e0b', tertiaryContainer: '#78350f', onTertiaryContainer: '#fde68a' }
     };
+
+    // Palet Material 3 Expressive (Android 16/17+): statis, bawaan aplikasi — BUKAN warna wallpaper (Material You).
+    // Nilai = skema dark baseline Material 3 (primary ungu, secondary lavender, tertiary pink).
+    const UI_M3_EXPRESSIVE_PRESET = { label: 'Material 3 Expressive', primary: '#D0BCFF', onPrimary: '#381E72', primaryContainer: '#4F378B', onPrimaryContainer: '#EADDFF', secondary: '#CCC2DC', onSecondary: '#332D41', secondaryContainer: '#4A4458', onSecondaryContainer: '#E8DEF8', tertiary: '#EFB8C8', onTertiary: '#492532', tertiaryContainer: '#633B48', onTertiaryContainer: '#FFD8E4' };
 
     // Mesin adaptif HP kentang: skor perangkat dari RAM, inti CPU, hemat-data, dan baterai rendah.
     // Hasilnya 0=normal, 1=hemat (perf-lite), 2=kentang (perf-potato: blur & animasi berat dimatikan total).
@@ -13889,29 +13931,10 @@ trackContextMenu.classList.add('active');
       try { localStorage.setItem(UI_THEME_KEY, JSON.stringify(uiThemeState)); } catch (e) {}
     }
 
-    function applyUiTheme() {
-      const dynamic = !!(uiThemeState.autoAccent && uiThemeState.dynamicPalette);
-      let sysMy = null;
-      if (uiThemeState.materialYouSystem && window.AndroidApp && typeof window.AndroidApp.getMaterialYouPalette === 'function') {
-        try {
-          const p = JSON.parse(window.AndroidApp.getMaterialYouPalette() || '{}');
-          if (p && p.primary) {
-            sysMy = { label: 'Material You', primary: p.primary, onPrimary: '#0b120e', primaryContainer: p.primaryDark || '#1f3328', onPrimaryContainer: '#e6f5ed', secondary: p.primaryStrong || p.primary, secondaryContainer: '#232c27', onSecondaryContainer: '#d5e5dc', tertiary: p.primary, tertiaryContainer: '#1a2821', onTertiaryContainer: '#d5e5dc' };
-          }
-        } catch (e) {}
-      }
-      // Pratinjau web/desktop: tanpa bridge Android, Material You memakai palet biru-ungu wallpaper khas
-      // (berbeda jelas dari aksen Emerald bawaan, jadi toggle ini selalu terlihat berubah).
-      if (!sysMy && uiThemeState.materialYouSystem) {
-        sysMy = { label: 'Material You', primary: '#a8c7fa', onPrimary: '#0a305f', primaryContainer: '#004a77', onPrimaryContainer: '#c2e7ff', secondary: '#c4c6dc', secondaryContainer: '#44474f', onSecondaryContainer: '#e2e2f9', tertiary: '#d3bcf3', tertiaryContainer: '#4b4263', onTertiaryContainer: '#e8def8' };
-      }
-      const preset = sysMy
-        ? sysMy
-        : (dynamic ? uiThemeState.dynamicPalette : (UI_ACCENT_PRESETS[uiThemeState.accent] || UI_ACCENT_PRESETS.emerald));
+    // Variabel warna aksen dari sebuah palet (dipakai bersama applyUiTheme & jalur cepat ganti lagu).
+    function paletteAccentVars(preset) {
       const rgb = colorToRgbParts(preset.primary);
-      const intensity = Math.max(0, Math.min(100, Number(uiThemeState.auraIntensity ?? 60)));
-      const rootEl = document.documentElement;
-      const vars = {
+      return {
         '--md-sys-color-primary': preset.primary,
         '--md-sys-color-on-primary': preset.onPrimary,
         '--md-sys-color-primary-container': preset.primaryContainer,
@@ -13929,14 +13952,34 @@ trackContextMenu.classList.add('active');
         '--accent-rgb': rgb.r + ', ' + rgb.g + ', ' + rgb.b,
         '--accent-soft': 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0.16)',
         '--accent-glow': 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0.42)',
-        '--accent-contrast': preset.onPrimary,
+        '--accent-contrast': preset.onPrimary
+      };
+    }
+
+    // Palet aktif: warna cover lagu (Warna Dinamis) menang atas palet statis M3 Expressive
+    // maupun aksen pilihan, supaya efek "warna mengikuti album" selalu jalan saat diaktifkan.
+    function activeUiPalette() {
+      const dynamic = !!(uiThemeState.autoAccent && uiThemeState.dynamicPalette);
+      if (dynamic) return uiThemeState.dynamicPalette;
+      if (uiThemeState.materialYouSystem) return UI_M3_EXPRESSIVE_PRESET;
+      return UI_ACCENT_PRESETS[uiThemeState.accent] || UI_ACCENT_PRESETS.emerald;
+    }
+
+    function applyUiTheme() {
+      const dynamic = !!(uiThemeState.autoAccent && uiThemeState.dynamicPalette);
+      // Material 3 Expressive (Android 16/17+): palet permukaan & aksen statis bawaan aplikasi
+      // (bukan wallpaper). Bila Warna Dinamis aktif dan palet cover sudah terbaca, warna cover menang.
+      const preset = activeUiPalette();
+      const intensity = Math.max(0, Math.min(100, Number(uiThemeState.auraIntensity ?? 60)));
+      const rootEl = document.documentElement;
+      const vars = Object.assign(paletteAccentVars(preset), {
         '--md-sys-color-background': uiThemeState.amoled ? '#000000' : '#090c10',
         '--bg-base': uiThemeState.amoled ? '#000000' : '#090c10',
         '--aura-opacity': String(0.16 + (intensity / 100) * 0.6),
         '--aura-scale': String(0.86 + (intensity / 100) * 0.3)
-      };
+      });
       Object.keys(vars).forEach(k => rootEl.style.setProperty(k, vars[k]));
-      rootEl.dataset.accent = uiThemeState.materialYouSystem ? 'material-you' : (dynamic ? 'dynamic' : uiThemeState.accent);
+      rootEl.dataset.accent = uiThemeState.materialYouSystem ? 'material3-expressive' : (dynamic ? 'dynamic' : uiThemeState.accent);
       rootEl.dataset.tone = uiThemeState.tone || 'calm';
       rootEl.classList.toggle('auto-accent-on', dynamic);
       rootEl.classList.toggle('amoled-ui', !!uiThemeState.amoled);
@@ -13950,16 +13993,11 @@ trackContextMenu.classList.add('active');
       rootEl.dataset.playerBg = uiThemeState.playerBackground || 'gradient';
       rootEl.dataset.uiFont = uiThemeState.fontStyle || 'default';
       rootEl.classList.toggle('dock-miniplayer', !!uiThemeState.miniplayerDock);
-      // Liquid Glass & Material You saling eksklusif: mengaktifkan kaca mematikan warna sistem (dan sebaliknya).
+      // Liquid Glass & Material 3 Expressive saling eksklusif: mengaktifkan kaca mematikan palet M3 Expressive (dan sebaliknya).
+      // Token permukaan Material 3 Expressive diatur di styles.css (html[data-accent='material3-expressive']);
+      // diletakkan sebelum blok AMOLED sehingga mode AMOLED tetap menang saat aktif.
       rootEl.classList.toggle('liquid-glass', !!uiThemeState.liquidGlass);
       rootEl.classList.toggle('liquid-glass-ui', !!uiThemeState.liquidGlass);
-      if (uiThemeState.materialYouSystem && !uiThemeState.liquidGlass) {
-        rootEl.style.setProperty('--md-sys-color-surface', '#11151c');
-        rootEl.style.setProperty('--md-sys-color-surface-container', '#1a2029');
-        rootEl.style.setProperty('--md-sys-color-surface-container-high', '#232b36');
-        rootEl.style.setProperty('--md-sys-color-on-surface', '#e6eef6');
-        rootEl.style.setProperty('--md-sys-color-on-surface-variant', '#a9b4c2');
-      }
       rootEl.classList.add('theme-smoothing');
       clearTimeout(uiThemeState._smoothTimer);
       uiThemeState._smoothTimer = setTimeout(() => rootEl.classList.remove('theme-smoothing'), 900);
@@ -13996,6 +14034,20 @@ trackContextMenu.classList.add('active');
       } else {
         textEl.textContent = 'Menunggu cover · warna akan mengikuti lagu yang diputar';
       }
+    }
+
+    // Jalur cepat antar-lagu: hanya perbarui variabel warna aksen, dataset, dan status.
+    // Tidak menyentuh toggle kelas (amoled/compact/perf-lite/theme-smoothing), fluidBg, atau
+    // daftar swatch — itulah yang dulu membuat next/prev lag karena dipanggil tiap ganti lagu.
+    function applyDynamicAccentFast() {
+      const dynamic = !!(uiThemeState.autoAccent && uiThemeState.dynamicPalette);
+      const preset = activeUiPalette();
+      const rootEl = document.documentElement;
+      const vars = paletteAccentVars(preset);
+      Object.keys(vars).forEach(k => rootEl.style.setProperty(k, vars[k]));
+      rootEl.dataset.accent = uiThemeState.materialYouSystem ? 'material3-expressive' : (dynamic ? 'dynamic' : uiThemeState.accent);
+      rootEl.classList.toggle('auto-accent-on', dynamic);
+      updateAutoAccentStatus();
     }
 
     function saveUiTheme(partial) {
@@ -14046,22 +14098,25 @@ trackContextMenu.classList.add('active');
     applyUiTheme();
     syncUiThemeControls();
 
-    // Material You: warna aksen mengikuti wallpaper Android 12+ (fallback palet tenang di perangkat lain).
+    // Material 3 Expressive (Android 16/17+): palet statis bawaan (pengganti Material You / warna wallpaper).
+    // ID DOM #settingMaterialYouSystem & kunci state `materialYouSystem` dipertahankan agar pengaturan lama tetap terbaca.
     const settingMaterialYouSystem = document.getElementById('settingMaterialYouSystem');
     if (settingMaterialYouSystem) settingMaterialYouSystem.addEventListener('change', (e) => {
       const on = e.target.checked;
       if (on) { uiThemeState.liquidGlass = false; if (typeof window.saveStylePrefs === 'function') window.saveStylePrefs({ liquidGlass: false }); }
       saveUiTheme({ materialYouSystem: on, liquidGlass: false });
-      showToast(on ? 'Material You aktif · warna mengikuti wallpaper' : 'Material You nonaktif · memakai warna aksen pilihanmu');
+      showToast(on ? 'Material 3 Expressive aktif · memakai palet Material 3 Expressive' : 'Material 3 Expressive nonaktif · memakai warna aksen pilihanmu');
     });
 
-    // Liquid Glass: efek kaca ala macOS. Tidak bisa bersamaan dengan Material You (saling eksklusif).
+    // Liquid Glass: efek kaca ala macOS. Tidak bisa bersamaan dengan Material 3 Expressive (saling eksklusif).
     const settingLiquidGlass = document.getElementById('settingLiquidGlass');
     if (settingLiquidGlass) settingLiquidGlass.addEventListener('change', (e) => {
       const on = e.target.checked;
-      if (on && uiThemeState.materialYouSystem) saveUiTheme({ materialYouSystem: false });
       if (typeof window.saveStylePrefs === 'function') window.saveStylePrefs({ liquidGlass: on });
-      showToast(on ? 'Liquid Glass aktif · Material You dimatikan (tidak bisa bersamaan)' : 'Liquid Glass nonaktif');
+      // Simpan juga ke state tema utama: tanpa ini applyUiTheme() berikutnya (ganti tone/aksen/AMOLED/hemat)
+      // akan mencabut kelas liquid-glass karena uiThemeState.liquidGlass masih false.
+      saveUiTheme({ liquidGlass: on, materialYouSystem: on ? false : uiThemeState.materialYouSystem });
+      showToast(on ? 'Liquid Glass aktif · Material 3 Expressive dimatikan (tidak bisa bersamaan)' : 'Liquid Glass nonaktif');
     });
 
     document.querySelectorAll('.accent-swatch').forEach(btn => {
@@ -14336,9 +14391,7 @@ trackContextMenu.classList.add('active');
     // keterbacaan teks atau menggetarkan layout.
     function playTrackPaletteWash() {
       if (uiThemeState.reduceMotion) return;
-      // Mode hemat: overlay disembunyikan CSS; jangan paksa layout (offsetWidth)
-      // dan jangan toggle class body yang memicu animasi kartu.
-      if (document.documentElement.classList.contains('perf-lite')) return;
+      const perf = document.documentElement.classList.contains('perf-lite');
       let wash = document.getElementById('trackPaletteWash');
       if (!wash) {
         wash = document.createElement('div');
@@ -14347,31 +14400,56 @@ trackContextMenu.classList.add('active');
         document.body.appendChild(wash);
       }
       wash.classList.remove('run');
-      void wash.offsetWidth;
-      wash.classList.add('run');
-      document.body.classList.add('track-shift');
       clearTimeout(uiThemeState._washTimer);
-      clearTimeout(uiThemeState._shiftTimer);
+      // Restart animasi tanpa memaksa reflow sinkron (offsetWidth) — paksa layout di sini
+      // ikut membuat klik next/prev lag. Dua rAF memberi satu frame sebelum animasi mulai.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (uiThemeState.reduceMotion) return;
+        wash.classList.add('run');
+      }));
+      // Mode hemat: hanya sapuan opacity ringan (tanpa blend mode & tanpa track-shift).
+      if (!perf) {
+        document.body.classList.add('track-shift');
+        clearTimeout(uiThemeState._shiftTimer);
+        uiThemeState._shiftTimer = setTimeout(() => document.body.classList.remove('track-shift'), 1350);
+      }
       uiThemeState._washTimer = setTimeout(() => wash.classList.remove('run'), 1700);
-      uiThemeState._shiftTimer = setTimeout(() => document.body.classList.remove('track-shift'), 1350);
+    }
+
+    function resolveAutoAccentCoverUrl(track) {
+      let thumb = '';
+      if (track) {
+        if (typeof track.thumbnail === 'string') thumb = track.thumbnail.trim();
+        else if (track.thumbnail && typeof track.thumbnail === 'object') thumb = String(track.thumbnail.url || '').trim();
+        if (!thumb && typeof track.cover === 'string') thumb = track.cover.trim();
+      }
+      if (isPlaceholderThumb(thumb)) {
+        const id = String((track && track.id) || '').trim();
+        thumb = (id.length === 11 && !id.includes(':')) ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : '';
+      }
+      if (!thumb) {
+        const dockCover = document.getElementById('dockCover');
+        const src = (dockCover && (dockCover.currentSrc || dockCover.src)) || '';
+        if (/^https?:\/\//i.test(src) || /^\/(?!\/)/.test(src)) thumb = src;
+      }
+      if (/^\/\//.test(thumb)) thumb = 'https:' + thumb;
+      return thumb;
     }
 
     function applyAutoAccentFromTrack(track) {
-      if (!uiThemeState) return;
-      const thumb = (track && (track.thumbnail || track.cover)) || '';
-      const dockCover = document.getElementById('dockCover');
-      const url = thumb || (dockCover && (dockCover.currentSrc || dockCover.src)) || '';
+      if (!uiThemeState || !uiThemeState.autoAccent) return;
+      const url = resolveAutoAccentCoverUrl(track);
       const usable = /^https?:\/\//i.test(url) || /^\/(?!\/)/.test(url);
-      if (!uiThemeState.autoAccent || !usable) {
-        if (uiThemeState.autoAccent) {
-          uiThemeState.dynamicPalette = null;
-          applyUiTheme();
-          updateAutoAccentStatus('Cover tidak tersedia · memakai warna aksen pilihanmu');
-        }
+      if (!usable) {
+        autoAccentToken++;
+        uiThemeState._autoCoverUrl = '';
+        uiThemeState.dynamicPalette = null;
+        applyDynamicAccentFast();
+        updateAutoAccentStatus('Cover tidak tersedia · memakai warna aksen pilihanmu');
         return;
       }
       if (uiThemeState._autoCoverUrl === url && uiThemeState.dynamicPalette) {
-        applyUiTheme();
+        applyDynamicAccentFast();
         return;
       }
       const token = ++autoAccentToken;
@@ -14380,13 +14458,13 @@ trackContextMenu.classList.add('active');
       extractCoverPalette(url).then((palette) => {
         if (token !== autoAccentToken || !uiThemeState.autoAccent) return;
         uiThemeState.dynamicPalette = palette;
-        applyUiTheme();
+        applyDynamicAccentFast();
         playTrackPaletteWash();
       }).catch(() => {
         if (token !== autoAccentToken) return;
         uiThemeState.dynamicPalette = null;
         uiThemeState._autoCoverUrl = '';
-        applyUiTheme();
+        applyDynamicAccentFast();
         updateAutoAccentStatus('Cover tidak dapat dibaca · memakai warna aksen pilihanmu');
       });
     }
@@ -14419,8 +14497,12 @@ trackContextMenu.classList.add('active');
     }
 
     if (uiThemeState.autoAccent) {
-      setTimeout(() => applyAutoAccentFromTrack(player.currentTrack), 600);
+      setTimeout(() => applyAutoAccentFromTrack(player.currentTrack), 300);
     }
+    // Tandai bahwa warna dinamis dikelola penuh oleh modul ini; sistem lama di player-core.js
+    // (extractM3DynamicColors) dimatikan agar tidak menimpa variabel aksen secara terpisah.
+    window.__rtAutoAccentManaged = true;
+    window.applyAutoAccentFromTrack = applyAutoAccentFromTrack;
 
     window.addEventListener('storage', (e) => {
       if (e.key !== UI_THEME_KEY) return;
@@ -14460,7 +14542,7 @@ trackContextMenu.classList.add('active');
       { id: 'chords', title: 'Mode Akor & Instrumen', sub: 'Gitar, piano, ukulele, bass, dan drum', icon: Icons.guitar(16), keywords: 'chord akor gitar piano', hint: 'Akor', run: () => document.getElementById('btnOpenChords').click() },
       { id: 'timer', title: 'Sleep Timer', sub: 'Hentikan musik otomatis setelah durasi tertentu', icon: Icons.clock(16), keywords: 'timer tidur sleep', hint: 'Timer', run: () => document.getElementById('btnOpenTimer').click() },
       { id: 'amoled', title: uiThemeState.amoled ? 'Nonaktifkan Mode AMOLED' : 'Aktifkan Mode AMOLED', sub: 'Latar hitam pekat dan hemat baterai', icon: Icons.moon(16), keywords: 'amoled gelap dark tema tema tampilan', hint: 'Tema', run: () => { saveUiTheme({ amoled: !uiThemeState.amoled }); showToast(uiThemeState.amoled ? 'Mode AMOLED aktif' : 'Mode AMOLED nonaktif'); } },
-      { id: 'accent', title: 'Ganti Warna Aksen', sub: 'Putar ke palet Material You berikutnya', icon: Icons.lightning(16), keywords: 'accent aksen warna tema tema', hint: 'Tema', run: () => { const keys = Object.keys(UI_ACCENT_PRESETS); const next = keys[(keys.indexOf(uiThemeState.accent) + 1) % keys.length]; saveUiTheme({ accent: next }); showToast('Warna aksen: ' + UI_ACCENT_PRESETS[next].label); } },
+      { id: 'accent', title: 'Ganti Warna Aksen', sub: 'Putar ke palet Material 3 berikutnya', icon: Icons.lightning(16), keywords: 'accent aksen warna tema tema', hint: 'Tema', run: () => { const keys = Object.keys(UI_ACCENT_PRESETS); const next = keys[(keys.indexOf(uiThemeState.accent) + 1) % keys.length]; saveUiTheme({ accent: next }); showToast('Warna aksen: ' + UI_ACCENT_PRESETS[next].label); } },
       { id: 'wrapped', title: 'RushTune Wrapped', sub: 'Ringkasan statistik dan lagu favoritmu', icon: Icons.charts(16), keywords: 'wrapped statistik recap', hint: 'Stats', run: () => { if (typeof openRushtifyWrapped === 'function') openRushtifyWrapped(); } },
       { id: 'party', title: 'Room Party', sub: 'Dengarkan musik bersama antar perangkat', icon: Icons.party(16), keywords: 'party room bersama', hint: '', run: () => document.getElementById('btnOpenParty').click() },
       { id: 'import', title: 'Impor Playlist', sub: 'Impor dari Spotify, M3U, atau YouTube Music', icon: Icons.plus(16), keywords: 'import impor playlist spotify m3u', hint: '', run: () => document.getElementById('btnOpenUniversalImportModal').click() },
@@ -18184,7 +18266,7 @@ trackContextMenu.classList.add('active');
         id: {
           setTitle: 'Pengaturan', setSub: 'Tenang, rapi, dan dikelompokkan berdasarkan kebutuhan Anda',
           g1: 'Personalisasi & Pemutar', g2: 'Fitur & Akun', g3: 'Sistem',
-          sApp: 'Tampilan & Material You', sPlay: 'Pemutar & Audio', sCont: 'Konten, Lirik & Bahasa',
+          sApp: 'Tampilan & Material 3 Expressive', sPlay: 'Pemutar & Audio', sCont: 'Konten, Lirik & Bahasa',
           sStud: 'Studio & Fitur Cepat', sAcc: 'Akun, Integrasi & Keamanan', sStor: 'Penyimpanan & Hemat Daya',
           sUpd: 'Pembaruan Aplikasi', sDev: 'Pengembang, Cadangan & Tentang',
           homeHead: 'Pilihan Cepat Untuk Anda', homeSub: 'Dipilih otomatis dari musik yang sering Anda dengar & sukai',
@@ -18197,7 +18279,7 @@ trackContextMenu.classList.add('active');
         en_US: {
           setTitle: 'Settings', setSub: 'Calm, organized, and grouped by what you need',
           g1: 'Personalization & Player', g2: 'Features & Account', g3: 'System',
-          sApp: 'Appearance & Material You', sPlay: 'Player & Audio', sCont: 'Content, Lyrics & Language',
+          sApp: 'Appearance & Material 3 Expressive', sPlay: 'Player & Audio', sCont: 'Content, Lyrics & Language',
           sStud: 'Studio & Quick Tools', sAcc: 'Account, Sync & Security', sStor: 'Storage & Power Saver',
           sUpd: 'App Updates', sDev: 'Developer, Backup & About',
           homeHead: 'Quick Picks For You', homeSub: 'Picked automatically from music you listen to & love',
@@ -18210,7 +18292,7 @@ trackContextMenu.classList.add('active');
         en_GB: {
           setTitle: 'Settings', setSub: 'Calm, organised, and grouped by what you need',
           g1: 'Personalisation & Player', g2: 'Features & Account', g3: 'System',
-          sApp: 'Appearance & Material You', sPlay: 'Player & Audio', sCont: 'Content, Lyrics & Language',
+          sApp: 'Appearance & Material 3 Expressive', sPlay: 'Player & Audio', sCont: 'Content, Lyrics & Language',
           sStud: 'Studio & Quick Tools', sAcc: 'Account, Sync & Security', sStor: 'Storage & Power Saver',
           sUpd: 'App Updates', sDev: 'Developer, Backup & About',
           homeHead: 'Quick Picks For You', homeSub: 'Chosen automatically from music you listen to & love',
@@ -18223,7 +18305,7 @@ trackContextMenu.classList.add('active');
         jv: {
           setTitle: 'Setelan', setSub: 'Anteng, rapi, lan dikelompokake miturut kabutuhan panjenengan',
           g1: 'Personalisasi & Pemutar', g2: 'Fitur & Akun', g3: 'Sistem',
-          sApp: 'Tampilan & Material You', sPlay: 'Pemutar & Audio', sCont: 'Konten, Lirik & Basa',
+          sApp: 'Tampilan & Material 3 Expressive', sPlay: 'Pemutar & Audio', sCont: 'Konten, Lirik & Basa',
           sStud: 'Studio & Fitur Cepet', sAcc: 'Akun, Sinkronisasi & Keamanan', sStor: 'Simpanan & Hemat Daya',
           sUpd: 'Pembaruan Aplikasi', sDev: 'Pengembang, Cadangan & Babagan',
           homeHead: 'Pilihan Cepet Kagem Panjenengan', homeSub: 'Dipilih otomatis saking tembang remenan panjenengan',
@@ -18236,7 +18318,7 @@ trackContextMenu.classList.add('active');
         ja: {
           setTitle: '設定', setSub: '落ち着いて見やすくカテゴリ別に整理されています',
           g1: '外観とプレーヤー', g2: '機能とアカウント', g3: 'システム',
-          sApp: '外観とMaterial You', sPlay: 'プレーヤーとオーディオ', sCont: 'コンテンツ・歌詞・言語',
+          sApp: '外観とMaterial 3 Expressive', sPlay: 'プレーヤーとオーディオ', sCont: 'コンテンツ・歌詞・言語',
           sStud: 'スタジオとクイック機能', sAcc: 'アカウント・連携・セキュリティ', sStor: 'ストレージと省電力',
           sUpd: 'アプリの更新', sDev: '開発者・バックアップ・情報',
           homeHead: 'おすすめピックアップ', homeSub: 'よく聴く曲やお気に入りから自動選択',
@@ -18249,7 +18331,7 @@ trackContextMenu.classList.add('active');
         ko: {
           setTitle: '설정', setSub: '깔끔하고 차분하게 기능별로 정리되었습니다',
           g1: '개인화 및 플레이어', g2: '기능 및 계정', g3: '시스템',
-          sApp: '테마 및 Material You', sPlay: '플레이어 및 오디오', sCont: '콘텐츠, 가사 및 언어',
+          sApp: '테마 및 Material 3 Expressive', sPlay: '플레이어 및 오디오', sCont: '콘텐츠, 가사 및 언어',
           sStud: '스튜디오 및 빠른 기능', sAcc: '계정, 동기화 및 보안', sStor: '저장공간 및 절전',
           sUpd: '앱 업데이트', sDev: '개발자, 백업 및 정보',
           homeHead: '나를 위한 빠른 선택', homeSub: '자주 듣는 음악과 좋아요 기반으로 추천',
@@ -18262,7 +18344,7 @@ trackContextMenu.classList.add('active');
         es: {
           setTitle: 'Ajustes', setSub: 'Diseño tranquilo y organizado por categorías',
           g1: 'Personalización y Reproductor', g2: 'Funciones y Cuenta', g3: 'Sistema',
-          sApp: 'Apariencia y Material You', sPlay: 'Reproductor y Audio', sCont: 'Contenido, Letras e Idioma',
+          sApp: 'Apariencia y Material 3 Expressive', sPlay: 'Reproductor y Audio', sCont: 'Contenido, Letras e Idioma',
           sStud: 'Estudio y Herramientas', sAcc: 'Cuenta, Sincronización y Seguridad', sStor: 'Almacenamiento y Ahorro',
           sUpd: 'Actualizaciones', sDev: 'Desarrollador, Copia y Acerca de',
           homeHead: 'Selección Rápida Para Ti', homeSub: 'Elegido automáticamente según lo que escuchas',
@@ -18275,7 +18357,7 @@ trackContextMenu.classList.add('active');
         ms: {
           setTitle: 'Tetapan', setSub: 'Tenang, kemas dan dikumpulkan mengikut keperluan anda',
           g1: 'Penyesuaian & Pemain', g2: 'Ciri & Akaun', g3: 'Sistem',
-          sApp: 'Paparan & Material You', sPlay: 'Pemain & Audio', sCont: 'Kandungan, Lirik & Bahasa',
+          sApp: 'Paparan & Material 3 Expressive', sPlay: 'Pemain & Audio', sCont: 'Kandungan, Lirik & Bahasa',
           sStud: 'Studio & Ciri Pantas', sAcc: 'Akaun, Segerak & Keselamatan', sStor: 'Storan & Jimat Kuasa',
           sUpd: 'Kemas Kini Aplikasi', sDev: 'Pembangun, Sandaran & Perihal',
           homeHead: 'Pilihan Pantas Untuk Anda', homeSub: 'Dipilih automatik daripada lagu kegemaran anda',
@@ -21594,7 +21676,7 @@ trackContextMenu.classList.add('active');
   // ===== ADVANCED THEMES & CUSTOMIZATION =====
   const ThemeManager = {
     colorSchemes: [
-      { id: 'source', name: 'Dari Cover (Material You)', preview: 'linear-gradient(135deg, #6750a4, #7c4dff, #b388ff)' },
+      { id: 'source', name: 'Dari Cover (Material 3)', preview: 'linear-gradient(135deg, #6750a4, #7c4dff, #b388ff)' },
       { id: 'monochrome', name: 'Monokrom', preview: 'linear-gradient(135deg, #1c1b1f, #323136, #49454f)' },
       { id: 'tonal', name: 'Tonal', preview: 'linear-gradient(135deg, #335e6a, #4a7c8b, #6198a6)' },
       { id: 'vibrant', name: 'Vibran', preview: 'linear-gradient(135deg, #7b3b6e, #a64d79, #c56d8c)' },

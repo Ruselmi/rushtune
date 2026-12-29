@@ -42,6 +42,15 @@
     r.classList.toggle('hide-player-thumb', !!p.hidePlayerThumb);
     r.classList.toggle('lyrics-glow-on', p.lyricsGlow !== false);
     r.dataset.lyricsAnim = p.lyricsAnim || 'fade';
+    // Opsi "Karaoke" pada Gaya Animasi Lirik (Pengaturan lama) diteruskan ke mesin
+    // lirik AMLL; opsi fade/slide/glow ditangani CSS lewat html[data-lyrics-anim].
+    try {
+      if ((p.lyricsAnim || 'fade') === 'karaoke' && window.lyricsEngine && typeof window.lyricsEngine.updateSettings === 'function') {
+        if ((window.lyricsEngine.settings && window.lyricsEngine.settings.animationStyle) !== 'karaoke') {
+          window.lyricsEngine.updateSettings({ animationStyle: 'karaoke' });
+        }
+      }
+    } catch (e) {}
     r.style.setProperty('--lyrics-align', p.lyricsAlign || 'center');
     r.style.setProperty('--lyrics-font-size', (Number(p.lyricsFontSize) || 22) + 'px');
     r.style.setProperty('--lyrics-line-height', String(Number(p.lyricsLineHeight) || 1.45));

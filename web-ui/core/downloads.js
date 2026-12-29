@@ -132,8 +132,13 @@ export function initDownloads(deps) {
         clearInterval(progressTimer);
         updateDownloadQueueUI(100);
 
-        const data = await res.json();
-        if (data.file_name) {
+        // Baca body sekali saja; server bisa membalas JSON error, HTML 404 (server
+        // statis tanpa backend Rust), atau kosong saat koneksi terputus.
+        let data = null;
+        let rawBody = '';
+        try { rawBody = await res.text(); } catch (_) {}
+        try { data = rawBody ? JSON.parse(rawBody) : null; } catch (_) { data = null; }
+        if (res.ok && data && data.file_name) {
           const lrcNotice = data.has_lyrics ? ' + Lirik .lrc tersimpan!' : '';
           const mb = ((data.file_size || 0) / (1024*1024)).toFixed(1);
           if (typeof window.rushtifyInvalidateDownloads === 'function') window.rushtifyInvalidateDownloads();
@@ -155,14 +160,20 @@ export function initDownloads(deps) {
           if (typeof window.renderFavoritesCollageHub === 'function') window.renderFavoritesCollageHub();
           downloadQueue.shift();
         } else {
-          const errDetail = data.error || 'Server tidak dapat mengekstrak stream audio YouTube.';
+          const errDetail = (data && data.error)
+            ? data.error
+            : res.status === 404
+              ? 'Layanan unduhan (/api/download) tidak tersedia di server ini — fitur unduh berjalan di aplikasi Android (mesin Rust), bukan di pratinjau web statis.'
+              : res.status >= 500
+                ? 'Mesin unduhan gagal memproses lagu (HTTP ' + res.status + '). Coba lagi beberapa saat.'
+                : 'Server tidak dapat mengekstrak stream audio YouTube (HTTP ' + res.status + ').';
           showToast(`Gagal unduh "${track.title}": ${errDetail} (Bisa dicoba lagi)`, 4000);
           console.error(`[Download Failure] "${track.title}":`, errDetail);
           downloadQueue.shift();
         }
       } catch (err) {
         clearInterval(progressTimer);
-        showToast(`Gagal unduh "${track.title}": Masalah jaringan (${err.message})`, 4000);
+        showToast(`Gagal unduh "${track.title}": ${(err && err.message) ? err.message : 'Masalah jaringan'}`, 4500);
         downloadQueue.shift();
       } finally {
         isProcessingDownloads = false;

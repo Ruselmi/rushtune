@@ -1,6 +1,6 @@
 # RushTune — Task & Daftar Animasi Mikro
 
-Versi kerja: **0.4.4.4.5** (`versionCode 19`) · basis commit `0d8f052` · rilis 0.4.4.4.4 sudah terbit, patch 0.4.4.4.5 untuk perbaikan tombol minimize deck lirik mobile.
+Versi kerja: **0.4.4.4.6** (`versionCode 20`) · basis commit `493cff4` · rilis 0.4.4.4.5 sudah terbit, patch 0.4.4.4.6 untuk bug lirik mobile/video/efek lirik/ikon menu + DJ Studio + DLNA/UPnP Cast + perbaikan warna cover/aura & lag next/prev.
 
 ## Status tugas
 
@@ -142,3 +142,35 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 - Ukuran: arm64 signed 20.686.213 B; armeabi-v7a signed 16.538.649 B; arm64 unsigned 21.519.071 B; armeabi-v7a unsigned 17.371.507 B.
 - Commit kode: `18c683f`; GitHub Release: https://github.com/Ruselmi/rushtune/releases/tag/v0.4.4.4.5 (4 aset state `uploaded`).
 - Catatan: build pertama gagal karena Gradle daemon mati mendadak; setelah daemon dibersihkan (`gradlew --stop`), build ulang sukses `BUILD SUCCESSFUL in 7m 12s`.
+
+## Bab 0.4.4.4.6 — Perbaikan bug lirik mobile/video/efek lirik/ikon menu + DJ Studio + DLNA + warna cover/aura & lag next/prev
+
+| # | Masalah | Status |
+|---|---------|--------|
+| 1 | Tombol minimize (−/+) di deck lirik mobile dihapus; baris opsi like/dislike/timer/acak/ulang/info tampil lagi di deck | ✅ Selesai — `#btnNpMinimizeDeck` dihapus dari `index.html` + handler di `app.js`; metrolist 34×34 tampil, `mlBtnQueue/Lyrics/Related` tetap none |
+| 2 | Tab Lirik tidak menampilkan lirik (poster hero besar menutupi stream) | ✅ Selesai — `#lyricsStreamViewport` 362×588 y116; hero jadi baris kompak (cover 48×48) |
+| 3 | Tombol titik-tiga header lirik tanpa ikon; menu opsi tanpa ikon | ✅ Selesai — ikon `.msr` `e5d4` 21px, menu 21 item, ikon Material Symbols di tiap aksi + tombol tutup |
+| 4 | Efek animasi lirik (Fade/Slide/Glow/Karaoke) tidak bekerja di mesin lirik baru; glow hilang karena kulit minimalis | ✅ Selesai — wiring `karaoke` di `style-prefs.js`; blok final `styles.css`; glow `text-shadow` `!important` (minimal.css) terverifikasi |
+| 5 | Video mobile: tombol fullscreen tanpa ikon/terpotong; fullscreen tidak jalan di APK | ✅ Selesai — ikon + tombol bulat 38px; `MainActivity.kt` dukung `onShowCustomView/onHideCustomView` + fallback `video-pseudo-fs` |
+| 6 | Unduhan offline error generik | ✅ Selesai — pesan spesifik di `downloads.js` |
+| 7 | Fitur ikut rilis: DJ Studio & DLNA/UPnP Cast | ✅ DJ Studio (`dj-studio.js`, view `#view-dj`); DLNA (`dlna.rs`, `dlna-cast.js`, modal) — route DLNA di-port ke `src/lib.rs` agar tersedia di APK |
+| 8 | Warna mengikuti album tidak jalan di beberapa test saat next/prev; animasi Material You mati | ✅ Selesai — `applyAutoAccentFromTrack` selalu dipanggil (tidak di-gate `perf-lite`), palet cover menang atas preset M3E statis (`activeUiPalette`), `applyDynamicAccentFast` (tanpa `applyUiTheme` penuh), sistem lama `extractM3DynamicColors` dinonaktifkan (`window.__rtAutoAccentManaged`), aura `body::before` tidak lagi tertutup `minimal.css`, wash/aura/ring versi ringan di perf-lite, fallback cover dari ID YouTube/protocol-relative |
+| 9 | Klik next/prev lag parah | ✅ Dikurangi — tanpa `void offsetWidth` (dock/cover/wash, restart animasi via rAF), tanpa `theme-smoothing` wildcard `.player-dock *`, tanpa `applyUiTheme()` penuh per lagu, `track-shift` box-shadow dilewati di Mode Hemat |
+| 10 | Tampilan Liquid Glass untuk seluruh UI (permintaan user) | ✅ Selesai (sesi paralel Freecode) — blok `LIQUID GLASS - SELURUH UI` bagian 1–11 di akhir `web-ui/styles.css`; uji headless 1440×1000 + 390×844 lolos, matriks M3E/AMOLED/perf-lite/reduce-motion/LG-off lolos |
+| 11 | Tombol opsi "Latar Belakang Lirik" (Gradien/Aurora/Gambar/AMOLED/Warna) terpotong ellipsis di menu "Opsi Tampilan Lirik" mobile | ✅ Selesai (sesi paralel Freecode) — blok `--- 12. Perbaikan tombol mode Latar Belakang Lirik` di akhir `web-ui/styles.css` (`.lbg-pill` lebar penuh + dikecualikan dari aturan tombol toolbar 32px); 6/6 pil utuh di 320/390/900/1440 px; `styles.css` 910.889 B MD5 `AC2B8630…` identik 3 lokasi |
+
+### Verifikasi v0.4.4.4.6 (headless CDP 9333, 390×844, pratinjau 8986)
+- `perfLite=true, materialYouSystem=true, autoAccent=true`: primary `rgb(73,243,144)` (statis) → `rgb(243,73,135)` (cover merah) → `rgb(74,163,243)` (cover biru); `auto-accent-on` true; status "Aura aktif · warna cover lagu ini"; wash `display:block` animasi `trackPaletteWashLite`; aura `display:block`, `filter:none`, `animationName:none`, gradien memakai `rgba(73,164,243,0.42)`; ring sampul `now-playing-ring`; `body.track-shift` tidak dipakai; panggilan sinkron 0,1–0,2 ms.
+- `perfLite=false, materialYouSystem=false, autoAccent=true`: primary mengikuti cover (merah → biru), `data-accent=dynamic`; aura `display:block`, `filter:blur(46px) saturate(1.15)`, `animationName:auraDrift`; wash `trackPaletteWash`; `body.track-shift` aktif lalu lepas setelah ~1,35 dtk.
+- `node --check` lolos (`app.js`, `player-core.js`); `cargo check --lib` lolos (hanya warning lama `search_youtube_music_with_filter`); asset sync robocopy → `assets/` & `assets/web/` MD5 identik (index.html `0BB1FA96…`, styles.css `D75BA876…`, minimal.css `0644A37D…`, player-core.js `180B9310…`, core/app.js `B4B568FB…`).
+- Catatan: HP target `59I78HNV4LIBX8HA` belum terdeteksi ADB — uji perangkat nyata belum dilakukan; backend Rust tidak berjalan di pratinjau statis 8986.
+
+### Hasil build & rilis v0.4.4.4.6
+- `librushtify.so` release dibangun ulang (dengan `pub mod dlna` + route `/api/dlna/discover` & `/api/dlna/action`): arm64-v8a 13.653.192 byte, armeabi-v7a 10.224.928 byte; keduanya sudah ada di `jniLibs` dan cocok MD5 dengan isi APK.
+- Build Gradle `:app:assembleRelease :app:assembleReleaseUnsigned`: percobaan pertama gagal (`MainActivity.kt:2877 Unresolved reference 'onHideCustomView'`) → diperbaiki dengan mengekstrak `exitVideoFullscreen()`; build kedua `BUILD SUCCESSFUL in 15m 7s`; rebuild incremental `BUILD SUCCESSFUL in 12s` setelah sesi paralel menambah perbaikan `.lbg-pill` ke `styles.css` (08:55:54).
+- `rushtune-arm64-v8a-signed-release.apk` — 20.998.633 byte — MD5 `C45554445031583A87CCBFBED8262A11` — cert SHA-256 `f53192c4…dfda8` — apksigner `Verifies`
+- `rushtune-armeabi-v7a-signed-release.apk` — 17.570.373 byte — MD5 `F7B740EED4D418B88510FD0C6BCB930D` — cert SHA-256 `f53192c4…dfda8` — apksigner `Verifies`
+- `rushtune-arm64-v8a-unsigned-releaseUnsigned.apk` — 21.831.491 byte — MD5 `88DF79BCD3E660F24CD0605340F4B405` — cert SHA-256 `e9874de4…55010b2d` — apksigner `Verifies`
+- `rushtune-armeabi-v7a-unsigned-releaseUnsigned.apk` — 18.403.231 byte — MD5 `5D4FDD79E96A464DC66E948911E576FC` — cert SHA-256 `e9874de4…55010b2d` — apksigner `Verifies`
+- Keempat APK: versionCode 20 / versionName 0.4.4.4.6, native-code sesuai ABI, asset `assets/web/*` (index.html, styles.css 910.889 B MD5 `AC2B8630…`, minimal.css, player-core.js, core/app.js, dj-studio.js, dlna-cast.js, updater.js) identik dengan `web-ui/`, `.so` identik dengan `jniLibs`.
+- Belum diuji di HP fisik (target `59I78HNV4LIBX8HA` belum terdeteksi ADB).
