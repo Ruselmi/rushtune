@@ -402,6 +402,113 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .nav button{font-size:11px;min-width:0}
 .nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 @media (prefers-reduced-motion:reduce){.phone *{animation:none!important;transition:none!important}}
+/* ===== Poles kerapian + Liquid Glass (2026-12-29) ===== */
+.screen{padding:16px 16px calc(196px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:196px}
+.dev-pad .screen,.dev-laptop .screen{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+.songmain span,.pick span,.artist{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{max-width:100%}
+.track{text-wrap:balance;overflow-wrap:break-word}
+.header{gap:8px}
+.speed button{padding:10px 4px;line-height:1.25}
+.row,.rowbtn{gap:10px}
+.row>span,.rowbtn>span{min-width:0}
+.chip{min-height:48px}
+.mini{width:44px;height:44px}
+/* Dock: judul/artis satu baris ellipsis, kontrol ringkas di HP */
+.dock{gap:9px;padding:9px 10px 9px 12px;bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+.dockcover{width:48px;height:48px}
+.dockmain b{font-size:14px;line-height:1.3}
+.dockmain span{display:block;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dockmain .dockbar{margin-top:5px}
+@media (max-width:430px){
+  .dock .mini{display:none}
+  .dock{gap:10px}
+}
+/* Bottom nav: 5 label utuh, target sentuh >=48 */
+.bottomnav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));height:66px;padding:6px 4px;gap:2px}
+.bottomnav button{flex:1 1 0;min-width:0;min-height:52px;padding:4px 1px;font-size:10px;letter-spacing:-.02em;line-height:1.15;gap:3px}
+.bottomnav button.sel{flex:1.12 1 0}
+.bottomnav button span{display:block;max-width:100%;white-space:nowrap;overflow:visible}
+.bottomnav button svg{width:20px;height:20px}
+@media (max-width:340px){
+  .bottomnav button{font-size:9.5px}
+  .screen{padding-left:12px;padding-right:12px}
+  h1{font-size:28px}
+}
+/* Pemutar muat di layar pendek: toolbar tidak tertutup nav */
+@media (max-height:880px){
+  .cover{width:min(204px,60vw);height:min(204px,60vw)}
+  .coverwrap{margin:12px 0 4px}
+  .track{font-size:21px;margin:10px 0 2px}
+  .actions{margin-top:11px}
+  .tabs{margin:12px 0 6px}
+  .controls{margin-top:8px}
+  .play{width:68px;height:68px}
+  .toolbar{margin-top:11px}
+}
+.cover img.art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.cover.has-art .disc{display:none}
+.cover .eq{background:rgba(5,10,16,.45);padding:6px 8px;border-radius:14px;right:16px;bottom:16px;backdrop-filter:blur(8px)}
+.perf .cover .eq{backdrop-filter:none}
+.times{font-variant-numeric:tabular-nums}
+/* ===== Liquid Glass ditingkatkan ===== */
+.phone.glass{
+  --surface:rgba(255,255,255,.10);--surface2:rgba(255,255,255,.15);--high:rgba(255,255,255,.20);
+  --ink:#f5f9fd;--muted:#d3e2ef;--line:rgba(255,255,255,.26);
+  background:
+    radial-gradient(560px 380px at 8% -4%,rgba(56,189,248,.50),transparent 62%),
+    radial-gradient(520px 420px at 96% 18%,rgba(167,139,250,.48),transparent 62%),
+    radial-gradient(620px 460px at 50% 112%,color-mix(in srgb,var(--aura) 58%,transparent),transparent 64%),
+    linear-gradient(165deg,#0d1622,#081019 55%,#0a1220);
+}
+.phone.glass .auraorb{width:420px;height:420px;filter:blur(26px);opacity:.85}
+.glass .card,.glass .dock,.glass .bottomnav,.glass .sheet,.glass .drawerpanel,
+.glass .iconbtn,.glass .searchbar,.glass .chip,.glass .tabs button,
+.glass .toolbar button,.glass .speed button,.glass .bubble.ai{
+  background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.06) 42%,rgba(255,255,255,.11) 78%,rgba(255,255,255,.05));
+  border:1px solid rgba(255,255,255,.30);
+  backdrop-filter:blur(22px) saturate(1.85) brightness(1.07);
+  -webkit-backdrop-filter:blur(22px) saturate(1.85) brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(255,255,255,.10),
+    inset 1px 0 0 rgba(255,255,255,.16),
+    inset -1px 0 0 rgba(255,255,255,.08),
+    0 14px 34px rgba(2,8,16,.34);
+}
+.glass .card,.glass .sheet,.glass .drawerpanel{background:linear-gradient(150deg,rgba(255,255,255,.15),rgba(18,30,44,.42) 46%,rgba(255,255,255,.08))}
+.glass .dock,.glass .bottomnav{background:linear-gradient(135deg,rgba(255,255,255,.20),rgba(12,22,36,.80) 48%,rgba(255,255,255,.10))}
+.glass .card{position:relative}
+.glass .card::after,.glass .dock::after,.glass .bottomnav::after,.glass .sheet::after,.glass .drawerpanel::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(240px 130px at var(--mx,18%) var(--my,-10%),rgba(255,255,255,.30),transparent 62%),
+    linear-gradient(115deg,rgba(255,255,255,.20),transparent 38%,transparent 72%,rgba(255,255,255,.10));
+  mix-blend-mode:screen;
+}
+.glass .bottomnav button.sel{background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.16));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.glass .tabs button.sel,.glass .chip.sel{background:var(--accent);color:#10131a;backdrop-filter:none;-webkit-backdrop-filter:none}
+.song{gap:8px}.song .mini{width:40px;height:40px}
+.glass .playerhead .iconbtn,.glass .actions .iconbtn{backdrop-filter:blur(18px) saturate(1.7)}
+.glass .cover{box-shadow:0 26px 52px rgba(2,8,16,.48),inset 0 1px 0 rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.34)}
+.glass .song.active{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05));backdrop-filter:blur(14px) saturate(1.5)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .glass .card,.glass .dock,.glass .bottomnav,.glass .sheet,.glass .drawerpanel,
+  .glass .iconbtn,.glass .searchbar,.glass .chip,.glass .tabs button,.glass .toolbar button{
+    background:rgba(22,34,48,.94);border-color:rgba(255,255,255,.34)}
+}
+/* Mode Hemat / Kurangi Animasi: glass mati total */
+.perf .card,.perf .dock,.perf .bottomnav,.perf .sheet,.perf .drawerpanel,.perf .iconbtn,
+.perf .searchbar,.perf .chip,.perf .tabs button,.perf .toolbar button,.perf .speed button,
+.reduce .card,.reduce .dock,.reduce .bottomnav,.reduce .sheet,.reduce .drawerpanel{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.perf .card::after,.perf .dock::after,.perf .bottomnav::after,.perf .sheet::after,.perf .drawerpanel::after{display:none}
+.glass.perf .card,.glass.perf .dock,.glass.perf .bottomnav,.glass.perf .sheet,
+.glass.perf .iconbtn,.glass.perf .searchbar,.glass.perf .chip{background:#141e29}
+@media (prefers-reduced-motion:reduce){
+  .glass .card,.glass .dock,.glass .bottomnav,.glass .sheet,.glass .drawerpanel{backdrop-filter:blur(10px) saturate(1.3)}
+}
+
 </style>
 </head>
 <body>
@@ -822,7 +929,7 @@ function viewPlayer(){
    '<button data-action="tab" data-v="'+v+'" class="'+(state.tab===v?'sel':'')+'">'+l+'</button>').join("")+'</div>'
  +tabBody
  +'<input id="seek" type="range" min="0" max="'+s.dur+'" value="'+state.progress+'" style="--p:'+(state.progress/s.dur*100)+'%" aria-label="Posisi lagu">'
- +'<div class="times"><span id="cur">'+fmt(state.progress)+'</span><span>'+fmt(s.dur)+'</span></div>'
+ +'<div class="times"><span id="cur">'+fmt(state.progress)+'</span><span id="durTotal">'+fmt(s.dur)+'</span></div>'
  +'<div class="controls">'
  +'<button class="iconbtn" data-action="shuffle" aria-label="Acak" style="'+(state.shuffle?'background:var(--pc);color:var(--opc)':'')+'">'+icon("shuffle")+'</button>'
  +'<button class="iconbtn" data-action="prev" aria-label="Sebelumnya">'+icon("prev",26)+'</button>'
@@ -1159,7 +1266,7 @@ function render(animate){
   +'<button class="dockplay" data-action="play-toggle" aria-label="Putar atau jeda">'+icon(state.playing?"pause":"play",24)+'</button>'
   +'<button class="mini" data-action="next" aria-label="Berikutnya">'+icon("next")+'</button>';
  $("bottomNav").innerHTML=navItems.map(([v,ic,label])=>
-  '<button data-action="nav" data-v="'+v+'" class="'+(state.view===v||(v==="settings"&&(state.view==="appearance"||state.view==="settingPage"))||(v==="collection"&&state.view==="playlist")?'sel':'')+'">'+icon(ic,19)+label+'</button>').join("");
+  '<button data-action="nav" data-v="'+v+'" class="'+(state.view===v||(v==="settings"&&(state.view==="appearance"||state.view==="settingPage"))||(v==="collection"&&state.view==="playlist")?'sel':'')+'">'+icon(ic,19)+'<span>'+label+'</span></button>').join("");
  $("pipHost").innerHTML=(state.pip&&state.device==="laptop")
   ?'<div class="pip"><div class="nowcover" style="background:'+song.g+'">'+icon("disc",48)+'</div>'
    +'<b>'+esc(song.title)+'</b><p class="sub" style="margin:2px 0 10px">'+esc(song.artist)+' · PiP</p>'
@@ -1685,7 +1792,7 @@ function normTrack(t,old){
     artist:t.artist||t.channel||t.uploader||(old&&old.artist)||"",
     album:t.album||(old&&old.album)||"",
     dur:parseDur(t.duration_sec||t.durationSec||t.duration||t.length)||(old&&old.dur)||0,
-    thumb:t.thumbnail||t.thumb||t.cover||t.image||(old&&old.thumb)||"",
+    thumb:String(t.thumbnail||t.thumb||t.cover||t.image||(old&&old.thumb)||"").replace(/=w\d+-h\d+/,"=w720-h720"),
     file:t.file_name||t.fileName||(old&&old.file)||"",
     color:gr.color,g:gr.g,
     lyrics:(old&&old.lyrics)||[]
@@ -1893,6 +2000,7 @@ function updateProgressUI(){
   if(seek){seek.max=s.dur||seek.max;seek.value=state.progress;
     seek.style.setProperty("--p",(s.dur?state.progress/s.dur*100:0)+"%");}
   if(cur)cur.textContent=fmt(state.progress);
+  const dt=$("durTotal");if(dt&&s.dur)dt.textContent=fmt(s.dur);
   const bar=document.querySelector(".dockbar i");
   if(bar)bar.style.width=(s.dur?state.progress/s.dur*100:0)+"%";
   const lines=document.querySelectorAll(".lyrics p[data-t]");
@@ -2246,8 +2354,8 @@ function viewPlayer(){
   }
   return '<div class="playerhead"><button class="iconbtn" data-action="nav" data-v="home" aria-label="Kembali">'+icon("chevLeft")+'</button>'
   +'<b>Sedang Diputar</b><button class="iconbtn" data-action="options" data-v="'+state.index+'" aria-label="Opsi lagu">'+icon("dots")+'</button></div>'
-  +'<div class="coverwrap"><div class="cover" id="cover" style="background:'+s.g+'" title="Geser untuk ganti lagu">'
-  +(s.thumb?'<img src="'+esc(s.thumb)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit" onerror="this.remove()">':"")
+  +'<div class="coverwrap"><div class="cover'+(s.thumb?' has-art':'')+'" id="cover" style="background:'+s.g+'" title="Geser untuk ganti lagu">'
+  +(s.thumb?'<img class="art" src="'+esc(s.thumb)+'" alt="" onerror="this.remove();this.parentNode.classList.remove(\'has-art\')">':"")
   +'<div class="disc"></div><div class="eq"><i></i><i></i><i></i><i></i></div></div></div>'
   +'<p class="track">'+esc(s.title)+'</p><p class="artist">'+esc(s.artist)+(s.album?' · '+esc(s.album):"")+'</p>'
   +'<span class="sleepchip'+(state.sleep?' show':'')+'" id="sleepChip">'+icon("moon",15)+'Timer tidur: '+state.sleep+' menit</span>'
@@ -2261,7 +2369,7 @@ function viewPlayer(){
     '<button data-action="tab" data-v="'+v+'" class="'+(state.tab===v?'sel':'')+'">'+l+'</button>').join("")+'</div>'
   +tabBody
   +'<input id="seek" type="range" min="0" max="'+(s.dur||0)+'" value="'+state.progress+'" style="--p:'+(s.dur?state.progress/s.dur*100:0)+'%" aria-label="Posisi lagu">'
-  +'<div class="times"><span id="cur">'+fmt(state.progress)+'</span><span>'+fmt(s.dur||0)+'</span></div>'
+  +'<div class="times"><span id="cur">'+fmt(state.progress)+'</span><span id="durTotal">'+fmt(s.dur||0)+'</span></div>'
   +'<div class="controls">'
   +'<button class="iconbtn" data-action="shuffle" aria-label="Acak" style="'+(state.shuffle?'background:var(--pc);color:var(--opc)':'')+'">'+icon("shuffle")+'</button>'
   +'<button class="iconbtn" data-action="prev" aria-label="Sebelumnya">'+icon("prev",26)+'</button>'
@@ -2919,6 +3027,12 @@ if(_phoneEl)_phoneEl.addEventListener("input",e=>{
 });
 loadOldSettings();
 state={...state,device:autoDevice(),playing:false,progress:0,view:"home",drawer:false,sheet:null};
+(function(){let raf=0;document.addEventListener("pointermove",e=>{
+  const ph=$("phone");if(!ph||!ph.classList.contains("glass")||ph.classList.contains("perf")||ph.classList.contains("reduce"))return;
+  if(raf)return;raf=requestAnimationFrame(()=>{raf=0;
+    ph.style.setProperty("--mx",(e.clientX/Math.max(innerWidth,1)*100)+"%");
+    ph.style.setProperty("--my",(e.clientY/Math.max(innerHeight,1)*100)+"%");});
+},{passive:true});})();
 render(true);
 showSplash();
 loadHome();
