@@ -18,6 +18,38 @@ function setStatus(text) {
   if (el) el.textContent = text;
 }
 
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    try {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const s = String(fr.result || '');
+        const comma = s.indexOf(',');
+        resolve(comma >= 0 ? s.slice(comma + 1) : s);
+      };
+      fr.onerror = () => reject(fr.error || new Error('Gagal membaca rekaman'));
+      fr.readAsDataURL(blob);
+    } catch (e) { reject(e); }
+  });
+}
+
+// Bridge Android meminta izin runtime secara asinkron. Sebelumnya bila izin belum
+// diberikan, fungsi langsung berhenti dan pengguna harus menekan tombol dua kali.
+// Sekarang tunggu sebentar sampai dialog izin dijawab (maks ~20 dtk).
+async function ensureMicPermission() {
+  const bridge = window.AndroidApp;
+  if (!bridge || typeof bridge.requestMicPermission !== 'function') return true;
+  let granted = false;
+  try { granted = !!bridge.requestMicPermission(); } catch (_) { return true; }
+  if (granted) return true;
+  setStatus('Menunggu izin mikrofon… ketuk "Izinkan" pada dialog yang muncul.');
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    try { if (bridge.requestMicPermission()) return true; } catch (_) { return true; }
+  }
+  return false;
+}
+
 function renderHistory() {
   const listEl = document.getElementById('recognitionHistoryList');
   if (!listEl) return;
@@ -140,9 +172,9 @@ async function recordAndRecognize(mode) {
       await new Promise(r => setTimeout(r, 300));
     }
     if (window.AndroidApp && typeof window.AndroidApp.requestMicPermission === 'function') {
-      const granted = window.AndroidApp.requestMicPermission();
+      const granted = await ensureMicPermission();
       if (!granted) {
-        setStatus('Izinkan akses mikrofon terlebih dahulu, lalu tekan tombol lagi.');
+        setStatus('Izin mikrofon belum diberikan. Aktifkan izin mikrofon untuk RushTune di Pengaturan Android, lalu coba lagi.');
         return;
       }
     }
@@ -199,22 +231,61 @@ async function recordAndRecognize(mode) {
         const mime = _recorder.mimeType || 'audio/webm';
         const ext = mime.includes('mp4') ? 'm4a' : (mime.includes('ogg') ? 'ogg' : 'webm');
         const blob = new Blob(chunks, { type: mime });
-        const form = new FormData();
-        form.append('file', blob, (mode === 'hum' ? 'hum.' : 'fingerprint.') + ext);
-        form.append('api_token', token);
-        if (mode === 'hum') form.append('return', 'accurate');
-        const res = await fetch('https://api.audd.io/', { method: 'POST', body: form });
-        if (!res.ok) throw new Error('HTTP ' + res.status + ' dari AudD');
-        const data = await res.json();
-        if (data && data.status === 'error') {
-          const errMsg = (data.error && data.error.error_message) || 'Limit token demo AudD tercapai.';
-          setStatus('AudD: ' + errMsg + ' (masukkan token AudD gratis atau pakai Cari Suara/Lirik).');
+        const filename = (mode === 'hum' ? 'hum.' : 'fingerprint.') + ext;
+        let data = null;
+        let backendDown = false;
+        try {
+          // Jalur utama: backend lokal RushTune (/api/recognize) yang meneruskan ke AudD.
+          // Panggilan langsung ke api.audd.io dari halaman diblokir CORS di WebView Android.
+          const audio_base64 = await blobToBase64(blob);
+          const res = await fetch('/api/recognize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audio_base64, mime, filename, mode, token })
+          });
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (res.status === 404 || res.status === 405 || res.status === 501 || !ct.includes('json')) {
+            backendDown = true;
+          } else {
+            data = await res.json();
+          }
+        } catch (_) {
+          backendDown = true;
+        }
+        if (backendDown) {
+          // Pratinjau statis tanpa backend: coba langsung ke AudD (bisa berhasil bila CORS diizinkan).
+          try {
+            const form = new FormData();
+            form.append('file', blob, filename);
+            form.append('api_token', token);
+            form.append('return', 'apple_music,spotify');
+            const res = await fetch('https://api.audd.io/', { method: 'POST', body: form });
+            if (!res.ok) throw new Error('HTTP ' + res.status + ' dari AudD');
+            const raw = await res.json();
+            if (raw && raw.status === 'error') {
+              const errObj = raw.error || {};
+              data = { ok: false, error: errObj.error_message || 'Layanan deteksi menolak permintaan.', error_code: String(errObj.error_code || ''), needs_token: true, using_demo_token: token === 'test' };
+            } else {
+              data = { ok: true, result: raw ? raw.result : null, using_demo_token: token === 'test' };
+            }
+          } catch (e) {
+            setStatus('Layanan Kenali Musik hanya tersedia di aplikasi RushTune (APK/desktop) — backend lokal tidak berjalan di pratinjau statis.');
+            renderResult(null, mode);
+            return;
+          }
+        }
+        if (data && data.ok === false) {
+          const errMsg = data.error || 'Layanan deteksi menolak permintaan.';
+          const hint = data.using_demo_token
+            ? ' Token demo AudD hanya untuk uji coba — masukkan token AudD gratis di kolom Token AudD, atau pakai Cari Suara/Lirik.'
+            : (data.needs_token ? ' Periksa token AudD Anda.' : '');
+          setStatus('AudD: ' + errMsg + hint);
           renderResult(null, mode);
         } else if (data && data.result) {
           setStatus('Berhasil dikenali.');
           renderResult(data.result, mode);
         } else {
-          setStatus('Tidak dikenali.');
+          setStatus(data && data.using_demo_token ? 'Tidak dikenali · token demo AudD sangat terbatas. Masukkan token AudD gratis untuk hasil lebih akurat.' : 'Tidak dikenali.');
           renderResult(null, mode);
         }
       } catch (e) {

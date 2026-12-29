@@ -1,6 +1,6 @@
 # RushTune — Task & Daftar Animasi Mikro
 
-Versi kerja: **0.4.4.4.6** (`versionCode 20`) · basis commit `493cff4` · rilis 0.4.4.4.5 sudah terbit, patch 0.4.4.4.6 untuk bug lirik mobile/video/efek lirik/ikon menu + DJ Studio + DLNA/UPnP Cast + perbaikan warna cover/aura & lag next/prev.
+Versi kerja: **0.4.4.4.7** (`versionCode 21`) · basis rilis 0.4.4.4.6 (`6db72ba`) · patch 0.4.4.4.7: Material You/M3 Expressive lebih nyata + swipe atas/bawah semua panel + perbaikan Kenali Musik (backend `/api/recognize`)
 
 ## Status tugas
 
@@ -175,3 +175,43 @@ Versi **0.4.4.4.4** (`versionCode 18`) · basis commit `4d35b96`.
 - `rushtune-armeabi-v7a-unsigned-releaseUnsigned.apk` — 18.403.231 byte — MD5 `5D4FDD79E96A464DC66E948911E576FC` — cert SHA-256 `e9874de4…55010b2d` — apksigner `Verifies`
 - Keempat APK: versionCode 20 / versionName 0.4.4.4.6, native-code sesuai ABI, asset `assets/web/*` (index.html, styles.css 910.889 B MD5 `AC2B8630…`, minimal.css, player-core.js, core/app.js, dj-studio.js, dlna-cast.js, updater.js) identik dengan `web-ui/`, `.so` identik dengan `jniLibs`.
 - Belum diuji di HP fisik (target `59I78HNV4LIBX8HA` belum terdeteksi ADB).
+
+---
+
+## Bab 0.4.4.4.7 — Material You/M3 Expressive lebih nyata + swipe atas/bawah semua panel + perbaikan Kenali Musik
+
+Versi **0.4.4.4.7** (`versionCode 21`).
+
+| # | Permintaan / Masalah | Status |
+|---|----------------------|--------|
+| 1 | Kenali Musik tidak jalan (tombol ditekan tidak ada hasil) | ✅ Selesai — `fetch('https://api.audd.io/')` dari halaman diblokir CORS di WebView; kini lewat route backend baru `POST /api/recognize` (`src/recognize.rs`, dipakai `src/lib.rs` & `src/main.rs`) yang menyusun multipart dan meneruskan ke AudD. Frontend (`web-ui/lazy/recognition.js`) mengirim base64, menunggu dialog izin mikrofon Android (polling `requestMicPermission` maks 20 dtk), fallback langsung ke AudD bila backend tidak ada (pratinjau statis), dan pesan spesifik saat token demo habis. |
+| 2 | Gestur swipe atas/bawah untuk buka-tutup semua panel/sheet | ✅ Selesai — `web-ui/core/swipe-sheets.js` (baru): swipe turun menutup `.pro-modal`, `#lyricsOverlay`, `#queueDrawer`, `#stageMoreDropdownMenu`, `#lyricsStageQueuePanel`, `#lyricsRelatedPanel` (drag mengikuti jari via properti `translate`, spring-back, animasi keluar, cegah klik hantu, guard scroll & swipe sampul horizontal); swipe naik di `#mobileBottomNav` membuka Now Playing. Handle visual di lirik (`#rtLyricsGrabHandle`), modal & antrean (`:before`). |
+| 3 | Material You & Material 3 Expressive lebih terasa (animasi & efek nyata) | ✅ Selesai — `paletteAccentVars` (`core/app.js`) menambah variabel turunan (rgb sekunder/tersier, `--m3e-gradient`, glow, state layer); blok CSS baru `MATERIAL YOU + MATERIAL 3 EXPRESSIVE — LIVING LAYER` di akhir `web-ui/styles.css`: sapuan ganti lagu 3 nada, progress gradasi 3 warna + glow, tab aktif bottom nav mengikuti aksen, item antrean aktif bergradasi, ripple/state layer + tekan pegas, isi modal & item antrean masuk bergiliran, permukaan tonal + glow dock/modal, transisi warna saat tema berganti. Animasi dimatikan di `perf-lite`/`perf-potato`/`reduce-motion`; warna & sapuan cover tetap jalan di `perf-lite`. |
+| 4 | Verifikasi headless CDP 9333 (390×844, pratinjau 8986) | ✅ Lolos — variabel `--accent-secondary-rgb`/`--accent-tertiary-rgb`/`--m3e-gradient` terisi; swipe turun menutup lirik, modal (manual lirik & Kenali Musik), antrean, menu ⋮ panggung; swipe naik lirik tidak menutup; swipe naik `#mobileBottomNav` membuka lirik; ripple `::after` & handle terbaca; `perf-lite`: animasi isi modal `none` sedangkan sapuan warna & warna tab aktif tetap aksen. |
+| 5 | Uji di HP fisik via ADB | ⏳ HP `59I78HNV4LIBX8HA` belum terdeteksi ADB; panggilan AudD nyata dari APK belum diuji |
+
+### Berkas yang diubah (bab 0.4.4.4.7)
+- `src/recognize.rs` (baru) — klien AudD sisi server (multipart manual, batas 2 MB, timeout 25 dtk, token demo fallback, 3 unit test).
+- `src/lib.rs`, `src/main.rs` — `pub mod recognize;` + route `/api/recognize`; `main.rs` juga meng-embed `core/swipe-sheets.js`.
+- `web-ui/lazy/recognition.js` — kirim ke `/api/recognize`, tunggu izin mikrofon, fallback & pesan error spesifik.
+- `web-ui/core/swipe-sheets.js` (baru) — gestur swipe panel/sheet.
+- `web-ui/core/app.js` — `paletteAccentVars` dengan variabel turunan Material You.
+- `web-ui/styles.css` — blok `MATERIAL YOU + MATERIAL 3 EXPRESSIVE — LIVING LAYER` + gaya handle swipe.
+- `web-ui/index.html` — `<script src="core/swipe-sheets.js" defer>` + label versi 0.4.4.4.7.
+- `android-app/app/build.gradle.kts`, `android-app/app/src/main/java/com/aster/music/MainActivity.kt`, `web-ui/core/updater.js` — versi 0.4.4.4.7 / versionCode 21.
+- Assets `android-app/app/src/main/assets/` & `assets/web/` disinkronkan (MD5 identik 3 lokasi).
+
+### Catatan teknis
+- `.pro-modal` memakai `transform: translate(-50%, -50%)`; drag swipe memakai properti CSS `translate` terpisah sehingga posisi tengah modal tidak rusak. Animasi keluar lirik/antrean menunggu animasi tutup bawaannya (`exitMs` 250/340 ms) sebelum membersihkan gaya inline agar tidak melompat.
+- Klik yang dipicu kode saat menutup sheet (tombol tutup antrean, tombol lirik dock) memakai `withBypass` agar tidak ikut diblokir penekan klik-hantu setelah drag.
+- Menggeser ke atas pada lirik tidak menutup overlay; guard scroll mencegah overlay tertutup saat stream lirik sedang di-scroll.
+
+### Hasil build & rilis v0.4.4.4.7
+- `librushtify.so` release dibangun ulang dengan `pub mod recognize` + route `/api/recognize` (skrip `rt_build_so.cmd`, log `rt_so_build.log`): arm64-v8a 13.681.624 byte MD5 `665B105635E383386CAB35C0B5A2EC7B`, armeabi-v7a 9.527.188 byte MD5 `E61FAD22C2CF2A6C7DCFB8A6EC281B7B`; keduanya ada di `jniLibs` dan cocok MD5 dengan target cargo.
+- `cargo test --lib recognize` 3/3 lolos; `cargo check --lib --bin rushtune --tests` lolos.
+- Build Gradle `:app:assembleRelease :app:assembleReleaseUnsigned` (skrip `rt_build_apks.cmd`, log `gradle_release_4444.log`): `BUILD SUCCESSFUL in 4m 21s` (86 actionable tasks: 40 executed, 46 up-to-date), `EXIT=0`.
+- Verifikasi APK (`verify_4447.ps1` + `chk447.py`): keempat APK `versionCode='21' versionName='0.4.4.4.7'`, native-code sesuai ABI, apksigner `Verifies`, assets di dalam APK (`index.html`, `styles.css`, `minimal.css`, `player-core.js`, `core/app.js`, `core/swipe-sheets.js`, `core/dj-studio.js`, `core/dlna-cast.js`, `core/updater.js`, `lazy/recognition.js`) cocok MD5 dengan `web-ui/`, dan `lib/<abi>/librushtify.so` cocok MD5 dengan `jniLibs`.
+  - `rushtune-arm64-v8a-signed-release.apk` — 21.041.379 byte — MD5 `F3881839FB889490B1201AD46FBCD00E` — cert SHA-256 `f53192c4…dfda8` — `Verifies`
+  - `rushtune-armeabi-v7a-signed-release.apk` — 16.886.947 byte — MD5 `A733F7964764938CF52E12CB3A19F3C2` — cert SHA-256 `f53192c4…dfda8` — `Verifies`
+  - `rushtune-arm64-v8a-unsigned-releaseUnsigned.apk` — 21.874.237 byte — MD5 `6295B995FCD77837C82501C2ADDD1F37` — cert SHA-256 `e9874de4…55010b2d` — `Verifies`
+  - `rushtune-armeabi-v7a-unsigned-releaseUnsigned.apk` — 17.719.805 byte — MD5 `329F6D176450F9D5F5476399CD42F762` — cert SHA-256 `e9874de4…55010b2d` — `Verifies`

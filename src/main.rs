@@ -20,6 +20,7 @@ mod types;
 
 mod dlna;
 mod party;
+mod recognize;
 use db::{DatabaseManager, FavoriteTrack, PlaylistTrack};
 use downloader::Downloader;
 use innertube::{
@@ -494,6 +495,7 @@ const EMBEDDED_CORE_ROMBAK_JS: &str = include_str!("../web-ui/core/rombak-enhanc
 const EMBEDDED_CORE_REWIND_STORY_JS: &str = include_str!("../web-ui/core/rewind-story.js");
 const EMBEDDED_CORE_DJ_STUDIO_JS: &str = include_str!("../web-ui/core/dj-studio.js");
 const EMBEDDED_CORE_DLNA_CAST_JS: &str = include_str!("../web-ui/core/dlna-cast.js");
+const EMBEDDED_CORE_SWIPE_SHEETS_JS: &str = include_str!("../web-ui/core/swipe-sheets.js");
 const EMBEDDED_LAZY_EQ_WIZARD_JS: &str = include_str!("../web-ui/lazy/eq-wizard.js");
 const EMBEDDED_LAZY_RECOGNITION_JS: &str = include_str!("../web-ui/lazy/recognition.js");
 
@@ -1527,6 +1529,12 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                 }),
             )
             .await;
+        }
+
+        // --- Kenali Musik (AudD via backend, menghindari CORS di halaman pratinjau/WebView) ---
+        "/api/recognize" => {
+            let result = recognize::recognize(&state.client, &body_str).await;
+            send_json(socket, 200, &result).await;
         }
 
         // --- DLNA / UPnP cast: cari MediaRenderer di LAN (SSDP) & kirim aksi SOAP ---
@@ -4155,6 +4163,15 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "application/javascript; charset=utf-8",
                         EMBEDDED_CORE_DLNA_CAST_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/swipe-sheets.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_SWIPE_SHEETS_JS.as_bytes(),
                     )
                     .await
                 }

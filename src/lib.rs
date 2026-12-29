@@ -11,6 +11,7 @@ pub mod lastfm;
 pub mod parsers;
 pub mod party;
 pub mod providers;
+pub mod recognize;
 pub mod resolver;
 pub mod security;
 pub mod smart;
@@ -612,6 +613,12 @@ async fn handle_request(
                 }),
             )
             .await;
+        }
+
+        // --- Kenali Musik (AudD via backend, menghindari CORS di WebView) ---
+        "/api/recognize" => {
+            let result = recognize::recognize(&state.client, &body_str).await;
+            send_json(socket, 200, &result).await;
         }
 
         // --- SQLITE API ---

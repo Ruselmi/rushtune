@@ -13934,25 +13934,46 @@ trackContextMenu.classList.add('active');
     // Variabel warna aksen dari sebuah palet (dipakai bersama applyUiTheme & jalur cepat ganti lagu).
     function paletteAccentVars(preset) {
       const rgb = colorToRgbParts(preset.primary);
+      const pri = rgb.r + ', ' + rgb.g + ', ' + rgb.b;
+      // Warna turunan Material You: nada sekunder & tersier untuk gradasi aksen,
+      // state layer, dan glow — semuanya ikut berubah saat cover lagu berganti.
+      const secRgb = colorToRgbParts(preset.secondary || preset.primary);
+      const terRgb = colorToRgbParts(preset.tertiary || preset.primary);
+      const sec = secRgb.r + ', ' + secRgb.g + ', ' + secRgb.b;
+      const ter = terRgb.r + ', ' + terRgb.g + ', ' + terRgb.b;
+      const secondary = preset.secondary || preset.primary;
+      const tertiary = preset.tertiary || preset.primary;
       return {
         '--md-sys-color-primary': preset.primary,
         '--md-sys-color-on-primary': preset.onPrimary,
         '--md-sys-color-primary-container': preset.primaryContainer,
         '--md-sys-color-on-primary-container': preset.onPrimaryContainer,
-        '--md-sys-color-secondary': preset.secondary,
+        '--md-sys-color-secondary': secondary,
         '--md-sys-color-secondary-container': preset.secondaryContainer,
         '--md-sys-color-on-secondary-container': preset.onSecondaryContainer,
-        '--md-sys-color-tertiary': preset.tertiary,
+        '--md-sys-color-tertiary': tertiary,
         '--md-sys-color-tertiary-container': preset.tertiaryContainer,
         '--md-sys-color-on-tertiary-container': preset.onTertiaryContainer,
+        '--md-sys-color-secondary-rgb': sec,
+        '--md-sys-color-tertiary-rgb': ter,
         '--accent': preset.primary,
         '--accent-color': preset.primary,
         '--accent-green': preset.primary,
         '--spotify-green': preset.primary,
-        '--accent-rgb': rgb.r + ', ' + rgb.g + ', ' + rgb.b,
-        '--accent-soft': 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0.16)',
-        '--accent-glow': 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0.42)',
-        '--accent-contrast': preset.onPrimary
+        '--accent-rgb': pri,
+        '--accent-secondary-rgb': sec,
+        '--accent-tertiary-rgb': ter,
+        '--accent-2': secondary,
+        '--accent-3': tertiary,
+        '--accent-soft': 'rgba(' + pri + ', 0.16)',
+        '--accent-glow': 'rgba(' + pri + ', 0.42)',
+        '--accent-contrast': preset.onPrimary,
+        '--m3e-gradient': 'linear-gradient(135deg, ' + preset.primary + ' 0%, ' + secondary + ' 55%, ' + tertiary + ' 100%)',
+        '--m3e-gradient-soft': 'linear-gradient(135deg, rgba(' + pri + ', 0.24) 0%, rgba(' + sec + ', 0.16) 52%, rgba(' + ter + ', 0.22) 100%)',
+        '--m3e-glow': 'radial-gradient(circle at 30% 30%, rgba(' + pri + ', 0.42), rgba(' + sec + ', 0.22) 48%, transparent 74%)',
+        '--m3e-state-hover': 'rgba(' + pri + ', 0.12)',
+        '--m3e-state-press': 'rgba(' + pri + ', 0.26)',
+        '--m3e-border-glow': 'rgba(' + sec + ', 0.45)'
       };
     }
 
