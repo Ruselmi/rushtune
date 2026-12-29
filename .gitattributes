@@ -1,0 +1,11 @@
+# Snapshot UI lama & aset UI lama (rollback saja, bukan kode aktif).
+# Ditandai vendored agar statistik bahasa GitHub mencerminkan kode aktif:
+# engine Rust + UI baru satu file (web-ui/index.html).
+legacy/** linguist-vendored
+web-ui/legacy.html linguist-vendored
+web-ui/styles.css linguist-vendored
+web-ui/minimal.css linguist-vendored
+web-ui/prototype-ui.css linguist-vendored
+web-ui/core/** linguist-vendored
+web-ui/lazy/** linguist-vendored
+builds/** linguist-vendored
