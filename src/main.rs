@@ -473,6 +473,8 @@ async fn send_json<T: serde::Serialize>(socket: tokio::net::TcpStream, status: u
 
 // Embedded Static Frontend Assets (Makes rushtify.exe self-contained)
 const EMBEDDED_INDEX_HTML: &str = include_str!("../web-ui/index.html");
+// UI lama dipertahankan sebagai rollback (legacy.html), snapshot penuh di legacy/ui-ux/.
+const EMBEDDED_LEGACY_HTML: &str = include_str!("../web-ui/legacy.html");
 const EMBEDDED_STYLES_CSS: &str = include_str!("../web-ui/styles.css");
 const EMBEDDED_ICONS_JS: &str = include_str!("../web-ui/icons.js");
 const EMBEDDED_PLAYER_CORE_JS: &str = include_str!("../web-ui/player-core.js");
@@ -3999,6 +4001,15 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "text/html; charset=utf-8",
                         EMBEDDED_INDEX_HTML.as_bytes(),
+                    )
+                    .await
+                }
+                "legacy.html" => {
+                    send_response(
+                        socket,
+                        200,
+                        "text/html; charset=utf-8",
+                        EMBEDDED_LEGACY_HTML.as_bytes(),
                     )
                     .await
                 }
