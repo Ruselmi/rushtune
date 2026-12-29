@@ -1527,7 +1527,8 @@
           '<strong id="lblAiBitratePct" style="color:var(--md-sys-color-primary,#55f293);">' + lblText(pct, enabled) + '</strong>' +
         '</div>' +
         '<input type="range" id="rngAiBitratePct" min="0" max="100" step="5" value="' + pct + '" style="width:100%;">';
-      subPlayer.prepend(card);
+      const hdrBitrate = subPlayer.querySelector('.m3-subpage-header');
+      if (hdrBitrate) hdrBitrate.after(card); else subPlayer.prepend(card);
 
       const chk = card.querySelector('#chkAiBitrateUpscale');
       const rng = card.querySelector('#rngAiBitratePct');
@@ -1596,7 +1597,8 @@
           '<label>Bass <strong id="lblStemBass" style="float:right;">100%</strong><input type="range" id="rngStemBass" min="0" max="200" step="5" value="100" style="width:100%;"></label>' +
           '<label>Drum <strong id="lblStemDrum" style="float:right;">100%</strong><input type="range" id="rngStemDrum" min="0" max="200" step="5" value="100" style="width:100%;"></label>' +
         '</div>';
-      subStudio.prepend(card);
+      const hdrStem = subStudio.querySelector('.m3-subpage-header');
+      if (hdrStem) hdrStem.after(card); else subStudio.prepend(card);
 
       const selEl = card.querySelector('#selStemOnnxModel');
       const stEl = card.querySelector('#stemProStatus');
@@ -2572,7 +2574,8 @@
         '<button type="button" class="action-btn' + (cur !== 'lite' ? ' highlight' : '') + '" data-start-ui="full">UI Lengkap</button>' +
         '<button type="button" class="action-btn' + (cur === 'lite' ? ' highlight' : '') + '" data-start-ui="lite">Mode Sederhana</button>' +
       '</div>';
-    subApp.prepend(card);
+    const hdrStartUi = subApp.querySelector('.m3-subpage-header');
+    if (hdrStartUi) hdrStartUi.after(card); else subApp.prepend(card);
     card.querySelectorAll('[data-start-ui]').forEach(btn => {
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-start-ui') || 'full';

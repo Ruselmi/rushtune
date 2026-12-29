@@ -2695,7 +2695,27 @@ lyricsEngine.onNoLyrics = async (track) => {
 
     }
 
+    // Koalesensi: satu kali tekan Next memicu onTrackChange + onQueueUpdate yang keduanya
+    // memanggil renderStageQueue. Cukup satu rebuild per frame agar tombol Next terasa instan.
+    let __rtStageQueueRaf = 0;
+    let __rtStageQueueTimer = 0;
     function renderStageQueue() {
+      if (__rtStageQueueRaf || __rtStageQueueTimer) return;
+      const run = () => {
+        __rtStageQueueRaf = 0;
+        __rtStageQueueTimer = 0;
+        try { renderStageQueueNow(); } catch (_) {}
+      };
+      try {
+        if (typeof requestAnimationFrame === 'function' && !document.hidden) {
+          __rtStageQueueRaf = requestAnimationFrame(run);
+        } else {
+          __rtStageQueueTimer = setTimeout(run, 16);
+        }
+      } catch (_) { run(); }
+    }
+
+    function renderStageQueueNow() {
 
       const panel = document.getElementById('stageQueueList');
 
@@ -9253,7 +9273,10 @@ trackContextMenu.classList.add('active');
 
       } catch (e) {
 
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--accent-red); padding: 30px;">Error: ${e.message}</td></tr>`;
+        const errMsg = (e && e.message) ? String(e.message) : 'Terjadi kesalahan tak dikenal';
+        const metaEl = document.getElementById('searchMeta');
+        if (metaEl) metaEl.textContent = `Gagal mencari "${query}". Layanan pencarian tidak merespons — periksa koneksi/server backend lalu coba lagi.`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 30px;" title="${escapeHtml(errMsg)}"><div style="font-weight: 600; color: var(--accent-red); margin-bottom: 6px;">Pencarian gagal</div><div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 12px;">Tidak dapat memuat hasil untuk "${escapeHtml(String(query))}". Periksa koneksi atau server RushTune, lalu coba lagi.</div><button type="button" class="action-btn highlight" onclick="try{document.getElementById('searchForm').requestSubmit();}catch(_){}">Coba Lagi</button></td></tr>`;
 
       }
 
@@ -22237,10 +22260,16 @@ trackContextMenu.classList.add('active');
       });
     }
     // Update smart playlist play counts
+    // Tulis hitungan playlist pintar ditunda agar tidak menambah beban sinkron saat Next.
     if (track?.id) {
-      const counts = JSON.parse(localStorage.getItem('rushtify_smart_play_counts') || '{}');
-      counts[track.id] = (counts[track.id] || 0) + 1;
-      localStorage.setItem('rushtify_smart_play_counts', JSON.stringify(counts));
+      const tid = track.id;
+      setTimeout(() => {
+        try {
+          const counts = JSON.parse(localStorage.getItem('rushtify_smart_play_counts') || '{}');
+          counts[tid] = (counts[tid] || 0) + 1;
+          localStorage.setItem('rushtify_smart_play_counts', JSON.stringify(counts));
+        } catch (_) {}
+      }, 300);
     }
   };
 

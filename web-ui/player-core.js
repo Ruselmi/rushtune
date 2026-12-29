@@ -645,6 +645,14 @@ export class PlayerCore {
       this.blobUrlCache.set(trackId, existingUrl);
       return existingUrl;
     }
+    // Jalan cepat: bila trek tidak tercatat di indeks cache dan perangkat online,
+    // jangan tunggu buka Cache Storage + cache.match (penyebab Next terasa lambat).
+    // Saat offline tetap periksa Cache Storage sebagai cadangan bila indeks hilang.
+    try {
+      const idx = this.loadCacheIndex();
+      const online = (typeof navigator === 'undefined' || navigator.onLine !== false);
+      if (online && (!idx || !idx[trackId])) return null;
+    } catch (_) {}
     const cache = await this.getCacheStorage();
     if (!cache) return null;
     try {
@@ -3110,7 +3118,7 @@ export class PlayerCore {
     if (downloadedFile) {
       targetSrc = `/downloads/${encodeURIComponent(downloadedFile)}`;
       playedFromLocal = true;
-    } else if (track.id && this.settings.offlineCacheFirst !== false) {
+    } else if (!this.hybrid && track.id && this.settings.offlineCacheFirst !== false) {
       const cachedSrc = await this.getCachedAudioSrc(track.id);
       if (this.activePlayId !== playSession) return;
       if (cachedSrc) {
@@ -3641,8 +3649,8 @@ export class PlayerCore {
       const nextFixed = this.fixedQueue.shift();
       this.saveFixedQueue();
       if (nextFixed) {
+        // playTrack sudah memanggil onQueueUpdate; panggilan ganda memicu render ulang sia-sia.
         this.playTrack(nextFixed, false);
-        this.onQueueUpdate(this.queue, this.queueIndex);
         return;
       }
     }
@@ -3667,7 +3675,6 @@ export class PlayerCore {
           this.queueIndex = pool[Math.floor(Math.random() * pool.length)];
         }
         this.playTrack(this.queue[this.queueIndex], false);
-        this.onQueueUpdate(this.queue, this.queueIndex);
         return;
       }
     }
@@ -3684,7 +3691,6 @@ export class PlayerCore {
     if (this.repeatMode === 'all' && this.queue.length > 0) {
       this.queueIndex = 0;
       this.playTrack(this.queue[0], false);
-      this.onQueueUpdate(this.queue, this.queueIndex);
       return;
     }
 
@@ -3698,7 +3704,6 @@ export class PlayerCore {
     if (this.queue.length > 0) {
       this.queueIndex = 0;
       this.playTrack(this.queue[0], false);
-      this.onQueueUpdate(this.queue, this.queueIndex);
     }
   }
 
@@ -3708,7 +3713,6 @@ export class PlayerCore {
     } else if (this.queueIndex > 0) {
       this.queueIndex--;
       this.playTrack(this.queue[this.queueIndex], false);
-      this.onQueueUpdate(this.queue, this.queueIndex);
     } else {
       this.seek(0);
     }

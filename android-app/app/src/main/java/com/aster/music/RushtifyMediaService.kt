@@ -102,6 +102,7 @@ class RushtifyMediaService : MediaLibraryService() {
 
     private var lastPrefetchKey = ""
     private var lastPrefetchSourceId = ""
+    private var lastPrefetchAtMs = 0L
     private var errorRetryKey = ""
     private var errorRetryCount = 0
     // Mesin crossfade dipisah ke CrossfadeEngine.kt (handoff anti-jeda).
@@ -129,24 +130,38 @@ class RushtifyMediaService : MediaLibraryService() {
                         if (curId != lastPrefetchSourceId) {
                             lastPrefetchSourceId = curId
                             lastPrefetchKey = ""
+                            lastPrefetchAtMs = 0L
                         }
-                        // Pre-resolve URL lagu berikutnya saat mencapai 10%
+                        // Pre-resolve URL lagu berikutnya segera setelah melewati preResolvePct.
+                        // Tanpa batas atas: dulu jendelanya hanya 8% (preResolvePct..preResolvePct+8),
+                        // sehingga prefetch terlewat bila posisi lompat (seek/resume) melewati jendela → Next lambat.
                         // nextMediaItemIndex sadar shuffle (current+1 salah saat shuffle aktif)
-                        if (pct >= cfg.preResolvePct.toLong() && pct < cfg.preResolvePct.toLong() + 8L) {
+                        if (pct >= cfg.preResolvePct.toLong()) {
                             val nextIdx = p.nextMediaItemIndex
                             if (nextIdx >= 0 && nextIdx < p.mediaItemCount) {
                                 val next = p.getMediaItemAt(nextIdx)
                                 val key = next.mediaId
-                                if (key.isNotBlank() && key != lastPrefetchKey) {
-                                    lastPrefetchKey = key
-                                    resolver.prefetch(
-                                        key,
-                                        next.mediaMetadata.title?.toString().orEmpty(),
-                                        next.mediaMetadata.artist?.toString().orEmpty(),
-                                        cfg,
-                                        AudioEngineConfig.isWifi(this@RushtifyMediaService),
-                                        codecMonitor.prefersAac()
-                                    )
+                                if (key.isNotBlank()) {
+                                    val nowRt = android.os.SystemClock.elapsedRealtime()
+                                    val wifi = AudioEngineConfig.isWifi(this@RushtifyMediaService)
+                                    val aac = codecMonitor.prefersAac()
+                                    val firstTime = key != lastPrefetchKey
+                                    // Bila prefetch sebelumnya gagal (URL belum masuk cache), coba lagi tiap 30 dtk
+                                    val retryDue = !firstTime && lastPrefetchAtMs > 0L && nowRt - lastPrefetchAtMs > 30_000L &&
+                                        resolver.cache().get(key, cfg.qualityFor(wifi), aac && cfg.bluetoothAacMatch) == null
+                                    if (firstTime || retryDue) {
+                                        lastPrefetchKey = key
+                                        lastPrefetchAtMs = nowRt
+                                        if (!firstTime) Log.d(TAG, "Prefetch ulang lagu berikutnya ($key) — URL belum tercache")
+                                        resolver.prefetch(
+                                            key,
+                                            next.mediaMetadata.title?.toString().orEmpty(),
+                                            next.mediaMetadata.artist?.toString().orEmpty(),
+                                            cfg,
+                                            wifi,
+                                            aac
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -647,6 +662,7 @@ class RushtifyMediaService : MediaLibraryService() {
         }
 
         if (vid.isBlank()) return spec
+        val resolveStartMs = System.currentTimeMillis()
         val resolved = resolver.resolve(
             vid, title, artist, config,
             AudioEngineConfig.isWifi(this),
@@ -654,7 +670,7 @@ class RushtifyMediaService : MediaLibraryService() {
         )
         lastResolved = resolved
         val ua = resolved.userAgent.ifBlank { resolver.userAgentForClient(resolved.client) }
-        Log.d(TAG, "Direct stream: $vid → ${resolved.badge()} (${resolved.client}, cache=${resolved.fromCache})")
+        Log.d(TAG, "Direct stream: $vid → ${resolved.badge()} (${resolved.client}, cache=${resolved.fromCache}, ${System.currentTimeMillis() - resolveStartMs}ms)")
         return spec.buildUpon()
             .setUri(Uri.parse(resolved.url))
             .setHttpRequestHeaders(mapOf("User-Agent" to ua))

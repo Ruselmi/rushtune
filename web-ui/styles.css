@@ -16138,6 +16138,8 @@ html.reduce-motion .page-view { transition: none !important; }
   table.track-table td:nth-child(1),
   table.track-table th:nth-child(3),
   table.track-table td:nth-child(3) { display: none !important; }
+  /* Sel pesan status/kosong/error (colspan) tetap tampil di mobile walau kolom #1 disembunyikan */
+  table.track-table td[colspan] { display: table-cell !important; width: auto !important; }
   table.track-table th:nth-child(4) { width: 104px !important; }
   table.track-table td.track-actions-cell {
     width: 104px !important;
@@ -22292,6 +22294,7 @@ html.reduce-motion .lyrics-bg-cover-img {
   #chordModeBar .chord-bar-center {
     display: flex !important;
     flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
     gap: 6px !important;
@@ -28572,4 +28575,234 @@ html.rt-m3e-buffering .lyrics-transport-main > svg {
     rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.24)) 24%,
     rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.26)) 74%,
     rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.78)) 100%);
+}
+
+
+/* --- 14. Perbaikan tombol & angka pada modal Rewind / Ringkasan --- */
+
+/* 14a. Tombol tutup (x) modal Rewind.
+   Blok M3E Motion (".close-modal-btn { position: relative }") memiliki
+   spesifisitas lebih tinggi daripada ".rewind-close" sehingga tombol yang
+   seharusnya absolute di kanan-atas ikut bergeser ke kiri dan terpotong
+   overflow:hidden milik .rewind-modal. Kembalikan ke posisi kanan-atas. */
+.rewind-modal .rewind-close.close-modal-btn {
+  position: absolute !important;
+  top: 17px !important;
+  right: 17px !important;
+  left: auto !important;
+  bottom: auto !important;
+  z-index: 12;
+  display: inline-flex !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+}
+
+@media (max-width: 760px) {
+  .rewind-modal .rewind-close.close-modal-btn {
+    top: 14px !important;
+    right: 14px !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+  }
+
+  /* 14b. Tombol topbar mobile (Mode Story & Bagikan).
+     Aturan lama ".rewind-share-btn span { display:none }" ikut menyembunyikan
+     <span class="msr"> berisi ikon, sehingga kedua tombol tampil sebagai
+     kotak 34x34 kosong. Hanya label teks yang disembunyikan; ikon tetap ada. */
+  .rewind-modal .rewind-top-actions .rewind-share-btn > span:not(.msr) {
+    display: none !important;
+  }
+  .rewind-modal .rewind-top-actions .rewind-share-btn > span.msr {
+    display: inline-flex !important;
+  }
+
+  /* "Mode Story" tidak punya ikon di markup: tambahkan ikon smart_display
+     (U+F06A, tersedia di subset font Material Symbols Rounded). */
+  .rewind-modal #btnOpenWrappedStory::before {
+    content: "\f06a";
+    font-family: 'Material Symbols Rounded', 'Segoe UI Symbol', sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 16px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+}
+
+/* 14c. Angka besar bergradien di Story (menit mendengarkan & persen genre).
+   rollDigits() membungkus tiap digit dengan <span class="ws-dg"> yang
+   display:inline-block; di Chrome hal itu memutus background-clip:text milik
+   induknya sehingga angka tampil sebagai kotak putih. Biarkan digit inline
+   agar gradien terpotong ke teks dengan benar. */
+#wrappedStoryContent .ws-hero.ws-num .ws-dg,
+#wrappedStoryContent .ws-donut-val .ws-dg {
+  display: inline !important;
+}
+
+/* --- 15. Perbaikan sheet "Sumber Lirik": area ubah penyedia dipadatkan & daftar hasil bisa di-scroll ---
+   Masalah di layar HP kecil (mis. 411x707): header + kartu "Sedang dipakai" + 2 input + tombol Cari +
+   "Prioritas Otomatis" + chip penyedia memakan hampir seluruh tinggi sheet (max 86dvh, overflow:hidden),
+   sehingga daftar "Hasil Pencarian" terpotong di bawah tepi sheet dan tidak bisa digulir.
+   Perbaikan:
+   - Sheet jadi flex-column: anak selain #lyricsSourceList tidak menyusut; #lyricsSourceList mengisi sisa
+     tinggi (flex:1 1 auto, min-height:0) dan menggulir sendiri.
+   - Di mobile (<=768px) bagian ubah penyedia dipadatkan: subtitle daftar provider disembunyikan (sudah
+     diwakili chip), kartu "Sedang dipakai" satu baris, pencarian 2 baris (Judul+Cari, lalu Artis),
+     Prioritas Otomatis satu baris (teks hint disembunyikan), chip penyedia satu baris gulir horizontal. */
+#lyricsSourceSheet.show {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  max-height: 86dvh !important;
+  box-sizing: border-box !important;
+}
+#lyricsSourceSheet.show > * { flex: 0 0 auto; min-height: 0; }
+#lyricsSourceSheet.show > #lyricsSourceList {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+  overscroll-behavior: contain !important;
+  padding-bottom: 14px !important;
+}
+
+@media (max-width: 768px) {
+  #lyricsSourceSheet.show {
+    padding: 12px 14px 10px !important;
+    border-radius: 22px !important;
+    max-height: 90dvh !important;
+  }
+  #lyricsSourceSheet .modal-header {
+    margin-bottom: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  #lyricsSourceSheet .modal-title { font-size: 17px !important; line-height: 1.2 !important; }
+  /* Subtitle daftar provider (bisa 3 baris) disembunyikan; daftar penyedia sudah tampil sebagai chip */
+  #lyricsSourceSheet .lyrics-sheet-subtitle { display: none !important; }
+  #lyricsSourceSheet .close-modal-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    font-size: 18px !important;
+  }
+
+  /* Kartu "Sedang dipakai": satu baris ringkas (label + nama di kiri, chip di kanan) */
+  #lyricsSourceSheet .lyrics-source-current {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 6px 10px !important;
+    margin-bottom: 8px !important;
+    border-radius: 12px !important;
+  }
+  #lyricsSourceSheet .lyrics-source-current-left {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    gap: 6px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  #lyricsSourceSheet .lyrics-source-now-label {
+    font-size: 8px !important;
+    letter-spacing: 0.6px !important;
+    flex: 0 0 auto !important;
+  }
+  #lyricsSourceSheet .lyrics-source-current-name {
+    font-size: 13px !important;
+    line-height: 1.25 !important;
+    min-width: 0 !important;
+  }
+  #lyricsSourceSheet .lyrics-source-chips {
+    flex-wrap: nowrap !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    flex: 0 0 auto !important;
+  }
+  #lyricsSourceSheet .lyrics-source-chips > * {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    padding: 2px 6px !important;
+  }
+
+  /* Pencarian: baris 1 = Judul + tombol Cari, baris 2 = Artis (hemat ~55px) */
+  #lyricsSourceSheet .lyrics-source-search {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas: "q btn" "a a" !important;
+    gap: 6px !important;
+    margin-bottom: 8px !important;
+  }
+  #lyricsSourceSheet #lyricsSourceQuery { grid-area: q !important; }
+  #lyricsSourceSheet #lyricsSourceArtist { grid-area: a !important; }
+  #lyricsSourceSheet #btnLyricsSourceSearch { grid-area: btn !important; }
+  #lyricsSourceSheet .lyrics-source-search .search-field {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+  }
+  #lyricsSourceSheet .lyrics-source-search .action-btn {
+    height: 36px !important;
+    padding: 0 12px !important;
+    font-size: 12px !important;
+  }
+
+  /* Prioritas Otomatis: satu baris (label kiri, dropdown kanan); teks hint panjang disembunyikan */
+  #lyricsSourceSheet .lyrics-source-pref-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 5px 8px !important;
+    margin-bottom: 8px !important;
+    border-radius: 10px !important;
+  }
+  #lyricsSourceSheet .lyrics-source-pref-label { flex: 0 0 auto !important; gap: 0 !important; }
+  #lyricsSourceSheet .lyrics-source-pref-row .setting-label {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+  }
+  #lyricsSourceSheet .lyrics-source-pref-row .setting-hint { display: none !important; }
+  #lyricsSourceSheet .lyrics-source-pref-row .select-dark {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 32px !important;
+    padding: 0 22px 0 8px !important;
+    font-size: 11.5px !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* Chip penyedia: satu baris yang bisa digeser horizontal (hemat tinggi satu baris chip) */
+  #lyricsSourceSheet .lyrics-provider-catalog {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 5px !important;
+    margin-bottom: 8px !important;
+    padding-bottom: 2px !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-x !important;
+  }
+  #lyricsSourceSheet .lyrics-provider-catalog::-webkit-scrollbar { display: none !important; }
+  #lyricsSourceSheet .provider-toggle-chip {
+    flex: 0 0 auto !important;
+    padding: 3px 8px !important;
+    font-size: 10px !important;
+    gap: 4px !important;
+  }
+
+  /* Header daftar hasil lebih ringkas */
+  #lyricsSourceSheet .lyrics-source-list-head { margin-bottom: 6px !important; }
+  #lyricsSourceSheet .lyrics-source-list-title { font-size: 9.5px !important; letter-spacing: 1px !important; }
+  #lyricsSourceSheet .lyrics-source-list { gap: 6px !important; }
 }

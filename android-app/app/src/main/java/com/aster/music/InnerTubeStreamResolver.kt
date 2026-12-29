@@ -78,6 +78,10 @@ class InnerTubeStreamResolver(private val context: Context) {
     private var visitorData: String = ""
     @Volatile
     private var lastFailureReason: String = ""
+    // Circuit breaker InnerTube: setelah 3 attempt race gagal berturut-turut, resolve/prefetch
+    // berikutnya langsung memakai engine lokal (/api/stream) sampai cooldown habis.
+    @Volatile
+    private var innerTubeDownUntilMs: Long = 0L
 
     init {
         try {
@@ -126,12 +130,49 @@ class InnerTubeStreamResolver(private val context: Context) {
 
         val specs = clientSpecs()
         var lastError = "No audio format"
+        val nowMs = System.currentTimeMillis()
+
+        // Circuit breaker: InnerTube baru saja gagal total (3 attempt) → jangan ulangi race yang
+        // memakan 3-5 dtk; langsung minta URL ke engine lokal Rust (/api/stream).
+        if (nowMs < innerTubeDownUntilMs) {
+            val leftSec = (innerTubeDownUntilMs - nowMs) / 1000L
+            Log.i(TAG, "InnerTube breaker open (${leftSec}s left) → local engine ($vid)")
+            val fbStart = System.currentTimeMillis()
+            val fallback = try {
+                resolveViaLocalEngine(vid, title, artist)
+            } catch (t: Throwable) {
+                lastError = "local engine: ${t.message}"
+                null
+            }
+            if (fallback != null) {
+                cache.put(
+                    ck,
+                    StreamUrlCache.Entry(
+                        url = fallback.url,
+                        itag = fallback.itag,
+                        codec = fallback.codec,
+                        bitrateKbps = fallback.bitrateKbps,
+                        client = "local-engine",
+                        expiresAtMs = StreamUrlCache.defaultExpiry(),
+                        lastUsedMs = System.currentTimeMillis()
+                    )
+                )
+                Log.i(TAG, "Local engine fallback OK in ${System.currentTimeMillis() - fbStart}ms ($vid)")
+                return fallback.copy(fromCache = false)
+            }
+            // Fallback lokal juga gagal (mungkin jaringan putus) → tutup breaker, coba InnerTube biasa.
+            innerTubeDownUntilMs = 0L
+        }
 
         // Attempt 0 + 2 silent retry = total 3 putaran (2 retry setelah kegagalan pertama)
         for (attempt in 0..2) {
             val activeSpecs = if (attempt == 0) specs else specs.shuffled()
-            val result = raceClients(vid, activeSpecs, quality, aac, attempt)
+            val reasons = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val result = raceClients(vid, activeSpecs, quality, aac, attempt) { spec, reason ->
+                reasons.add("$spec: $reason")
+            }
             if (result != null) {
+                innerTubeDownUntilMs = 0L // InnerTube sehat lagi
                 val codec = when {
                     result.itag == 140 || result.itag == 141 || result.mime.contains("mp4") -> "AAC"
                     result.mime.contains("webm") -> "Opus"
@@ -159,15 +200,22 @@ class InnerTubeStreamResolver(private val context: Context) {
                     userAgent = userAgentForClient(result.client)
                 )
             }
-            lastError = "InnerTube race attempt ${attempt + 1} failed"
+            val detail = reasons.toList().takeLast(3).joinToString("; ")
+            lastError = "InnerTube race attempt ${attempt + 1} failed" + if (detail.isNotBlank()) " [$detail]" else ""
             Log.w(TAG, "$lastError ($vid)")
             // Refresh visitor data pada retry ke-2
             if (attempt == 1) visitorData = ""
         }
 
+        // Semua attempt InnerTube gagal → buka circuit breaker agar resolve/prefetch berikutnya
+        // (termasuk prefetch lagu berikutnya) tidak membuang waktu 3-5 dtk lagi.
+        innerTubeDownUntilMs = System.currentTimeMillis() + INNERTUBE_COOLDOWN_MS
+        Log.w(TAG, "InnerTube circuit breaker OPEN for ${INNERTUBE_COOLDOWN_MS / 60000L} min ($vid)")
+
         // Fallback terakhir: minta resolver Rust (/api/stream) mengembalikan URL googlevideo.com
         // (bukan mem-proxy audio), lalu tetap putar langsung.
         try {
+            val fbStart = System.currentTimeMillis()
             val fallback = resolveViaLocalEngine(vid, title, artist)
             if (fallback != null) {
                 cache.put(
@@ -182,12 +230,16 @@ class InnerTubeStreamResolver(private val context: Context) {
                         lastUsedMs = System.currentTimeMillis()
                     )
                 )
+                Log.i(TAG, "Local engine fallback OK in ${System.currentTimeMillis() - fbStart}ms ($vid)")
                 return fallback.copy(fromCache = false)
             }
+            lastError = "$lastError; local engine returned no stream"
         } catch (t: Throwable) {
-            lastError = "local engine: ${t.message}"
+            lastError = "$lastError; local engine: ${t.message}"
         }
 
+        // Keduanya gagal → tutup breaker agar kesempatan berikutnya InnerTube dicoba lagi.
+        innerTubeDownUntilMs = 0L
         lastFailureReason = lastError
         throw IOException("RushTune stream resolve failed ($vid): $lastError")
     }
@@ -209,7 +261,8 @@ class InnerTubeStreamResolver(private val context: Context) {
         specs: List<ClientSpec>,
         quality: String,
         preferAac: Boolean,
-        attempt: Int
+        attempt: Int,
+        reasonSink: ((String, String) -> Unit)? = null
     ): Candidate? {
         val ecs: CompletionService<Candidate> = ExecutorCompletionService(pool)
         val futures = ArrayList<Future<Candidate>>(specs.size)
@@ -218,7 +271,7 @@ class InnerTubeStreamResolver(private val context: Context) {
 
         for (spec in specs) {
             futures.add(ecs.submit(Callable {
-                fetchCandidate(vid, spec, quality, preferAac)
+                fetchCandidate(vid, spec, quality, preferAac) { reason -> reasonSink?.invoke(spec.name, reason) }
                     ?: throw IOException("${spec.name}: no audio")
             }))
         }
@@ -258,13 +311,22 @@ class InnerTubeStreamResolver(private val context: Context) {
             futures.forEach { it.cancel(true) }
         }
 
-        if (found.isEmpty()) return null
+        if (found.isEmpty()) {
+            Log.w(TAG, "InnerTube race attempt ${attempt + 1} empty in ${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)}ms ($vid)")
+            return null
+        }
         val best = pickBest(found, quality, preferAac)
         Log.d(TAG, "InnerTube race #${raceCounter.incrementAndGet()} $vid → ${best.client} itag=${best.itag} ${best.bitrate / 1000}kbps in ${TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)}ms")
         return best
     }
 
-    private fun fetchCandidate(vid: String, spec: ClientSpec, quality: String, preferAac: Boolean): Candidate? {
+    private fun fetchCandidate(
+        vid: String,
+        spec: ClientSpec,
+        quality: String,
+        preferAac: Boolean,
+        onFail: (String) -> Unit = {}
+    ): Candidate? {
         val payload = buildPayload(vid, spec)
         val conn = (URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -282,11 +344,20 @@ class InnerTubeStreamResolver(private val context: Context) {
         }
         try {
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            if (conn.responseCode != 200) return null
+            val code = conn.responseCode
+            if (code != 200) {
+                onFail("HTTP $code")
+                return null
+            }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val jsonResp = JSONObject(body)
             val formats = JSONArray()
-            val sd = jsonResp.optJSONObject("streamingData") ?: return null
+            val sd = jsonResp.optJSONObject("streamingData")
+            if (sd == null) {
+                val ps = jsonResp.optJSONObject("playabilityStatus")?.optString("status").orEmpty()
+                onFail(if (ps.isNotBlank()) "no streamingData (playability=$ps)" else "no streamingData")
+                return null
+            }
             sd.optJSONArray("adaptiveFormats")?.let { appendAll(formats, it) }
             sd.optJSONArray("formats")?.let { appendAll(formats, it) }
 
@@ -306,12 +377,18 @@ class InnerTubeStreamResolver(private val context: Context) {
                 val c = Candidate(url, itag, mime, bitrate, durationSec, spec.name)
                 if (best == null || score(c, quality, preferAac) > score(best, quality, preferAac)) best = c
             }
-            if (best != null && !probeStreamReachable(best.url, spec.userAgent)) {
+            if (best == null) {
+                onFail("no audio format")
+                return null
+            }
+            if (!probeStreamReachable(best.url, spec.userAgent)) {
                 Log.w(TAG, "Stream HTTP 403/unreachable from ${spec.name} ($vid), skipping candidate")
+                onFail("stream 403/unreachable")
                 return null
             }
             return best
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            onFail(t.javaClass.simpleName + (t.message?.let { ": $it" } ?: ""))
             return null
         } finally {
             conn.disconnect()
@@ -495,6 +572,7 @@ class InnerTubeStreamResolver(private val context: Context) {
 
     companion object {
         private const val TAG = "RushTune"
+        private const val INNERTUBE_COOLDOWN_MS = 10L * 60L * 1000L
         const val ANDROID_VR_UA = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
     }
 }
