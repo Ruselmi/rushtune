@@ -82,6 +82,30 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease -Punsigned --console=plain
 
+      - name: Sign APK resmi (bila secret keystore ada)
+        env:
+          KEYSTORE_B64: ${{ secrets.RUSHTUNE_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.RUSHTUNE_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "Secret keystore belum ada, lewati signing resmi."; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rushtune-release.jks"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir -p signed
+          for apk in android-app/app/build/outputs/apk/release/*.apk; do
+            base=$(basename "$apk" | sed 's/-unsigned//; s/-release//')
+            "$BT/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/rushtune-release.jks" --ks-key-alias rushtune --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" --out "signed/${base}-signed.apk" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" verify --print-certs "signed/${base}-signed.apk" | grep -i "SHA-256"
+          done
+          rm -f "$RUNNER_TEMP/rushtune-release.jks" signed/*.idsig
+
+      - name: Upload APK signed resmi
+        uses: actions/upload-artifact@v4
+        with:
+          name: rushtune-android-signed
+          path: signed/*.apk
+          if-no-files-found: ignore
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
