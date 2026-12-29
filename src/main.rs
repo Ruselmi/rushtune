@@ -496,6 +496,7 @@ const EMBEDDED_CORE_REWIND_STORY_JS: &str = include_str!("../web-ui/core/rewind-
 const EMBEDDED_CORE_DJ_STUDIO_JS: &str = include_str!("../web-ui/core/dj-studio.js");
 const EMBEDDED_CORE_DLNA_CAST_JS: &str = include_str!("../web-ui/core/dlna-cast.js");
 const EMBEDDED_CORE_SWIPE_SHEETS_JS: &str = include_str!("../web-ui/core/swipe-sheets.js");
+const EMBEDDED_CORE_M3E_MOTION_JS: &str = include_str!("../web-ui/core/m3e-motion.js");
 const EMBEDDED_LAZY_EQ_WIZARD_JS: &str = include_str!("../web-ui/lazy/eq-wizard.js");
 const EMBEDDED_LAZY_RECOGNITION_JS: &str = include_str!("../web-ui/lazy/recognition.js");
 
@@ -4172,6 +4173,15 @@ async fn handle_client(mut socket: tokio::net::TcpStream, state: Arc<AppState>) 
                         200,
                         "application/javascript; charset=utf-8",
                         EMBEDDED_CORE_SWIPE_SHEETS_JS.as_bytes(),
+                    )
+                    .await
+                }
+                "core/m3e-motion.js" => {
+                    send_response(
+                        socket,
+                        200,
+                        "application/javascript; charset=utf-8",
+                        EMBEDDED_CORE_M3E_MOTION_JS.as_bytes(),
                     )
                     .await
                 }

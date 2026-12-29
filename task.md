@@ -195,6 +195,9 @@ Versi **0.4.4.4.7** (`versionCode 21`).
 - `src/lib.rs`, `src/main.rs` — `pub mod recognize;` + route `/api/recognize`; `main.rs` juga meng-embed `core/swipe-sheets.js`.
 - `web-ui/lazy/recognition.js` — kirim ke `/api/recognize`, tunggu izin mikrofon, fallback & pesan error spesifik.
 - `web-ui/core/swipe-sheets.js` (baru) — gestur swipe panel/sheet.
+- `web-ui/core/m3e-motion.js` (baru) — runtime M3E motion: indikator loading shape-morph (`.m3e-busy`), shape-morph saat ditekan, pop play/pause & nav, loader buffering di tombol putar, dot provider AI morph.
+- `web-ui/styles.css` — blok `MATERIAL 3 EXPRESSIVE — MOTION & SHAPE SYSTEM` (token pegas, loader polygon, press shape-morph, wave & handle scrub bar, skeleton blob, tombol putar squircle saat playing).
+- `web-ui/core/app.js` — `onLoading` menyalakan `html.rt-m3e-buffering`; `web-ui/index.html` memuat `core/m3e-motion.js`; `src/main.rs` meng-embed + route `core/m3e-motion.js`.
 - `web-ui/core/app.js` — `paletteAccentVars` dengan variabel turunan Material You.
 - `web-ui/styles.css` — blok `MATERIAL YOU + MATERIAL 3 EXPRESSIVE — LIVING LAYER` + gaya handle swipe.
 - `web-ui/index.html` — `<script src="core/swipe-sheets.js" defer>` + label versi 0.4.4.4.7.
@@ -207,11 +210,13 @@ Versi **0.4.4.4.7** (`versionCode 21`).
 - Menggeser ke atas pada lirik tidak menutup overlay; guard scroll mencegah overlay tertutup saat stream lirik sedang di-scroll.
 
 ### Hasil build & rilis v0.4.4.4.7
-- `librushtify.so` release dibangun ulang dengan `pub mod recognize` + route `/api/recognize` (skrip `rt_build_so.cmd`, log `rt_so_build.log`): arm64-v8a 13.681.624 byte MD5 `665B105635E383386CAB35C0B5A2EC7B`, armeabi-v7a 9.527.188 byte MD5 `E61FAD22C2CF2A6C7DCFB8A6EC281B7B`; keduanya ada di `jniLibs` dan cocok MD5 dengan target cargo.
-- `cargo test --lib recognize` 3/3 lolos; `cargo check --lib --bin rushtune --tests` lolos.
-- Build Gradle `:app:assembleRelease :app:assembleReleaseUnsigned` (skrip `rt_build_apks.cmd`, log `gradle_release_4444.log`): `BUILD SUCCESSFUL in 4m 21s` (86 actionable tasks: 40 executed, 46 up-to-date), `EXIT=0`.
-- Verifikasi APK (`verify_4447.ps1` + `chk447.py`): keempat APK `versionCode='21' versionName='0.4.4.4.7'`, native-code sesuai ABI, apksigner `Verifies`, assets di dalam APK (`index.html`, `styles.css`, `minimal.css`, `player-core.js`, `core/app.js`, `core/swipe-sheets.js`, `core/dj-studio.js`, `core/dlna-cast.js`, `core/updater.js`, `lazy/recognition.js`) cocok MD5 dengan `web-ui/`, dan `lib/<abi>/librushtify.so` cocok MD5 dengan `jniLibs`.
-  - `rushtune-arm64-v8a-signed-release.apk` — 21.041.379 byte — MD5 `F3881839FB889490B1201AD46FBCD00E` — cert SHA-256 `f53192c4…dfda8` — `Verifies`
-  - `rushtune-armeabi-v7a-signed-release.apk` — 16.886.947 byte — MD5 `A733F7964764938CF52E12CB3A19F3C2` — cert SHA-256 `f53192c4…dfda8` — `Verifies`
-  - `rushtune-arm64-v8a-unsigned-releaseUnsigned.apk` — 21.874.237 byte — MD5 `6295B995FCD77837C82501C2ADDD1F37` — cert SHA-256 `e9874de4…55010b2d` — `Verifies`
-  - `rushtune-armeabi-v7a-unsigned-releaseUnsigned.apk` — 17.719.805 byte — MD5 `329F6D176450F9D5F5476399CD42F762` — cert SHA-256 `e9874de4…55010b2d` — `Verifies`
+- **Build ulang setelah addendum M3E motion (final):** `.so` tidak berubah (lib tidak meng-embed web-ui; `rt_build_so.cmd` 10:14 "Finished" 3 dtk, file identik). Assets `web-ui` disinkronkan ulang (MD5 identik 3 lokasi): styles.css `2CE6FFACE335666D997BBCD6D817AF7B` (931.578 B, kurung 5223/5223), index.html `7E30ADF5A11BD68FAED936E46B19AE85`, core/m3e-motion.js `B95FDD26AFB5CA73C1CAB50EE85FBFA2`, core/app.js `9B58C6CBB3F5F67CE9D53B64CC2808A2`, core/swipe-sheets.js `A72E178C5617269A740D8726DC5C47F5`, lazy/recognition.js `B91939A521CE3981A7EEDE48358A563E`.
+- `cargo check --lib --bin rushtune --tests --offline` lolos (Finished 15.44s, warning saja) setelah edit `src/main.rs` (embed + route `core/m3e-motion.js`).
+- Gradle `:app:assembleRelease :app:assembleReleaseUnsigned` (skrip `rt_build_apks.cmd`, log `gradle_release_4444.log`): `BUILD SUCCESSFUL in 27s` (86 actionable tasks: 7 executed, 79 up-to-date), `EXIT=0` — incremental karena build dasar 0.4.4.4.7 sudah ada.
+- Verifikasi APK final (`verify_4447.ps1` + `chk447.py`, daftar `files` ditambah `core/m3e-motion.js`): keempat APK `versionCode='21' versionName='0.4.4.4.7'`, native-code sesuai ABI, apksigner `Verifies`, semua asset web di APK MD5 cocok dengan `web-ui` (assets/web & assets), `librushtify.so` cocok dengan jniLibs:
+  - `rushtune-arm64-v8a-signed-release.apk` — 21.053.093 byte — MD5 `8C7662FB09F0E58330F56DD15252924B` — cert SHA-256 `f53192c4…dfda8` — `Verifies`
+  - `rushtune-armeabi-v7a-signed-release.apk` — 16.898.661 byte — MD5 `A5A01B6E39D721FDEA645E42268313CA` — cert SHA-256 `f53192c4…dfda8` — `Verifies`
+  - `rushtune-arm64-v8a-unsigned-releaseUnsigned.apk` — 21.885.951 byte — MD5 `E7FDF47D3750A9C7CD2F072D2F13A9CC` — cert SHA-256 `e9874de4…55010b2d` — `Verifies`
+  - `rushtune-armeabi-v7a-unsigned-releaseUnsigned.apk` — 17.731.519 byte — MD5 `47B58DBC0567DCC1A9AE060935F01C90` — cert SHA-256 `e9874de4…55010b2d` — `Verifies`
+- Uji headless M3E motion (Chrome CDP 9333, 390×844, `rt_m3e_test.js`, screenshot `rt_m3e_shot.png`): semua efek aktif (loader morph+spin, press pill→squircle, pop, wave scrub, handle widen, buffering loader tahan reset innerHTML, ai dot morph, nav soft pop); di `perf-lite`: press/wave mati, loader tetap morph+spin; tanpa error konsol.
+- Hasil build pertama 0.4.4.4.7 (sebelum M3E motion, digantikan di atas): arm64 signed 21.041.379 B `F3881839FB889490B1201AD46FBCD00E`, armv7 signed 16.886.947 B `A733F7964764938CF52E12CB3A19F3C2`, arm64 unsigned 21.874.237 B `6295B995FCD77837C82501C2ADDD1F37`, armv7 unsigned 17.719.805 B `329F6D176450F9D5F5476399CD42F762`.

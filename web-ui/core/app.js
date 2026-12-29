@@ -1843,6 +1843,10 @@ lyricsEngine.onNoLyrics = async (track) => {
       onLoading: (isLoading) => {
 
         btnPlay.style.opacity = isLoading ? '0.6' : '1';
+        try {
+          document.documentElement.classList.toggle('rt-m3e-buffering', !!isLoading);
+          btnPlay.classList.toggle('rt-m3e-buffering', !!isLoading);
+        } catch (_) {}
 
       },
 

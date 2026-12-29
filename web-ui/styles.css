@@ -28302,3 +28302,274 @@ html.reduce-motion .pro-modal.open > *,
 html.reduce-motion #queueDrawer.open .queue-item,
 html.perf-lite .pro-modal.open > *,
 html.perf-lite #queueDrawer.open .queue-item { animation: none !important; }
+
+
+/* ============================================================================
+   MATERIAL 3 EXPRESSIVE — MOTION & SHAPE SYSTEM (addendum 0.4.4.4.7)
+   Bukan hanya latar: bahasa gerak M3 Expressive diterapkan langsung ke UI/UX.
+   1) Indikator loading shape-morph (bentuk cookie bergelombang berubah + berputar)
+      pada teks loading dinamis, status Kenali Musik, dot provider AI.
+   2) Shape-morph saat tombol ditekan (pill -> squircle, bulat -> kotak membulat) + pegas.
+   3) Scrub bar: wave berjalan di bagian aktif + handle yang melebar/meninggi saat ditekan.
+   4) Pop pegas play/pause + bounce tab/nav.
+   5) Loader shape-morph di tombol putar saat audio buffering.
+   6) Skeleton kartu berubah bentuk (blob) sambil shimmer.
+   Dekoratif mati di perf-lite/perf-potato/reduce-motion; indikator loading tetap jalan.
+   ========================================================================== */
+
+:root {
+  --m3e-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --m3e-spring-bounce: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  --m3e-ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* --- 1. Indikator loading shape-morph --- */
+.m3e-loader {
+  --m3e-loader-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--m3e-loader-size);
+  height: var(--m3e-loader-size);
+  flex: none;
+  line-height: 0;
+  vertical-align: middle;
+  color: var(--md-sys-color-primary, #55f293);
+  filter: drop-shadow(0 0 7px rgba(var(--accent-rgb, 30, 215, 96), 0.5));
+  pointer-events: none;
+}
+.m3e-loader > i,
+.m3e-busy::before {
+  background: var(--m3e-gradient, linear-gradient(135deg, var(--md-sys-color-primary, #55f293), var(--md-sys-color-secondary, #55f293) 55%, var(--md-sys-color-tertiary, #55f293)));
+  animation: m3eLoaderMorph 1.7s linear infinite, m3eLoaderSpin 2.3s linear infinite;
+  will-change: clip-path, transform;
+}
+.m3e-loader > i { display: block; width: 100%; height: 100%; }
+.m3e-busy::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin-right: 7px;
+  flex: none;
+}
+.m3e-busy { }
+@keyframes m3eLoaderSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes m3eLoaderMorph {
+  0%, 100% { clip-path: polygon(89% 50%, 94.2% 64.4%, 81.6% 72.9%, 68.5% 75.5%, 62.1% 87.1%, 50% 96.5%, 37.9% 87.1%, 31.5% 75.5%, 18.4% 72.9%, 5.8% 64.4%, 11% 50%, 20% 40.3%, 18.4% 27.1%, 22.7% 12.4%, 37.9% 12.9%, 50% 18.5%, 62.1% 12.9%, 77.3% 12.4%, 81.6% 27.1%, 80% 40.3%); }
+  25% { clip-path: polygon(93.1% 56.5%, 83% 66.5%, 72.7% 72.3%, 69.1% 86.9%, 56.6% 90.1%, 45.3% 81.1%, 33% 84%, 19.7% 80.8%, 20.3% 65.4%, 16.1% 55.6%, 6.9% 43.5%, 17% 33.5%, 27.3% 27.7%, 30.9% 13.1%, 43.4% 9.9%, 54.7% 18.9%, 67% 16%, 80.3% 19.2%, 79.7% 34.6%, 83.9% 44.4%); }
+  50% { clip-path: polygon(91.2% 62.7%, 81.5% 72.2%, 71.2% 78.3%, 62.2% 85.8%, 50.6% 92.6%, 37.3% 91.2%, 27.8% 81.5%, 21.7% 71.2%, 14.2% 62.2%, 7.4% 50.6%, 8.8% 37.3%, 18.5% 27.8%, 28.8% 21.7%, 37.8% 14.2%, 49.4% 7.4%, 62.7% 8.8%, 72.2% 18.5%, 78.3% 28.8%, 85.8% 37.8%, 92.6% 49.4%); }
+  75% { clip-path: polygon(78.6% 63.8%, 78.3% 77.1%, 68.8% 85%, 55.6% 81.1%, 44.5% 90.2%, 33.4% 84.3%, 27.8% 73.1%, 13.3% 69.7%, 14.1% 56.5%, 17.3% 45.5%, 11.9% 31.6%, 24.9% 25.9%, 33.8% 19.8%, 42.5% 8.3%, 54.5% 16.9%, 65.6% 17.7%, 79% 19.7%, 78.5% 34.7%, 87% 43.3%, 90.6% 55.6%); }
+}
+/* reduce-motion / potato: tetap indikator loading, tanpa morph (hanya berputar) */
+html.reduce-motion .m3e-loader > i,
+html.reduce-motion .m3e-busy::before,
+html.perf-potato .m3e-loader > i,
+html.perf-potato .m3e-busy::before {
+  animation: m3eLoaderSpin 1.1s linear infinite;
+  clip-path: polygon(91.2% 62.7%, 81.5% 72.2%, 71.2% 78.3%, 62.2% 85.8%, 50.6% 92.6%, 37.3% 91.2%, 27.8% 81.5%, 21.7% 71.2%, 14.2% 62.2%, 7.4% 50.6%, 8.8% 37.3%, 18.5% 27.8%, 28.8% 21.7%, 37.8% 14.2%, 49.4% 7.4%, 62.7% 8.8%, 72.2% 18.5%, 78.3% 28.8%, 85.8% 37.8%, 92.6% 49.4%);
+}
+/* dot provider AI: ikut shape-morph saat status loading */
+html:not(.reduce-motion):not(.perf-potato) .ai-provider-pill.loading .dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 0;
+  background: var(--m3e-gradient, #38bdf8);
+  animation: m3eLoaderMorph 1.6s linear infinite, m3eLoaderSpin 2.2s linear infinite;
+}
+html.reduce-motion .ai-provider-pill.loading .dot,
+html.perf-potato .ai-provider-pill.loading .dot { animation: aiPulse 1.1s ease-in-out infinite; }
+
+/* --- 2. Shape-morph + pegas saat tombol ditekan --- */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) :is(.action-btn, .filter-chip, .dj-mood-chip, .np-tab, .np-top-opt, .lyrics-mode-pill, .queue-clear-btn, .mobile-nav-btn, .lyrics-ml-btn, .icon-btn, .close-modal-btn, .stage-queue-close-btn, .lyrics-hide-btn, .np-quick-btn) {
+    transition: border-radius 300ms var(--m3e-spring), scale 340ms var(--m3e-spring), transform 240ms var(--m3e-spring), background-color 200ms ease, color 200ms ease, box-shadow 240ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* pill / bulat -> squircle saat ditekan, lalu memantul kembali dengan pegas */
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) :is(.action-btn, .filter-chip, .dj-mood-chip, .np-tab, .np-top-opt, .lyrics-mode-pill, .queue-clear-btn, .mobile-nav-btn, .lyrics-ml-btn, .icon-btn, .close-modal-btn, .stage-queue-close-btn, .lyrics-hide-btn, .np-quick-btn):active,
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) :is(.action-btn, .filter-chip, .dj-mood-chip, .np-tab, .np-top-opt, .lyrics-mode-pill, .queue-clear-btn, .mobile-nav-btn, .lyrics-ml-btn, .icon-btn, .close-modal-btn, .stage-queue-close-btn, .lyrics-hide-btn, .np-quick-btn).m3e-press {
+    border-radius: 12px !important;
+    scale: 0.92;
+  }
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) :is(.mobile-nav-btn, .np-tab, .np-top-opt, .filter-chip, .dj-mood-chip) {
+    border-radius: 999px;
+  }
+  html:not(.perf-potato):not(.reduce-motion) .lyrics-transport-btn,
+  html:not(.perf-potato):not(.reduce-motion) #btnPlay,
+  html:not(.perf-potato):not(.reduce-motion) #btnPrev,
+  html:not(.perf-potato):not(.reduce-motion) #btnNext {
+    transition: border-radius 300ms var(--m3e-spring), scale 340ms var(--m3e-spring), transform 240ms var(--m3e-spring), background-color 200ms ease, color 200ms ease, box-shadow 240ms ease !important;
+  }
+  html:not(.perf-potato):not(.reduce-motion) .lyrics-transport-btn:active,
+  html:not(.perf-potato):not(.reduce-motion) .lyrics-transport-btn.m3e-press,
+  html:not(.perf-potato):not(.reduce-motion) #btnPlay:active,
+  html:not(.perf-potato):not(.reduce-motion) #btnPlay.m3e-press,
+  html:not(.perf-potato):not(.reduce-motion) #btnPrev:active,
+  html:not(.perf-potato):not(.reduce-motion) #btnNext:active {
+    scale: 0.88;
+    border-radius: 12px !important;
+  }
+  /* Tombol putar utama Now Playing: bulat saat jeda -> squircle saat diputar (M3E) */
+  html:not(.perf-potato):not(.reduce-motion) .lyrics-overlay.rt-is-playing .lyrics-transport-main {
+    border-radius: 30% !important;
+  }
+}
+/* @keyframes m3ePop / m3eSoftPop (dipakai core/m3e-motion.js) */
+@keyframes m3ePop {
+  0% { transform: scale(1) rotate(0deg); }
+  28% { transform: scale(0.82) rotate(-7deg); }
+  62% { transform: scale(1.14) rotate(5deg); }
+  82% { transform: scale(0.97) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.rt-m3e-pop { animation: m3ePop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both !important; }
+@keyframes m3eSoftPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.9); }
+  70% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.rt-m3e-pop-soft { animation: m3eSoftPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* --- 3. Scrub bar: wave berjalan + handle morph --- */
+.scrub-fill,
+.lyrics-scrub-fill,
+.dock-mobile-progress-fill { position: relative; }
+.scrub-fill::before,
+.lyrics-scrub-fill::before,
+.dock-mobile-progress-fill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: radial-gradient(circle at 7px 100%, transparent 44%, rgba(255, 255, 255, 0.32) 45%, rgba(255, 255, 255, 0.32) 62%, transparent 63%);
+  background-size: 14px 100%;
+  background-repeat: repeat-x;
+  background-position: 0 0;
+  animation: m3eWaveSlide 1.05s linear infinite;
+  opacity: 0.95;
+}
+@keyframes m3eWaveSlide {
+  from { background-position: 0 0; }
+  to { background-position: 14px 0; }
+}
+html.perf-lite .scrub-fill::before,
+html.perf-lite .lyrics-scrub-fill::before,
+html.perf-lite .dock-mobile-progress-fill::before,
+html.perf-potato .scrub-fill::before,
+html.perf-potato .lyrics-scrub-fill::before,
+html.perf-potato .dock-mobile-progress-fill::before,
+html.reduce-motion .scrub-fill::before,
+html.reduce-motion .lyrics-scrub-fill::before,
+html.reduce-motion .dock-mobile-progress-fill::before {
+  animation: none;
+  opacity: 0.5;
+}
+.scrub-fill::after,
+.lyrics-scrub-fill::after {
+  transition: width 320ms var(--m3e-spring-bounce), height 320ms var(--m3e-spring-bounce), border-radius 320ms var(--m3e-spring-bounce), top 320ms var(--m3e-spring-bounce), background 180ms ease, box-shadow 200ms ease !important;
+}
+html:not(.perf-potato):not(.reduce-motion) .scrub-rail:hover .scrub-fill::after,
+html:not(.perf-potato):not(.reduce-motion) .scrub-rail:active .scrub-fill::after {
+  width: 8px !important;
+  height: 26px !important;
+  border-radius: 999px !important;
+}
+html:not(.perf-potato):not(.reduce-motion) .lyrics-scrub-track:hover .lyrics-scrub-fill::after,
+html:not(.perf-potato):not(.reduce-motion) .lyrics-scrub-track:active .lyrics-scrub-fill::after {
+  width: 8px !important;
+  height: 26px !important;
+  border-radius: 999px !important;
+}
+
+/* --- 4. Loader shape-morph di tombol putar saat buffering --- */
+#btnPlay,
+#btnLyricsPlay,
+#btnStagePlay,
+.lyrics-transport-main { position: relative; }
+.m3e-btn-loader {
+  display: none !important;
+  position: absolute !important;
+  left: 50%;
+  top: 50%;
+  margin: -9px 0 0 -9px;
+  --m3e-loader-size: 18px !important;
+  pointer-events: none;
+  z-index: 2;
+}
+html.rt-m3e-buffering #btnPlay .m3e-btn-loader,
+html.rt-m3e-buffering #btnLyricsPlay .m3e-btn-loader,
+html.rt-m3e-buffering #btnStagePlay .m3e-btn-loader,
+html.rt-m3e-buffering .lyrics-transport-main .m3e-btn-loader {
+  display: inline-flex !important;
+}
+html.rt-m3e-buffering #btnPlay > svg,
+html.rt-m3e-buffering #btnLyricsPlay > svg,
+html.rt-m3e-buffering #btnStagePlay > svg,
+html.rt-m3e-buffering .lyrics-transport-main > svg {
+  opacity: 0 !important;
+}
+
+/* --- 5. Skeleton kartu berubah bentuk (blob) sambil shimmer --- */
+@keyframes m3eSkeletonMorph {
+  0% { border-radius: 30% 70% 66% 34% / 38% 44% 56% 62%; }
+  50% { border-radius: 62% 38% 34% 66% / 48% 62% 38% 52%; }
+  100% { border-radius: 42% 58% 58% 42% / 58% 40% 60% 42%; }
+}
+@keyframes m3eLineMorph {
+  0% { border-radius: 999px; }
+  100% { border-radius: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) .skeleton.skeleton-cover,
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) .skeleton.skeleton-avatar {
+    animation: m3eSkeletonMorph 2.4s cubic-bezier(0.42, 0, 0.2, 1) infinite alternate, shimmer 1.5s infinite;
+  }
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) .quick-pick-skeleton .skeleton-box {
+    animation: m3eSkeletonMorph 2.4s cubic-bezier(0.42, 0, 0.2, 1) infinite alternate, homeSkeletonShimmer 1.35s linear infinite;
+  }
+  html:not(.perf-lite):not(.perf-potato):not(.reduce-motion) .quick-pick-skeleton .skeleton-line {
+    animation: m3eLineMorph 2.2s cubic-bezier(0.42, 0, 0.2, 1) infinite alternate, homeSkeletonShimmer 1.35s linear infinite;
+  }
+}
+
+
+/* --- 13. Perbaikan efek Gradien Latar Belakang Lirik ---
+   Sebelumnya mode "Gradien" tampak hitam: stop warnanya hanya mencampur primary
+   ~30% dengan biru-hitam (#0b0f17 / #111827), lalu seluruhnya ditimpa scrim
+   rgba(6,9,15, alpha) dengan alpha default 0.58 (--lbg-scrim-alpha).
+   Perbaikan: gradien multi-stop lebih kaya (primary + cyan + indigo + magenta)
+   dengan dua glow radial yang bergerak pelan, dan scrim khusus mode Gradien
+   dibuat lembut di bagian tengah (tepi atas/bawah tetap lebih gelap untuk
+   header/kontrol) sambil tetap mengikuti slider "Dim" (--lbg-scrim-alpha).
+   Mode lain (Aurora, Gambar, Vinyl, AMOLED, Warna) tidak diubah. Animasi tetap
+   dimatikan oleh aturan perf-lite / reduce-motion yang sudah ada. */
+#lyricsOverlay[data-lyrics-bg="gradient"] .lyrics-bg-gradient {
+  background:
+    radial-gradient(46% 52% at 12% 14%, color-mix(in srgb, var(--md-sys-color-primary, #55f293) 52%, transparent) 0%, transparent 72%),
+    radial-gradient(46% 52% at 88% 86%, color-mix(in srgb, #ec4899 36%, transparent) 0%, transparent 72%),
+    linear-gradient(128deg,
+      color-mix(in srgb, var(--md-sys-color-primary, #55f293) 68%, #04241c) 0%,
+      color-mix(in srgb, #0ea5e9 56%, #081a33) 26%,
+      color-mix(in srgb, #6366f1 64%, #141040) 52%,
+      color-mix(in srgb, #ec4899 40%, #2b0f33) 76%,
+      color-mix(in srgb, var(--md-sys-color-primary, #55f293) 66%, #062033) 100%);
+  background-size: 135% 135%, 135% 135%, 240% 240%;
+  background-repeat: no-repeat;
+  animation: rtLbgGradientFlow 16s ease-in-out infinite;
+}
+@keyframes rtLbgGradientFlow {
+  0%   { background-position: 0% 0%, 100% 100%, 0% 50%; }
+  50%  { background-position: 100% 100%, 0% 0%, 100% 50%; }
+  100% { background-position: 0% 0%, 100% 100%, 0% 50%; }
+}
+#lyricsOverlay[data-lyrics-bg="gradient"] .lyrics-bg-scrim {
+  background: linear-gradient(180deg,
+    rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.72)) 0%,
+    rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.24)) 24%,
+    rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.26)) 74%,
+    rgba(6, 9, 15, calc(var(--lbg-scrim-alpha, 0.58) * 0.78)) 100%);
+}
