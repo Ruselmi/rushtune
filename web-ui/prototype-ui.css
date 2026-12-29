@@ -481,3 +481,50 @@ html.rt-proto-ui .rt-proto-segment:focus-visible {
   outline: 3px solid var(--rt-accent);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   9. Perbaikan matriks layar 2026-12-29 (HP kecil, flip cover, tablet portrait)
+   Temuan: label nav "Pengaturan" terpotong di 320px & cover flip 264px;
+   aksi kanan dock meluber keluar layar di tablet portrait 769-1080px.
+   ========================================================================== */
+@media (max-width: 380px) {
+  html.rt-proto-ui .mobile-nav-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  html.rt-proto-ui .mobile-nav-btn span:last-child {
+    max-width: 100%;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 300px) {
+  /* Cover screen flip: ikon saja, label disembunyikan agar tidak terpotong */
+  html.rt-proto-ui .mobile-nav-btn span:last-child { display: none; }
+  html.rt-proto-ui .mobile-bottom-nav { height: calc(56px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+  html.rt-proto-ui:not(.dock-miniplayer) .player-dock { max-width: calc(100vw - 24px); }
+  html.rt-proto-ui .dock-right-actions { overflow: hidden; }
+  html.rt-proto-ui .player-dock .volume-bar { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+  /* Sembunyikan aksi sekunder dock agar tidak meluber di tablet portrait */
+  html.rt-proto-ui #btnDockVideo,
+  html.rt-proto-ui #btnDockDsp,
+  html.rt-proto-ui #btnDockMute { display: none !important; }
+  html.rt-proto-ui .dock-left-meta { min-width: 0; }
+}
+@media (max-width: 300px) {
+  html.rt-proto-ui .dock-right-actions .icon-btn:not(#btnDockMore) { display: none !important; }
+  html.rt-proto-ui .dock-title-block { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+  /* Penyebab luber: .dock-center-controls 954px tidak mau menyusut */
+  html.rt-proto-ui .dock-center-controls { flex: 1 1 auto; min-width: 0; width: auto !important; } /* minimal.css width:100% mendorong aksi kanan keluar */
+  html.rt-proto-ui .dock-center-controls > * { min-width: 0; }
+}
