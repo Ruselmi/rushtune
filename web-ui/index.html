@@ -697,8 +697,8 @@ const settingPages={
  studio:{title:"Studio & Fitur Cepat",items:[["DJ Studio","","feature:dj"],["Room Party","","feature:room"],["Equalizer","","feature:eq"],["Impor Playlist","","feature:import"]]},
  account:{title:"Akun, Integrasi & Keamanan",items:[["Akun YouTube Music","Visitor Data / Cookie","action"],["Akun Spotify","Web Login & Sinkronisasi Koleksi","action"],["Token / Link Playlist Spotify Manual","","action"],["Spotify Canvas Video Visualizer","","toggle"],["Instance Fallback Tambahan","","action"],["Kunci PIN","","toggle"],["ListenBrainz Scrobbling","","toggle"],["Discord Rich Presence (RPC)","","toggle"]]},
  storage:{title:"Penyimpanan & Hemat Daya",items:[["Lokasi Unduhan Musik","Penyimpanan internal","cycle"],["Folder Musik Lokal","2 folder","action"],["Auto-Preload Lagu Berikutnya","","toggle"],["Mode Super Hemat Daya","Layar Mati / Latar Belakang","toggle"],["Batas Cache Sementara (Antrean)","256 MB","cycle"],["Ambang Promosi Cache Tetap","3× diputar","cycle"],["Lewati Bagian Hening (Skip Silence)","","toggle"],["Filter Konten","","toggle"],["Mode Putar Cache-First","Offline Tersimpan","toggle"],["Auto-Cache Musik Favorit & Album","","toggle"],["Kapasitas Maksimum Cache File","2 GB","cycle"]]},
- update:{title:"Pembaruan Aplikasi",items:[["Versi Saat Ini","RushTune v0.4.4.4.7","action"],["Opsi Pembaruan","","action"],["Varian APK Update","Signed","cycle"],["Cek Pembaruan Otomatis","","toggle"],["Tampilkan Notifikasi Update","","toggle"],["Server GitHub","Ruselmi/rushtune","action"],["Periksa Pembaruan","Siap memeriksa pembaruan","action"]]},
- dev:{title:"Pengembang, Cadangan & Tentang",items:[["UI Lama (Rollback)","","action"],["Diagnostik DSP","","action"],["Ekspor / Pulihkan JSON","","action"],["Reset","","action"],["Info RushTune","v0.4.4.4.7 · com.rushtune.musik","action"]]}
+ update:{title:"Pembaruan Aplikasi",items:[["Versi Saat Ini","RushTune v0.4.4.4.8","action"],["Opsi Pembaruan","","action"],["Varian APK Update","Signed","cycle"],["Cek Pembaruan Otomatis","","toggle"],["Tampilkan Notifikasi Update","","toggle"],["Server GitHub","Ruselmi/rushtune","action"],["Periksa Pembaruan","Siap memeriksa pembaruan","action"]]},
+ dev:{title:"Pengembang, Cadangan & Tentang",items:[["UI Lama (Rollback)","","action"],["Diagnostik DSP","","action"],["Ekspor / Pulihkan JSON","","action"],["Reset","","action"],["Info RushTune","v0.4.4.4.8 · com.rushtune.musik","action"]]}
 };
 const featureInfo={
  chart:{title:"Tangga Lagu",sub:"Top 50 Indonesia · diperbarui hari ini"},
@@ -1012,7 +1012,7 @@ function viewSettings(){
  const groups=[
   ["Personalisasi & Pemutar",[["appearance","Tampilan & Material 3 Expressive","Mode tema, aksen, aura, animasi, ikon SVG"],["audio","Pemutar & Audio","Kualitas, crossfade, normalisasi"],["lyrics","Konten, Lirik & Bahasa","Translit, terjemahan, gaya lirik"]]],
   ["Fitur & Akun",[["studio","Studio & Fitur Cepat","DJ, Room Party, EQ, impor"],["account","Akun, Integrasi & Keamanan","YT Music, Spotify, PIN"],["storage","Penyimpanan & Hemat Daya","Unduhan, cache, offline"],["privacy","Privasi & Lanjutan","Riwayat, FLAG_SECURE, alarm"]]],
-  ["Sistem",[["update","Pembaruan Aplikasi","RushTune v0.4.4.4.7"],["dev","Pengembang, Cadangan & Tentang","Diagnostik, JSON, reset"]]]
+  ["Sistem",[["update","Pembaruan Aplikasi","RushTune v0.4.4.4.8"],["dev","Pengembang, Cadangan & Tentang","Diagnostik, JSON, reset"]]]
  ];
  return header(false)+'<h1 class="small">Pengaturan</h1><p class="sub">Semua panel dan tombol tetap ada, kini lebih mudah dipindai.</p>'
  +'<button class="card" data-action="setting-page" data-v="account" style="width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer">'
@@ -1593,7 +1593,7 @@ const actions={
    patch({values:{...state.values,[label]:opt}},true);},
  "setting-action":v=>{
    if(v==="Hapus Riwayat")toast("Riwayat putar & pencarian dihapus");
-   else if(v==="Periksa Pembaruan")toast("RushTune v0.4.4.4.7 sudah terbaru");
+   else if(v==="Periksa Pembaruan")toast("RushTune v0.4.4.4.8 sudah terbaru");
    else if(v==="Reset")toast("Pengaturan direset ke bawaan");
    else toast(v);},
  "stats-period":v=>patch({statsPeriod:v},true),

@@ -183,3 +183,5 @@ jobs:
             desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*.msi
             desktop-tauri/target/${{ matrix.target }}/release/bundle/**/*-setup.exe
           if-no-files-found: error
+
+# build v0.4.4.4.8
