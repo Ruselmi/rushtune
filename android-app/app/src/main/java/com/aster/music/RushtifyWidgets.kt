@@ -111,7 +111,7 @@ object RushtifyWidgetHelper {
     }
 
     private fun launchPendingIntent(context: Context, action: String, reqCode: Int): PendingIntent {
-        val intent = Intent(context, ComposeActivity::class.java).apply {
+        val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("rushtify_action", action)
         }

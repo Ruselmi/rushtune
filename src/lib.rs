@@ -746,6 +746,13 @@ async fn handle_request(
                         send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await
                     }
                 }
+            } else if method == "DELETE" {
+                match state.db.clear_history() {
+                    Ok(_) => send_json(socket, 200, &serde_json::json!({ "success": true })).await,
+                    Err(e) => {
+                        send_json(socket, 500, &serde_json::json!({ "error": e.to_string() })).await
+                    }
+                }
             } else {
                 send_json(
                     socket,

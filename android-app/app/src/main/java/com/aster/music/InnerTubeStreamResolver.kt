@@ -65,6 +65,7 @@ class InnerTubeStreamResolver(private val context: Context) {
     )
 
     private val cache = StreamUrlCache(context)
+    private val prefs = context.getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
     // 5 thread = 5 client yang di-race paralel; pool 4 membuat client kelima selalu antre.
     private val pool: ExecutorService = Executors.newFixedThreadPool(5) { r ->
         Thread(r, "rushtune-innertube").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 2 }
@@ -85,9 +86,14 @@ class InnerTubeStreamResolver(private val context: Context) {
 
     init {
         try {
-            visitorData = context.getSharedPreferences("rushtify_prefs", Context.MODE_PRIVATE)
-                .getString("yt_visitor_data", "").orEmpty()
+            visitorData = prefs.getString("yt_visitor_data", "").orEmpty()
+            innerTubeDownUntilMs = prefs.getLong("yt_it_breaker_until", 0L)
         } catch (_: Throwable) {}
+    }
+
+    private fun setBreaker(untilMs: Long) {
+        innerTubeDownUntilMs = untilMs
+        try { prefs.edit().putLong("yt_it_breaker_until", untilMs).apply() } catch (_: Throwable) {}
     }
 
     fun cache(): StreamUrlCache = cache
@@ -128,6 +134,36 @@ class InnerTubeStreamResolver(private val context: Context) {
             cache.invalidate(vid)
         }
 
+        // Engine lokal Rust (VISIONOS) biasanya menjawab 0,4–1,3 dtk, sedangkan race client
+        // Kotlin saat ini sering dibalas HTTP 400 sehingga harus menunggu 3 percobaan (~8 dtk)
+        // sebelum fallback. Coba engine lokal lebih dulu agar lagu mulai cepat.
+        val localStart = System.currentTimeMillis()
+        var engineStream: ResolvedStream? = null
+        var localTry = 0
+        while (engineStream == null && localTry < 3) {
+            if (localTry > 0) try { Thread.sleep(250) } catch (_: InterruptedException) {}
+            engineStream = try {
+                resolveViaLocalEngine(vid, title, artist)
+            } catch (_: Throwable) { null }
+            localTry++
+        }
+        if (engineStream != null) {
+            cache.put(
+                ck,
+                StreamUrlCache.Entry(
+                    url = engineStream.url,
+                    itag = engineStream.itag,
+                    codec = engineStream.codec,
+                    bitrateKbps = engineStream.bitrateKbps,
+                    client = "local-engine",
+                    expiresAtMs = StreamUrlCache.defaultExpiry(),
+                    lastUsedMs = System.currentTimeMillis()
+                )
+            )
+            Log.i(TAG, "Local engine dulu OK in ${System.currentTimeMillis() - localStart}ms ($vid)")
+            return engineStream
+        }
+
         val specs = clientSpecs()
         var lastError = "No audio format"
         val nowMs = System.currentTimeMillis()
@@ -161,7 +197,7 @@ class InnerTubeStreamResolver(private val context: Context) {
                 return fallback.copy(fromCache = false)
             }
             // Fallback lokal juga gagal (mungkin jaringan putus) → tutup breaker, coba InnerTube biasa.
-            innerTubeDownUntilMs = 0L
+            setBreaker(0L)
         }
 
         // Attempt 0 + 2 silent retry = total 3 putaran (2 retry setelah kegagalan pertama)
@@ -172,7 +208,7 @@ class InnerTubeStreamResolver(private val context: Context) {
                 reasons.add("$spec: $reason")
             }
             if (result != null) {
-                innerTubeDownUntilMs = 0L // InnerTube sehat lagi
+                setBreaker(0L) // InnerTube sehat lagi
                 val codec = when {
                     result.itag == 140 || result.itag == 141 || result.mime.contains("mp4") -> "AAC"
                     result.mime.contains("webm") -> "Opus"
@@ -209,7 +245,7 @@ class InnerTubeStreamResolver(private val context: Context) {
 
         // Semua attempt InnerTube gagal → buka circuit breaker agar resolve/prefetch berikutnya
         // (termasuk prefetch lagu berikutnya) tidak membuang waktu 3-5 dtk lagi.
-        innerTubeDownUntilMs = System.currentTimeMillis() + INNERTUBE_COOLDOWN_MS
+        setBreaker(System.currentTimeMillis() + INNERTUBE_COOLDOWN_MS)
         Log.w(TAG, "InnerTube circuit breaker OPEN for ${INNERTUBE_COOLDOWN_MS / 60000L} min ($vid)")
 
         // Fallback terakhir: minta resolver Rust (/api/stream) mengembalikan URL googlevideo.com
@@ -239,7 +275,7 @@ class InnerTubeStreamResolver(private val context: Context) {
         }
 
         // Keduanya gagal → tutup breaker agar kesempatan berikutnya InnerTube dicoba lagi.
-        innerTubeDownUntilMs = 0L
+        setBreaker(0L)
         lastFailureReason = lastError
         throw IOException("RushTune stream resolve failed ($vid): $lastError")
     }

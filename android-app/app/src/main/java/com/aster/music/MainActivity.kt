@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
     // Fullscreen video HTML5 (WebView memanggil onShowCustomView saat requestFullscreen)
     private var videoFullscreenView: View? = null
     private var videoFullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var fileChooserCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
     private var videoFullscreenPrevOrientation: Int? = null
     private var hybridBridge: HybridBridge? = null
     private var webViewDestroyRunnable: Runnable? = null
@@ -293,6 +294,23 @@ class MainActivity : AppCompatActivity() {
         override fun onSessionResumeFailed(session: CastSession, error: Int) {}
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 9003) {
+            val cb = fileChooserCallback
+            fileChooserCallback = null
+            if (cb == null) return
+            val uris = mutableListOf<android.net.Uri>()
+            if (resultCode == RESULT_OK && data != null) {
+                val clip = data.clipData
+                if (clip != null) {
+                    for (i in 0 until clip.itemCount) clip.getItemAt(i)?.uri?.let { uris.add(it) }
+                } else data.data?.let { uris.add(it) }
+            }
+            try { cb.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray()) } catch (_: Throwable) {}
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -439,30 +457,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var pendingWidgetAction: String? = null
+    private var webUiReady: Boolean = false
+
     private fun handleWidgetAction(intent: android.content.Intent?) {
         val action = intent?.getStringExtra("rushtify_action") ?: return
+        try { intent.removeExtra("rushtify_action") } catch (_: Exception) {}
         val js = when (action) {
             "play_pause" -> "(function(){var p=window.rushtifyPlayer||window.player;if(!p)return;if(p.audio&&!p.audio.paused){p.pause();}else{p.play();}})()"
             "next" -> "(function(){var p=window.rushtifyPlayer||window.player;if(p)p.next();})()"
             "prev" -> "(function(){var p=window.rushtifyPlayer||window.player;if(p)p.prev();})()"
-            "open_search" -> "document.querySelector('[data-view=\"search\"]')?.click(); setTimeout(() => document.getElementById('globalSearchInput')?.focus(), 120);"
+            "open_search" -> "document.querySelector('[data-view=\"search\"]')?.click(); setTimeout(function(){document.getElementById('globalSearchInput')?.focus();},140);"
             "open_lyrics" -> "document.getElementById('btnOpenLyrics')?.click()"
             "open_home" -> "document.querySelector('[data-view=\"home\"]')?.click()"
             "open_favorites" -> "document.querySelector('[data-view=\"favorites\"]')?.click()"
             "open_radio" -> "document.querySelector('[data-view=\"radio\"]')?.click()"
             "open_downloads" -> "document.querySelector('[data-view=\"downloads\"]')?.click()"
+            "open_recognize" -> "document.querySelector('[data-view=\"recognize\"]')?.click()"
+            "open_dj" -> "document.querySelector('[data-view=\"dj\"]')?.click()"
             else -> null
         }
         if (js != null) {
-            if (webViewAlive && ::webView.isInitialized) {
-                webView.post { if (webViewAlive) webView.evaluateJavascript(js, null) }
-            } else when (action) {
-                // WebView sudah dihancurkan saat background: kendalikan ExoPlayer langsung.
+            pendingWidgetAction = js
+            if (webUiReady) runPendingWidgetAction()
+            else when (action) {
                 "play_pause" -> hybridBridge?.toggle()
                 "next" -> hybridBridge?.next()
                 "prev" -> hybridBridge?.prev()
             }
         }
+    }
+
+    private fun runPendingWidgetAction() {
+        val js = pendingWidgetAction ?: return
+        if (!webUiReady || !webViewAlive || !::webView.isInitialized) return
+        pendingWidgetAction = null
+        webView.post { if (webViewAlive) webView.evaluateJavascript(js, null) }
     }
 
     // Tahap 4: terapkan preferensi jendela (FLAG_SECURE / KeepScreenOn / HideStatusBar)
@@ -719,6 +749,34 @@ class MainActivity : AppCompatActivity() {
 
         // MediaController → Media3 MediaLibrarySession di proses :audio (ExoPlayer + engine).
         hybridBridge = HybridBridge(this) { json -> dispatchHybridEvent(json) }
+        installDynamicShortcuts()
+        handleWidgetAction(intent)
+    }
+
+    private fun installDynamicShortcuts() {
+        try {
+            val defs = listOf(
+                Triple("open_search", "Cari Musik", "Cari lagu, artis, atau album"),
+                Triple("open_favorites", "Favorit", "Buka daftar lagu favorit"),
+                Triple("open_recognize", "Kenali Musik", "Kenali lagu yang sedang diputar"),
+                Triple("open_dj", "Aster DJ", "Buka Aster DJ Studio")
+            )
+            val shortcuts = defs.map { (act, short, long) ->
+                androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "rt_" + act)
+                    .setShortLabel(short)
+                    .setLongLabel(long)
+                    .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                    .setIntent(
+                        Intent(this, MainActivity::class.java).apply {
+                            setAction(Intent.ACTION_VIEW)
+                            putExtra("rushtify_action", act)
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        }
+                    )
+                    .build()
+            }
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts)
+        } catch (_: Exception) {}
     }
 
     private fun dispatchHybridEvent(json: String) {
@@ -754,6 +812,7 @@ class MainActivity : AppCompatActivity() {
     private fun destroyWebViewNow() {
         if (!webViewAlive || !::webView.isInitialized) return
         webViewAlive = false
+        webUiReady = false
         try {
             val wv = webView
             (wv.parent as? android.view.ViewGroup)?.removeView(wv)
@@ -876,6 +935,30 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 injectTvAndCastHelpers()
+                webUiReady = true
+                webView.postDelayed({ runPendingWidgetAction() }, 180)
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: android.webkit.RenderProcessGoneDetail?
+            ): Boolean {
+                // Renderer WebView crash/OOM: jangan biarkan Android membunuh proses aplikasi
+                // (tampak seperti keluar lalu masuk lagi). Buat ulang WebView di tempat.
+                android.util.Log.w(
+                    "RushTune",
+                    "WebView renderer berhenti (crash=${detail?.didCrash()}) — memulihkan tampilan"
+                )
+                if (view != null && view === webView) {
+                    webViewAlive = false
+                    webUiReady = false
+                    try {
+                        (view.parent as? android.view.ViewGroup)?.removeView(view)
+                        view.destroy()
+                    } catch (_: Throwable) {}
+                    try { recreateWebView() } catch (_: Throwable) {}
+                }
+                return true
             }
         }
 
@@ -929,6 +1012,78 @@ class MainActivity : AppCompatActivity() {
                         request.deny()
                     }
                 }
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: android.webkit.ValueCallback<Array<android.net.Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                try { fileChooserCallback?.onReceiveValue(null) } catch (_: Throwable) {}
+                fileChooserCallback = filePathCallback
+                return try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "application/json", "text/*"))
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    }
+                    startActivityForResult(Intent.createChooser(intent, "Pilih file"), 9003)
+                    true
+                } catch (_: Throwable) {
+                    fileChooserCallback = null
+                    false
+                }
+            }
+
+            override fun onJsAlert(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {
+                runOnUiThread {
+                    try {
+                        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("RushTune")
+                            .setMessage(message ?: "")
+                            .setPositiveButton("OK") { _, _ -> result?.confirm() }
+                            .setOnCancelListener { result?.cancel() }
+                            .show()
+                    } catch (_: Throwable) { result?.cancel() }
+                }
+                return true
+            }
+
+            override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {
+                runOnUiThread {
+                    try {
+                        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("RushTune")
+                            .setMessage(message ?: "")
+                            .setPositiveButton("OK") { _, _ -> result?.confirm() }
+                            .setNegativeButton("Batal") { _, _ -> result?.cancel() }
+                            .setOnCancelListener { result?.cancel() }
+                            .show()
+                    } catch (_: Throwable) { result?.cancel() }
+                }
+                return true
+            }
+
+            override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: android.webkit.JsPromptResult?): Boolean {
+                runOnUiThread {
+                    try {
+                        val input = android.widget.EditText(this@MainActivity).apply {
+                            setText(defaultValue ?: "")
+                            setSelection(text.length)
+                            setPadding(56, 28, 56, 28)
+                        }
+                        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("RushTune")
+                            .setMessage(message ?: "")
+                            .setView(input)
+                            .setPositiveButton("OK") { _, _ -> result?.confirm(input.text?.toString() ?: "") }
+                            .setNegativeButton("Batal") { _, _ -> result?.cancel() }
+                            .setOnCancelListener { result?.cancel() }
+                            .show()
+                    } catch (_: Throwable) { result?.cancel() }
+                }
+                return true
             }
 
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
@@ -1392,6 +1547,22 @@ class MainActivity : AppCompatActivity() {
                         return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, ByteArrayInputStream(bodyText.toByteArray(Charsets.UTF_8)))
                     }
                     // Otherwise fall through to standalone Android LRCLIB engine
+                } else if (path.startsWith("/api/search")) {
+                    val bodyText = conn.inputStream.bufferedReader().readText()
+                    val parsed = try { JSONObject(bodyText) } catch (_: Exception) { null }
+                    val arr = parsed?.optJSONArray("results") ?: parsed?.optJSONArray("tracks")
+                    if (arr != null && arr.length() > 0) {
+                        return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, ByteArrayInputStream(bodyText.toByteArray(Charsets.UTF_8)))
+                    }
+                    // Engine mengembalikan hasil kosong (mis. TLS/jaringan engine gagal) →
+                    // coba pencarian InnerTube native agar hasil tidak hilang.
+                    try { conn.disconnect() } catch (_: Exception) {}
+                    if (!url.getQueryParameter("q").isNullOrBlank()) {
+                        try {
+                            handleStandaloneApi(url, path, prefs, request)?.let { return it }
+                        } catch (_: Throwable) {}
+                    }
+                    return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, ByteArrayInputStream(bodyText.toByteArray(Charsets.UTF_8)))
                 } else {
                     return WebResourceResponse(mime, encoding, code, statusMsg, respHeaders, conn.inputStream)
                 }
@@ -2890,6 +3061,10 @@ class MainActivity : AppCompatActivity() {
         // Handle in-app back (e.g. lyrics stage, modals, or SPA view history)
         webView.evaluateJavascript("""
             (function() {
+                // 0. UI baru: tangani sheet/drawer/halaman fitur di dalam SPA
+                try {
+                    if (typeof window.__rtHandleBack === 'function' && window.__rtHandleBack()) return true;
+                } catch (e) {}
                 // 1. Close lyrics overlay if open
                 const lyrics = document.getElementById('lyricsOverlay');
                 if (lyrics && (lyrics.classList.contains('visible') || lyrics.classList.contains('open'))) {
@@ -3213,18 +3388,76 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun saveFile(name: String, mime: String, base64: String): Boolean {
+            return try {
+                val data = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+                val safeName = name.replace('/', '_').replace("\\", "_").ifBlank { "rushtune.bin" }
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime.ifBlank { "application/octet-stream" })
+                        put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                            android.os.Environment.DIRECTORY_DOWNLOADS + "/RushTune")
+                    }
+                    val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: return false
+                    contentResolver.openOutputStream(uri)?.use { it.write(data) } ?: return false
+                    true
+                } else {
+                    val dir = java.io.File(
+                        android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                        "RushTune"
+                    )
+                    if (!dir.exists()) dir.mkdirs()
+                    val f = java.io.File(dir, safeName)
+                    f.outputStream().use { it.write(data) }
+                    try {
+                        android.media.MediaScannerConnection.scanFile(
+                            this@MainActivity, arrayOf(f.absolutePath), arrayOf(mime), null
+                        )
+                    } catch (_: Throwable) {}
+                    true
+                }
+            } catch (_: Throwable) { false }
+        }
+
+        @JavascriptInterface
         fun requestPinWidget(widgetType: String): Boolean {
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
-            val cls = when (widgetType) {
-                "btnAddWidgetLyrics" -> LyricsCardWidgetProvider::class.java
-                "btnAddWidgetTimer" -> VerticalCardWidgetProvider::class.java
-                "btnAddWidgetQuick" -> ShortcutsGridWidgetProvider::class.java
+            val cls = when {
+                widgetType.equals("btnAddWidgetLyrics", true) || widgetType.contains("Lirik", true) -> LyricsCardWidgetProvider::class.java
+                widgetType.equals("btnAddWidgetTimer", true) || widgetType.contains("Daylist", true) || widgetType.contains("Kartu", true) -> VerticalCardWidgetProvider::class.java
+                widgetType.equals("btnAddWidgetQuick", true) || widgetType.contains("Pintasan", true) -> ShortcutsGridWidgetProvider::class.java
+                widgetType.contains("Cari", true) -> QuickSearchWidgetProvider::class.java
+                widgetType.contains("Besar", true) -> ArtLargeWidgetProvider::class.java
+                widgetType.contains("Mini", true) -> MiniPlayerWidgetProvider::class.java
                 else -> ClassicPlayerWidgetProvider::class.java
             }
             val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
             if (!appWidgetManager.isRequestPinAppWidgetSupported) return false
             val provider = android.content.ComponentName(this@MainActivity, cls)
-            return appWidgetManager.requestPinAppWidget(provider, null, null)
+            return try {
+                appWidgetManager.requestPinAppWidget(provider, null, null)
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun requestPinShortcut(label: String, actionId: String): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+            return try {
+                val intent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                    setAction(android.content.Intent.ACTION_VIEW)
+                    putExtra("rushtify_action", actionId)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val sc = androidx.core.content.pm.ShortcutInfoCompat.Builder(this@MainActivity, "pin_" + actionId)
+                    .setShortLabel(label.ifBlank { "RushTune" })
+                    .setLongLabel(label.ifBlank { "RushTune" })
+                    .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this@MainActivity, R.mipmap.ic_launcher))
+                    .setIntent(intent)
+                    .build()
+                androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(this@MainActivity, sc, null)
+            } catch (_: Exception) { false }
         }
 
         @JavascriptInterface
